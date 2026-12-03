@@ -1,0 +1,274 @@
+"""Runtime logic: send, clear, re-send persistent messages, logging."""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from typing import Any
+
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_call_later
+from homeassistant.util import dt as dt_util
+
+from .const import (
+    DOMAIN,
+    EVENT_CLEARED,
+    EVENT_MOBILE_CLEARED,
+    EVENT_SENT,
+    LOG_LEVELS,
+    SIGNAL_CHANGED,
+    SIGNAL_NOTIFICATION,
+    STATUS_FAILED,
+    STATUS_SENT,
+    category_id_from_uid,
+)
+from .params import sanitize
+from .profiles import PROFILE_TYPES
+from .resolver import merge_params, resolve_recipients, unsupported_params
+from .store import NotificationStore
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class NotificationManager:
+    """Owns the store and performs deliveries."""
+
+    def __init__(self, hass: HomeAssistant, store: NotificationStore) -> None:
+        self.hass = hass
+        self.store = store
+        self._unsub: list[CALLBACK_TYPE] = []
+        self._timers: dict[str, CALLBACK_TYPE] = {}
+
+    # ---- lifecycle ---------------------------------------------------------------
+
+    async def async_start(self) -> None:
+        self.store.sync_subscriptions()
+        self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_CLEARED, self._handle_cleared))
+        for nid, act in self.store.active.items():
+            self._schedule_auto_clear(nid, act)
+
+    @callback
+    def async_stop(self) -> None:
+        for unsub in self._unsub:
+            unsub()
+        self._unsub.clear()
+        for cancel in self._timers.values():
+            cancel()
+        self._timers.clear()
+
+    def _log(self, level: str, msg: str, *args: Any) -> None:
+        """Log respecting the configured log level (error < info < debug)."""
+        configured = LOG_LEVELS.index(self.store.settings["log_level"])
+        if LOG_LEVELS.index(level) <= configured:
+            getattr(_LOGGER, "error" if level == "error" else level)(msg, *args)
+
+    @callback
+    def async_changed(self) -> None:
+        """Structure changed (categories, devices, subscriptions): resync and notify entities."""
+        self.store.sync_subscriptions()
+        async_dispatcher_send(self.hass, SIGNAL_CHANGED)
+
+    # ---- category lookup ---------------------------------------------------------
+
+    def resolve_category(self, ref: str) -> dict[str, Any]:
+        """Accept an event-entity id (the category's entity), a category id, or a name."""
+        ref = str(ref).strip()
+        if ref.startswith("event."):
+            entry = er.async_get(self.hass).async_get(ref)
+            if entry and entry.platform == DOMAIN:
+                cid = category_id_from_uid(entry.unique_id)
+                if cid in self.store.categories:
+                    return self.store.categories[cid]
+        if ref in self.store.categories:
+            return self.store.categories[ref]
+        for cat in self.store.categories.values():
+            if cat["name"].casefold() == ref.casefold():
+                return cat
+        raise ServiceValidationError(f"Unknown notification category: {ref}")
+
+    def expand_categories(self, refs: list[str]) -> list[dict[str, Any]]:
+        """Like resolve_category, additionally expanding Home Assistant group helpers."""
+        result: dict[str, dict[str, Any]] = {}
+        for ref in refs:
+            state = self.hass.states.get(ref) if "." in ref else None
+            members = state.attributes.get("entity_id") if state and state.domain == "group" else None
+            for member in members or [ref]:
+                cat = self.resolve_category(member)
+                result[cat["id"]] = cat
+        return list(result.values())
+
+    # ---- send --------------------------------------------------------------------
+
+    async def async_send(self, category_ref: str, message: str, params: dict[str, Any]) -> dict[str, Any]:
+        cat = self.resolve_category(category_ref)
+        call_params = sanitize(params)
+        nid = uuid.uuid4().hex[:12]
+        generated_tag = f"ns-{cat['id']}-{nid}"
+        recipients = resolve_recipients(cat["id"], self.store.devices, self.store.subscriptions)
+        record: dict[str, Any] = {
+            "id": nid,
+            "time": dt_util.utcnow().isoformat(),
+            "category_id": cat["id"],
+            "category_name": cat["name"],
+            "message": message,
+            "title": call_params.get("title"),
+            "tag": None,
+            "deliveries": [],
+        }
+        active: dict[str, Any] = {
+            "id": nid,
+            "category_id": cat["id"],
+            "tag": None,
+            "time": record["time"],
+            "auto_clear": None,
+            "devices": {},
+        }
+        self._log("info", "Notification %s in '%s' -> %d device(s)", nid, cat["name"], len(recipients))
+
+        for device in recipients:
+            profile = self.store.profiles[device["profile_id"]]
+            ptype = PROFILE_TYPES[profile["type"]]
+            merged = merge_params(profile["defaults"], cat["overrides"], call_params)
+            # Only parameters the device type supports take part from here on.
+            ignored = unsupported_params(ptype, merged, cat["overrides"], call_params)
+            effective = {k: v for k, v in merged.items() if k in ptype.supported}
+            needs_tag = ptype.can_clear and (effective.get("persistent") or effective.get("auto_clear"))
+            tag = effective.get("tag") or (generated_tag if needs_tag else None)
+            payload = ptype.build({**effective, "message": message, "tag": tag})
+            delivery = {
+                "device_id": device["id"],
+                "device_name": device["name"],
+                "status": STATUS_SENT,
+                "detail": f"ignored unsupported: {', '.join(ignored)}" if ignored else "",
+            }
+            if ignored:
+                self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
+            self._log("debug", "-> notify.%s %s", device["notify_service"], payload)
+            try:
+                await self.hass.services.async_call("notify", device["notify_service"], payload, blocking=True)
+            except HomeAssistantError as err:
+                delivery["status"] = STATUS_FAILED
+                delivery["detail"] = str(err)
+                self._log("error", "Delivery to '%s' failed: %s", device["name"], err)
+            record["deliveries"].append(delivery)
+            if delivery["status"] == STATUS_SENT and tag and ptype.can_clear:
+                record["tag"] = active["tag"] = tag
+                active["devices"][device["id"]] = {
+                    "service": device["notify_service"],
+                    "payload": payload,
+                    "persistent": bool(effective.get("persistent") and ptype.can_resend),
+                }
+                seconds = effective.get("auto_clear")
+                if seconds:
+                    active["auto_clear"] = max(active["auto_clear"] or 0, seconds)
+
+        if active["devices"]:
+            # A newer message with the same tag replaces the older one on the device.
+            for old_id, old in list(self.store.active.items()):
+                if old["tag"] == active["tag"] and old["category_id"] == cat["id"]:
+                    self._cancel_timer(old_id)
+                    del self.store.active[old_id]
+            self.store.active[nid] = active
+            self.store.trim_active()
+            self._schedule_auto_clear(nid, active)
+        self.store.add_history(record)
+        self.store.schedule_save()
+        async_dispatcher_send(self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_SENT, **record})
+        return record
+
+    # ---- clear -------------------------------------------------------------------
+
+    async def async_clear(
+        self,
+        category_ids: set[str] | None = None,
+        tag: str | None = None,
+        notification_id: str | None = None,
+    ) -> int:
+        """Remove tracked messages from all devices. Returns the number of messages cleared."""
+        cleared = 0
+        affected: set[str] = set()
+        for nid, act in list(self.store.active.items()):
+            if category_ids is not None and act["category_id"] not in category_ids:
+                continue
+            if tag and act["tag"] != tag:
+                continue
+            if notification_id and nid != notification_id:
+                continue
+            # Remove first: the app may report the clearing as a swipe-away; we must not re-send then.
+            del self.store.active[nid]
+            self._cancel_timer(nid)
+            for dev_id, info in act["devices"].items():
+                device = self.store.devices.get(dev_id)
+                profile = self.store.profiles.get(device["profile_id"]) if device else None
+                clear = PROFILE_TYPES[profile["type"]].build_clear if profile else None
+                if not clear:
+                    continue
+                try:
+                    await self.hass.services.async_call(
+                        "notify", info["service"], clear(act["tag"]), blocking=True
+                    )
+                except HomeAssistantError as err:
+                    self._log("error", "Clearing on '%s' failed: %s", device["name"], err)
+            affected.add(act["category_id"])
+            cleared += 1
+        if cleared:
+            self.store.schedule_save()
+            for cid in affected:
+                async_dispatcher_send(
+                    self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_CLEARED, "category_id": cid}
+                )
+        self._log("info", "Cleared %d message(s)", cleared)
+        return cleared
+
+    # ---- auto clear & re-send ----------------------------------------------------
+
+    def _schedule_auto_clear(self, nid: str, act: dict[str, Any]) -> None:
+        seconds = act.get("auto_clear")
+        if not seconds:
+            return
+        elapsed = (dt_util.utcnow() - dt_util.parse_datetime(act["time"])).total_seconds()
+
+        async def _fire(_now: Any) -> None:
+            self._timers.pop(nid, None)
+            await self.async_clear(notification_id=nid)
+
+        self._timers[nid] = async_call_later(self.hass, max(1, seconds - elapsed), _fire)
+
+    def _cancel_timer(self, nid: str) -> None:
+        if cancel := self._timers.pop(nid, None):
+            cancel()
+
+    @callback
+    def _handle_cleared(self, event: Event) -> None:
+        """A user swiped a message away: send persistent ones again."""
+        tag = event.data.get("tag")
+        if not tag:
+            return
+        ha_device_id = event.data.get("device_id")
+        for act in self.store.active.values():
+            if act["tag"] != tag:
+                continue
+            targets = [
+                (dev_id, info)
+                for dev_id, info in act["devices"].items()
+                if info["persistent"] and dev_id in self.store.devices
+            ]
+            if ha_device_id:
+                targets = [t for t in targets if self.store.devices[t[0]].get("ha_device_id") == ha_device_id]
+            elif len(targets) > 1:
+                self._log("error", "Cannot tell which device dismissed tag %s; not re-sending", tag)
+                continue
+            for dev_id, info in targets:
+                self._log("info", "Re-sending persistent message %s to '%s'", tag, self.store.devices[dev_id]["name"])
+                self.hass.async_create_task(
+                    self.hass.services.async_call("notify", info["service"], info["payload"], blocking=True)
+                )
+
+    # ---- subscriptions (used by switches and websocket API) ----------------------
+
+    def async_set_subscription(self, key: str, enabled: bool) -> None:
+        self.store.set_subscription(key, enabled)
+        async_dispatcher_send(self.hass, SIGNAL_CHANGED)

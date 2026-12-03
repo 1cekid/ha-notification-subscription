@@ -1,0 +1,103 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Notification Subscription",
+        "description": "Set up Notification Subscription. Everything else is configured in the admin panel (sidebar: Notifications)."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured. Only one instance is allowed."
+    }
+  },
+  "services": {
+    "send": {
+      "name": "Send notification",
+      "description": "Send a message to one category. Everyone subscribed to it receives it on their devices. Every parameter can be set with a template; parameters a device cannot handle are ignored and logged. Override order: profile < category < this call.",
+      "fields": {
+        "category": {
+          "name": "Category",
+          "description": "The category to send to (exactly one). Pick its 'Notification' entity; also accepts a category id or name, so it can be set with a template."
+        },
+        "message": {
+          "name": "Message",
+          "description": "The message text."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Title. Android: yes. LG TV: no, it is prepended to the message."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "Identifier. A new message with the same tag replaces the old one, and the tag is used to clear it. Android: yes. LG TV: no (no replacing or clearing)."
+        },
+        "group": {
+          "name": "Group",
+          "description": "Stacks notifications with the same group together. Android: yes. LG TV: no."
+        },
+        "persistent": {
+          "name": "Persistent",
+          "description": "Re-send the message after it was swiped away, until the clear action runs. Android: yes. LG TV: no."
+        },
+        "critical": {
+          "name": "Critical",
+          "description": "Bypass Do Not Disturb (alarm channel, high priority, no delay). Android: yes. LG TV: no."
+        },
+        "channel": {
+          "name": "Channel",
+          "description": "Android notification channel, created on first use. Ignored when critical. Android: yes. LG TV: no."
+        },
+        "importance": {
+          "name": "Importance",
+          "description": "Importance of the channel (only applied when the channel is first created). Android: yes. LG TV: no."
+        },
+        "sticky": {
+          "name": "Sticky",
+          "description": "Keep the notification after tapping it. Android: yes. LG TV: no. Implied by persistent."
+        },
+        "url": {
+          "name": "Tap target",
+          "description": "Opens when the notification is tapped, e.g. /lovelace/cameras or https://… Android: yes. LG TV: no."
+        },
+        "image": {
+          "name": "Image",
+          "description": "Image URL or /local path. Android: shown in the notification. LG TV: shown as icon."
+        },
+        "icon": {
+          "name": "Icon",
+          "description": "Small status-bar icon as mdi:name, e.g. mdi:door-open. Android: yes. LG TV: no."
+        },
+        "color": {
+          "name": "Color",
+          "description": "Accent color as #RRGGBB. Android: yes. LG TV: no."
+        },
+        "tts": {
+          "name": "Speak (TTS)",
+          "description": "Speak the message instead of showing it. Android: yes. LG TV: no."
+        },
+        "tts_stream": {
+          "name": "TTS volume stream",
+          "description": "Audio stream for TTS. alarm_stream_max plays at full volume. Needs 'Speak'. Android: yes. LG TV: no."
+        },
+        "auto_clear": {
+          "name": "Auto clear",
+          "description": "Remove the message after this many seconds. Needs a device that can clear (Android: yes, LG TV: no)."
+        }
+      }
+    },
+    "clear": {
+      "name": "Clear notifications",
+      "description": "Remove a category's messages from all devices (including persistent ones).",
+      "fields": {
+        "category": {
+          "name": "Category",
+          "description": "Categories to clear on all devices. Accepts category entities, a Home Assistant group of them, or ids/names."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "Only clear messages with this tag."
+        }
+      }
+    }
+  }
+}

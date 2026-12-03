@@ -1,0 +1,29 @@
+"""Clear button per category: removes the category's messages on all devices."""
+
+from __future__ import annotations
+
+from homeassistant.components.button import ButtonEntity
+
+from .entity import CategoryEntity, track_new
+
+
+async def async_setup_entry(hass, entry, async_add_entities) -> None:
+    manager = entry.runtime_data
+    track_new(
+        hass, entry, manager,
+        lambda cid: CategoryClearButton(manager, cid),
+        lambda: manager.store.categories.keys(),
+        async_add_entities,
+    )
+
+
+class CategoryClearButton(CategoryEntity, ButtonEntity):
+    _attr_name = "Clear"
+    _attr_icon = "mdi:bell-off"
+
+    def __init__(self, manager, category_id: str) -> None:
+        super().__init__(manager, category_id)
+        self._attr_unique_id = f"category_{category_id}_clear"
+
+    async def async_press(self) -> None:
+        await self._manager.async_clear({self._category_id})

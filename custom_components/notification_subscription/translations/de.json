@@ -1,0 +1,103 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Notification Subscription",
+        "description": "Notification Subscription einrichten. Alles Weitere wird im Admin-Panel konfiguriert (Seitenleiste: Notifications)."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Bereits eingerichtet. Es ist nur eine Instanz erlaubt."
+    }
+  },
+  "services": {
+    "send": {
+      "name": "Benachrichtigung senden",
+      "description": "Sendet eine Nachricht an genau eine Kategorie. Alle Abonnenten erhalten sie auf ihren Geräten. Jeder Parameter ist per Template setzbar; was ein Gerät nicht kann, wird ignoriert und geloggt. Rangfolge: Profil < Kategorie < dieser Aufruf.",
+      "fields": {
+        "category": {
+          "name": "Kategorie",
+          "description": "Kategorie, an die gesendet wird (genau eine). Die „Notification“-Entität der Kategorie wählen; akzeptiert auch Kategorie-ID oder -Name, daher per Template setzbar."
+        },
+        "message": {
+          "name": "Nachricht",
+          "description": "Der Nachrichtentext."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Titel. Android: ja. LG TV: nein, wird der Nachricht vorangestellt."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "Kennung. Eine neue Nachricht mit gleichem Tag ersetzt die alte, über den Tag wird sie auch gelöscht. Android: ja. LG TV: nein (kein Ersetzen/Löschen)."
+        },
+        "group": {
+          "name": "Gruppe",
+          "description": "Fasst Nachrichten mit gleicher Gruppe zusammen. Android: ja. LG TV: nein."
+        },
+        "persistent": {
+          "name": "Persistent",
+          "description": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Android: ja. LG TV: nein."
+        },
+        "critical": {
+          "name": "Kritisch",
+          "description": "Umgeht „Nicht stören“ (Alarm-Kanal, hohe Priorität, ohne Verzögerung). Android: ja. LG TV: nein."
+        },
+        "channel": {
+          "name": "Kanal",
+          "description": "Android-Benachrichtigungskanal, wird beim ersten Mal angelegt. Bei „kritisch“ ignoriert. Android: ja. LG TV: nein."
+        },
+        "importance": {
+          "name": "Wichtigkeit",
+          "description": "Wichtigkeit des Kanals (wirkt nur beim ersten Anlegen des Kanals). Android: ja. LG TV: nein."
+        },
+        "sticky": {
+          "name": "Bleibt nach Tippen",
+          "description": "Nachricht bleibt nach dem Antippen bestehen. Android: ja. LG TV: nein. Bei „persistent“ immer aktiv."
+        },
+        "url": {
+          "name": "Sprungziel",
+          "description": "Wird beim Antippen geöffnet, z. B. /lovelace/cameras oder https://… Android: ja. LG TV: nein."
+        },
+        "image": {
+          "name": "Bild",
+          "description": "Bild-URL oder /local-Pfad. Android: in der Nachricht. LG TV: als Icon."
+        },
+        "icon": {
+          "name": "Symbol",
+          "description": "Kleines Symbol in der Statusleiste als mdi:name, z. B. mdi:door-open. Android: ja. LG TV: nein."
+        },
+        "color": {
+          "name": "Farbe",
+          "description": "Akzentfarbe als #RRGGBB. Android: ja. LG TV: nein."
+        },
+        "tts": {
+          "name": "Vorlesen (TTS)",
+          "description": "Nachricht vorlesen statt anzeigen. Android: ja. LG TV: nein."
+        },
+        "tts_stream": {
+          "name": "TTS-Lautstärkekanal",
+          "description": "Audio-Kanal für TTS. alarm_stream_max spielt in voller Lautstärke. Braucht „Vorlesen“. Android: ja. LG TV: nein."
+        },
+        "auto_clear": {
+          "name": "Automatisch löschen",
+          "description": "Nachricht nach so vielen Sekunden löschen. Braucht ein Gerät, das löschen kann (Android: ja, LG TV: nein)."
+        }
+      }
+    },
+    "clear": {
+      "name": "Benachrichtigungen löschen",
+      "description": "Entfernt die Nachrichten einer Kategorie von allen Geräten (auch persistente).",
+      "fields": {
+        "category": {
+          "name": "Kategorie",
+          "description": "Kategorien, die auf allen Geräten gelöscht werden. Erlaubt Kategorie-Entitäten, eine Home-Assistant-Gruppe davon oder IDs/Namen."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "Nur Nachrichten mit diesem Tag löschen."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,100 @@
+"""Loads the integration into a real Home Assistant core and exercises the main flow."""
+
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+
+from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
+
+from custom_components.notification_subscription.const import DOMAIN, subscription_key
+
+
+@pytest.fixture
+async def setup(hass):
+    phone = async_mock_service(hass, "notify", "mobile_app_pixel")
+    tv = async_mock_service(hass, "notify", "lg_tv")
+    hass.states.async_set("person.anna", "home", {"friendly_name": "Anna", "device_trackers": []})
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    manager = hass.data[DOMAIN]
+    store = manager.store
+    store.upsert("device", {"name": "Pixel", "notify_service": "notify.mobile_app_pixel", "profile_id": "android", "person_id": "person.anna"})
+    store.upsert("device", {"name": "TV", "notify_service": "lg_tv", "profile_id": "lg_tv"})
+    store.upsert("category", {"name": "Door", "overrides": {"importance": "high"}})
+    manager.async_changed()
+    await hass.async_block_till_done()
+    return manager, phone, tv
+
+
+async def test_entities_created_and_toggle(hass, setup):
+    manager, _, _ = setup
+    reg = er.async_get(hass)
+    key = subscription_key("door", "person", "person.anna")
+    entity_id = reg.async_get_entity_id("switch", DOMAIN, f"sub_{key}")
+    assert entity_id and hass.states.get(entity_id).state == "off"
+    await hass.services.async_call("switch", "turn_on", {"entity_id": entity_id}, blocking=True)
+    assert manager.store.subscriptions[key]["enabled"] is True
+    assert reg.async_get_entity_id("event", DOMAIN, "category_door_event")
+    assert reg.async_get_entity_id("button", DOMAIN, "category_door_clear")
+
+
+async def test_send_reaches_only_subscribers_with_overrides(hass, setup):
+    manager, phone, tv = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    manager.async_set_subscription(subscription_key("door", "device", next(d["id"] for d in manager.store.devices.values() if d["name"] == "TV")), True)
+    event_id = er.async_get(hass).async_get_entity_id("event", DOMAIN, "category_door_event")
+    result = await hass.services.async_call(
+        DOMAIN, "send",
+        {"category": event_id, "message": "Open", "title": "Door", "persistent": "true", "critical": "yes", "image": "/local/x.png"},
+        blocking=True, return_response=True,
+    )
+    assert len(phone) == 1 and len(tv) == 1
+    data = phone[0].data["data"]
+    assert data["channel"] == "alarm_stream" and data["sticky"] == "true" and data["tag"].startswith("ns-door-")
+    assert tv[0].data == {"message": "Door: Open", "data": {"icon": "/local/x.png"}}
+    assert {d["status"] for d in result["deliveries"]} == {"sent"}
+    assert any("critical" in d["detail"] for d in result["deliveries"])  # TV ignores critical, logged
+    # persistent + clearable: tracked
+    assert len(manager.store.active) == 1
+
+
+async def test_clear_and_resend_on_swipe(hass, setup):
+    manager, phone, _ = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Open", "persistent": True}, blocking=True)
+    tag = phone[0].data["data"]["tag"]
+    hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
+    await hass.async_block_till_done()
+    assert len(phone) == 2 and phone[1].data == phone[0].data  # re-sent after swipe-away
+    await hass.services.async_call(DOMAIN, "clear", {"category": "door"}, blocking=True)
+    assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}
+    assert not manager.store.active
+    hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
+    await hass.async_block_till_done()
+    assert phone[-1].data["message"] == "clear_notification"  # no re-send after clear
+
+
+async def test_unknown_category_and_validation(hass, setup):
+    from homeassistant.exceptions import ServiceValidationError
+    import voluptuous as vol
+
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "send", {"category": "nope", "message": "x"}, blocking=True)
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "importance": "loud"}, blocking=True)
+
+
+async def test_websocket_state(hass, hass_ws_client, hass_admin_user, setup):
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/get_state"})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    assert {c["id"] for c in msg["result"]["categories"]} == {"general", "door"}
+    assert len(msg["result"]["subscriptions"]) == 4  # 2 categories x (1 person + 1 standalone device)
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/set_visibility", "hidden": True, "category_id": "door"})
+    assert (await client.receive_json())["success"]
+    await client.send_json({"id": 3, "type": f"{DOMAIN}/delete", "kind": "profile", "item_id": "android"})
+    msg = await client.receive_json()
+    assert not msg["success"] and "still used" in msg["error"]["message"]

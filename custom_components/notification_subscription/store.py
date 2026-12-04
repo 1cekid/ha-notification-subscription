@@ -21,7 +21,7 @@ from .const import (
     subscription_key,
 )
 from .params import sanitize
-from .profiles import PROFILE_TYPES
+from .profiles import sanitize_profile, seed_profiles, upgrade_profile
 
 KINDS = ("category", "profile", "device")
 
@@ -48,8 +48,10 @@ class NotificationStore:
             self._seed()
         else:
             self.settings = {**DEFAULT_SETTINGS, **data.get("settings", {})}
-            self.profiles = data.get("profiles", {})
+            self.profiles = {pid: upgrade_profile(p) for pid, p in data.get("profiles", {}).items()}
             self.categories = data.get("categories", {})
+            for cat in self.categories.values():
+                cat["overrides"] = sanitize(cat.get("overrides"))
             self.devices = data.get("devices", {})
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
@@ -57,13 +59,7 @@ class NotificationStore:
         self.history = (history or {}).get("items", [])
 
     def _seed(self) -> None:
-        for ptype in PROFILE_TYPES.values():
-            self.profiles[ptype.key] = {
-                "id": ptype.key,
-                "name": ptype.name_en,
-                "type": ptype.key,
-                "defaults": dict(ptype.defaults),
-            }
+        self.profiles = seed_profiles()
         self.categories["general"] = {
             "id": "general",
             "name": "General",
@@ -127,12 +123,7 @@ class NotificationStore:
         record["overrides"] = sanitize(item.get("overrides"))
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
-        ptype_key = record.get("type") or item.get("type")
-        ptype = PROFILE_TYPES.get(ptype_key)
-        if ptype is None:
-            raise ValueError(f"unknown profile type {ptype_key!r}")
-        record["type"] = ptype.key  # type cannot change after creation
-        record["defaults"] = sanitize(item.get("defaults"), set(ptype.supported))
+        record.update(sanitize_profile(item))
 
     def _fill_device(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         service = str(item.get("notify_service", "")).strip().removeprefix("notify.")

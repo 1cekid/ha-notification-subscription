@@ -18,7 +18,7 @@ from .store import NotificationStore
 from .websocket_api import async_register_websocket
 
 PLATFORMS = [Platform.BUTTON, Platform.EVENT, Platform.SENSOR, Platform.SWITCH]
-PANEL_VERSION = "0.1.0"
+PANEL_VERSION = "0.2.0"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:

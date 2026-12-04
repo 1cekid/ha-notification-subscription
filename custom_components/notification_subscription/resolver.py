@@ -1,4 +1,4 @@
-"""Pure logic: who receives a notification and which parameters apply."""
+"""Pure logic: who receives a notification and which option values apply."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import Any
 
 from .const import SUBSCRIBER_DEVICE, SUBSCRIBER_PERSON
 from .params import PARAM_BY_KEY, is_empty
-from .profiles import ProfileType
+from .profiles import PRESET_KEYS, defaults, supports
 
 
 def resolve_recipients(
@@ -34,30 +34,38 @@ def resolve_recipients(
     return result
 
 
-def merge_params(
-    profile_defaults: dict[str, Any],
-    category_overrides: dict[str, Any],
-    call_params: dict[str, Any],
-) -> dict[str, Any]:
-    """Profile < Category < Call. Empty values never override."""
+def merge_params(*layers: dict[str, Any]) -> dict[str, Any]:
+    """Later layers win. Empty values never override."""
     merged: dict[str, Any] = {}
-    for layer in (profile_defaults, category_overrides, call_params):
+    for layer in layers:
         for key, value in layer.items():
             if not is_empty(value):
                 merged[key] = value
     return merged
 
 
-def unsupported_params(
-    ptype: ProfileType,
-    merged: dict[str, Any],
+def effective_params(
+    profile: dict[str, Any],
     category_overrides: dict[str, Any],
     call_params: dict[str, Any],
-) -> list[str]:
-    """Parameters the caller/category asked for (truthy) that this device type cannot do."""
+) -> tuple[dict[str, Any], list[str]]:
+    """Profile default < profile preset (critical/persistent) < category < call.
+
+    Returns the values the device supports and the asked-for options it does not support.
+    """
+    base = defaults(profile)
+    first = merge_params(base, category_overrides, call_params)
+    presets = [
+        profile["presets"].get(key, {})
+        for key in PRESET_KEYS
+        if first.get(key) and supports(profile, key)
+    ]
+    merged = merge_params(base, *presets, category_overrides, call_params)
+    effective = {k: v for k, v in merged.items() if supports(profile, k)}
     asked = set(category_overrides) | set(call_params)
-    return sorted(
+    ignored = sorted(
         key
         for key in asked
-        if key in PARAM_BY_KEY and key not in ptype.supported and merged.get(key)
+        if key in PARAM_BY_KEY and key not in effective and not is_empty(merged.get(key)) and merged.get(key) is not False
     )
+    return effective, ignored

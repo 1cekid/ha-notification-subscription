@@ -13,6 +13,7 @@ const SECTIONS = [
   { page: "subscriptions", icon: "mdi:bell-check", color: "#4caf50", title: "Subscriptions", text: "Who receives which category" },
   { page: "devices", icon: "mdi:cellphone-message", color: "#ff9800", title: "Devices", text: "Notification targets of persons and standalone devices" },
   { page: "profiles", icon: "mdi:tune-variant", color: "#9c27b0", title: "Device profiles", text: "Supported options, target fields and defaults per device type" },
+  { page: "nprofiles", icon: "mdi:bell-badge", color: "#f44336", title: "Notification profiles", text: "Option sets like 'Critical', implemented per device profile" },
   { page: "history", icon: "mdi:history", color: "#607d8b", title: "History", text: "Sent notifications and their deliveries" },
   { page: "settings", icon: "mdi:cog", color: "#795548", title: "Settings", text: "Logging and history size" },
 ];
@@ -41,6 +42,8 @@ ha-card{display:block;margin-bottom:16px;overflow:hidden}
 .badge{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}
 .chevron{color:var(--secondary-text-color);margin-right:12px}
 .chip{display:inline-block;border-radius:12px;padding:2px 10px;font-size:12px;margin:2px 4px 2px 0;background:var(--secondary-background-color);color:var(--primary-text-color)}
+.chip.np{background:var(--warning-color,#ffa600);color:#fff}
+.card-head ha-icon{--mdc-icon-size:20px;vertical-align:-3px;margin-right:4px;color:var(--secondary-text-color)}
 .chip.sent{background:var(--success-color,#43a047);color:#fff}.chip.failed{background:var(--error-color,#db4437);color:#fff}
 .form{padding:8px 16px 16px}
 .opt{border-top:1px solid var(--divider-color);padding:8px 4px 8px 16px}
@@ -68,7 +71,8 @@ ha-alert{display:block;margin-bottom:16px}
 `;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const PRESETS = ["critical", "persistent"];
+const LISTS = { category: "categories", profile: "profiles", device: "devices", notification_profile: "nprofiles" };
+const NONE = "_none"; // select value for "nothing chosen" (ha-select cannot show an empty value with a label)
 const GROUP_NAMES = {
   content: "Content", delivery: "Delivery", behaviour: "Behaviour", appearance: "Appearance",
   speech: "Speech", time: "Time", progress: "Progress", car: "Android Auto",
@@ -256,6 +260,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
         subscriptions: () => this.pageSubscriptions(),
         devices: () => (id ? this.pageDevice(id) : this.pageDevices()),
         profiles: () => (id ? this.pageProfile(id) : this.pageProfiles()),
+        nprofiles: () => (id ? this.pageNotificationProfile(id) : this.pageNotificationProfiles()),
         history: () => this.pageHistory(),
         settings: () => this.pageSettings(),
       }[page] || (() => this.pageOverview());
@@ -293,7 +298,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       return this.listRow({
         icon: c.icon || "mdi:bell",
         primary: c.name,
-        secondary: `${esc(this.t("Subscribers"))}: ${esc(subs.join(", ") || "–")}<div>${this.chips(c.overrides)}</div>`,
+        secondary: `${esc(this.t("Subscribers"))}: ${esc(subs.join(", ") || "–")}<div>${c.notification_profile_id ? `<span class="chip np">${esc(this.byId("notification_profiles", c.notification_profile_id)?.name)}</span>` : ""}${this.chips(c.overrides)}</div>`,
         path: `categories/${c.id}`,
         actions: this.iconButton("mdi:send", "Send test message", `data-act="nav" data-path="categories/${esc(c.id)}/test"`)
           + this.iconButton("mdi:content-copy", "Duplicate", `data-act="dup" data-id="${esc(c.id)}"`),
@@ -319,24 +324,25 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   pageCategory(id) {
     const c = this.draft(() => {
-      if (id !== "new") return this.byId("categories", id);
+      if (id !== "new") { const c = this.byId("categories", id); return { ...c, notification_profile_id: c.notification_profile_id || NONE }; }
       const copy = this._copy;
       this._copy = null;
-      return copy || { name: "", icon: "mdi:bell", overrides: {} };
+      return copy || { name: "", icon: "mdi:bell", overrides: {}, notification_profile_id: NONE };
     });
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "icon", label: "Icon", selector: { icon: {} } },
+      { name: "notification_profile_id", label: "Notification profile", required: true, helper: "Default for messages of this category; a call can choose another one.", selector: this.npSelector() },
     ];
     const body = `<ha-card><div class="form">${this.form(schema, c, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Overrides")}</div>
-      <div class="intro" style="margin:0 16px 8px">${this.t("Overrides apply to every device whose profile supports the option. Order: profile < category < call.")}</div>
+      <div class="intro" style="margin:0 16px 8px">${this.t("Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.")}</div>
       ${this.bagEditor("overrides", c.overrides, this.s.meta.params.map((p) => p.key))}</ha-card>`;
     return this.page(id === "new" ? this.t("New category") : c.name, body,
       { back: "categories", actions: this.editorActions("category", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="category"') });
   }
 
-  /** Editor for a set of option values (category overrides, profile presets), sorted alphabetically. */
+  /** Editor for a set of option values (category overrides, notification profile implementations), sorted alphabetically. */
   bagEditor(bag, values, allowed) {
     const rows = this.sortKeys(Object.keys(values).filter((k) => allowed.includes(k))).map((k) => {
       const p = this.param(k);
@@ -354,10 +360,11 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   pageTest(id) {
     const c = this.byId("categories", id);
-    const d = this.draft(() => ({ message: "Test", device_id: "" }));
+    const d = this.draft(() => ({ message: "Test", device_id: NONE, notification_profile: c?.notification_profile_id || NONE }));
     const schema = [
       { name: "message", label: "Message", required: true, selector: { text: {} } },
-      { name: "device_id", label: "Recipient", selector: { select: { mode: "dropdown", options: [{ value: "", label: this.t("All current subscribers") }, ...this.s.devices.map((x) => ({ value: x.id, label: x.name }))] } } },
+      { name: "notification_profile", label: "Notification profile", required: true, selector: this.npSelector() },
+      { name: "device_id", label: "Recipient", required: true, selector: { select: { mode: "dropdown", options: [{ value: NONE, label: this.t("All current subscribers") }, ...this.s.devices.map((x) => ({ value: x.id, label: x.name }))] } } },
     ];
     return this.page(`${this.t("Send test message")}: ${c?.name || id}`, `<ha-card><div class="form">${this.form(schema, d, 'data-form="main"')}</div></ha-card>`,
       { back: "categories", fab: this.fab("Send", "mdi:send", `data-act="sendtest" data-id="${esc(id)}"`) });
@@ -402,13 +409,13 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   pageDevice(id) {
     const d = this.draft(() => (id === "new"
-      ? { name: "", notify_service: "", profile_id: this.s.profiles[0]?.id, person_id: "_none", enabled: true }
-      : { ...this.byId("devices", id), person_id: this.byId("devices", id).person_id || "_none" }));
+      ? { name: "", notify_service: "", profile_id: this.s.profiles[0]?.id, person_id: NONE, enabled: true }
+      : { ...this.byId("devices", id), person_id: this.byId("devices", id).person_id || NONE }));
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "notify_service", label: "Notify action", required: true, selector: { select: { mode: "dropdown", custom_value: true, options: this.s.meta.notify_services } } },
       { name: "profile_id", label: "Device profile", required: true, selector: { select: { mode: "dropdown", options: this.s.profiles.map((p) => ({ value: p.id, label: p.name })) } } },
-      { name: "person_id", label: "Owner", required: true, selector: { select: { mode: "dropdown", options: [{ value: "_none", label: this.t("Standalone device") }, ...this.s.meta.persons.map((p) => ({ value: p.id, label: p.name }))] } } },
+      { name: "person_id", label: "Owner", required: true, selector: { select: { mode: "dropdown", options: [{ value: NONE, label: this.t("Standalone device") }, ...this.s.meta.persons.map((p) => ({ value: p.id, label: p.name }))] } } },
       { name: "enabled", label: "Enabled", selector: { boolean: {} } },
     ];
     return this.page(id === "new" ? this.t("New device") : d.name, `<ha-card><div class="form">${this.form(schema, d, 'data-form="main"')}</div></ha-card>`,
@@ -426,7 +433,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   blankProfile() {
     const options = Object.fromEntries(this.s.meta.params.map((p) => [p.key, { enabled: false, field: p.field, default: null }]));
-    return { name: "", options, clear_message: "", tts_message: "", presets: { critical: {}, persistent: {} } };
+    return { name: "", options, clear_message: "", tts_message: "", notification_profiles: {} };
   }
 
   pageProfile(id) {
@@ -437,15 +444,46 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { name: "tts_message", label: "TTS placeholder (message)", selector: { text: {} } },
     ];
     const enabledFields = Object.keys(p.options).filter((k) => p.options[k].enabled && !this.param(k).integration);
-    const presets = PRESETS.filter((k) => p.options[k]?.enabled).map((k) =>
-      `<ha-card><div class="card-head">${(k === "critical" ? this.t("Preset when critical") : this.t("Preset when persistent"))}</div>
-      ${this.bagEditor(`presets.${k}`, p.presets[k] || {}, enabledFields)}</ha-card>`).join("");
+    const implementations = this.s.notification_profiles.map((np) =>
+      `<ha-card><div class="card-head">${this.icon(np.icon || "mdi:bell-cog")} ${esc(this.t("Notification profile"))}: ${esc(np.name)}</div>
+      <div class="intro" style="margin:0 16px 8px">${this.t("Options this device type uses for this notification profile. Empty = not implemented.")}</div>
+      ${this.bagEditor(`notification_profiles.${np.id}`, (p.notification_profiles || {})[np.id] || {}, enabledFields)}</ha-card>`).join("");
     const body = `<ha-card><div class="form">${this.form(schema, p, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Options")}</div>
       <div class="intro" style="margin:0 16px 8px">${esc(this.t("Field: title, message:prefix (put in front of the message) or data.<name>."))}</div>
-      ${this.optionGroups(p)}</ha-card>${presets}`;
+      ${this.optionGroups(p)}</ha-card>${implementations}`;
     return this.page(id === "new" ? this.t("New device profile") : p.name, body,
       { back: "profiles", actions: this.editorActions("profile", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="profile"') });
+  }
+
+  /** Select of the notification profiles with a first entry for "none". */
+  npSelector() {
+    return { select: { mode: "dropdown", options: [{ value: NONE, label: this.t("None") },
+      ...this.s.notification_profiles.map((np) => ({ value: np.id, label: np.name }))] } };
+  }
+
+  pageNotificationProfiles() {
+    const rows = this.s.notification_profiles.map((np) => {
+      const by = this.s.profiles.filter((p) => p.notification_profiles?.[np.id]).map((p) => p.name);
+      return this.listRow({ icon: np.icon || "mdi:bell-cog", primary: np.name, path: `nprofiles/${np.id}`,
+        secondary: esc(by.length ? `${this.t("Implemented by")}: ${by.join(", ")}` : this.t("Not implemented by any device profile")) });
+    }).join("");
+    return this.page(this.t("Notification profiles"), `<div class="intro">${this.t("A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.")}</div>
+      <ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`,
+      { back: "", fab: this.fab("Add", "mdi:plus", 'data-act="nav" data-path="nprofiles/new"') });
+  }
+
+  pageNotificationProfile(id) {
+    const np = this.draft(() => (id === "new" ? { name: "", icon: "mdi:bell-cog" } : this.byId("notification_profiles", id)));
+    const schema = [
+      { name: "name", label: "Name", required: true, selector: { text: {} } },
+      { name: "icon", label: "Icon", selector: { icon: {} } },
+    ];
+    const impl = id === "new" ? "" : `<ha-card><div class="card-head">${this.t("Implementation per device profile")}</div>
+      ${this.s.profiles.map((p) => { const values = p.notification_profiles?.[id]; return this.listRow({ icon: "mdi:tune-variant", primary: p.name, path: `profiles/${p.id}`,
+        secondary: values ? this.chips(values) : esc(this.t("Not implemented")) }); }).join("")}</ha-card>`;
+    return this.page(id === "new" ? this.t("New notification profile") : np.name, `<ha-card><div class="form">${this.form(schema, np, 'data-form="main"')}</div></ha-card>${impl}`,
+      { back: "nprofiles", actions: this.editorActions("notification_profile", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="notification_profile"') });
   }
 
   optionRow(profile, k) {
@@ -544,7 +582,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       case "nav": return this.navigate(d.path);
       case "dup": {
         const c = this.byId("categories", d.id);
-        this._copy = { name: `${c.name} ${this.t("(copy)")}`, icon: c.icon, overrides: { ...c.overrides } };
+        this._copy = { name: `${c.name} ${this.t("(copy)")}`, icon: c.icon, overrides: { ...c.overrides }, notification_profile_id: c.notification_profile_id || NONE };
         this._draft = null;
         return this.navigate("categories/new");
       }
@@ -553,7 +591,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       case "save": return this._save(d.kind);
       case "del":
         if (confirm(this.t("Delete this item?"))) {
-          const list = { category: "categories", profile: "profiles", device: "devices" }[d.kind];
+          const list = LISTS[d.kind];
           this._run(async () => { await this.ws("delete", { kind: d.kind, item_id: d.id }); this.navigate(list, true); });
         }
         return;
@@ -568,11 +606,11 @@ class NotificationSubscriptionPanel extends HTMLElement {
   }
 
   async _save(kind) {
-    const list = { category: "categories", profile: "profiles", device: "devices" }[kind];
+    const list = LISTS[kind];
     const id = this._path[1];
     const item = clone(this._draft);
     if (id !== "new") item.id = id;
-    if (item.person_id === "_none") item.person_id = "";
+    for (const key of ["person_id", "notification_profile_id"]) if (item[key] === NONE) item[key] = null;
     try {
       await this.ws("upsert", { kind, item });
       this._draft = null;
@@ -585,9 +623,14 @@ class NotificationSubscriptionPanel extends HTMLElement {
   }
 
   async _sendTest(categoryId) {
-    const { message, device_id } = this._draft;
+    const { message, device_id, notification_profile } = this._draft;
     try {
-      const r = await this.ws("test", { category_id: categoryId, message, ...(device_id ? { device_id } : {}) });
+      const r = await this.ws("test", {
+        category_id: categoryId, message,
+        ...(device_id !== NONE ? { device_id } : {}),
+        // NONE explicitly sends without the category's default notification profile
+        notification_profile: notification_profile === NONE ? "" : notification_profile,
+      });
       this.error = "";
       this.notice = r.deliveries.length ? `${this.t("Sent")}: ${r.deliveries.map((x) => x.device_name).join(", ")}` : "";
       if (!r.deliveries.length) this.error = this.t("0 recipients");

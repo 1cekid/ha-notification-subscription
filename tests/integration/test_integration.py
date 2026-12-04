@@ -99,3 +99,24 @@ async def test_websocket_state(hass, hass_ws_client, hass_admin_user, setup):
     await client.send_json({"id": 3, "type": f"{DOMAIN}/delete", "kind": "profile", "item_id": "android"})
     msg = await client.receive_json()
     assert not msg["success"] and "still used" in msg["error"]["message"]
+
+
+async def test_subscriber_pictures(hass, hass_ws_client, hass_admin_user, setup):
+    """Persons show their picture; standalone devices the entity picture of their linked HA device."""
+    from homeassistant.helpers import device_registry as dr
+
+    manager, _, _ = setup
+    hass.states.async_set("person.anna", "home", {"friendly_name": "Anna", "entity_picture": "/local/anna.jpg"})
+    tv_entry = MockConfigEntry(domain="webostv")
+    tv_entry.add_to_hass(hass)
+    ha_device = dr.async_get(hass).async_get_or_create(config_entry_id=tv_entry.entry_id, identifiers={("webostv", "tv1")})
+    er.async_get(hass).async_get_or_create("media_player", "webostv", "tv1", device_id=ha_device.id, suggested_object_id="tv")
+    hass.states.async_set("media_player.tv", "on", {"entity_picture": "/api/tv.png"})
+    tv = next(d for d in manager.store.devices.values() if d["name"] == "TV")
+    manager.store.upsert("device", {**tv, "ha_device_id": ha_device.id})
+
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/get_state"})
+    msg = await client.receive_json()
+    pictures = {s["name"]: s["picture"] for s in msg["result"]["subscribers"]}
+    assert pictures == {"Anna": "/local/anna.jpg", "TV": "/api/tv.png"}

@@ -61,6 +61,9 @@ th,td{padding:8px;text-align:center;border-top:1px solid var(--divider-color);fo
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card-background-color,#fff);z-index:1}
 ha-fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:3}
 .empty{padding:16px;color:var(--secondary-text-color)}
+.avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.avatar.initials{background:var(--light-primary-color,#bbdefb);color:var(--text-light-primary-color,var(--primary-text-color));font-size:16px}
+.avatar-text{display:inline-block;max-width:80px;font-size:13px;line-height:1.2;word-break:break-word}
 ha-alert{display:block;margin-bottom:16px}
 `;
 
@@ -338,10 +341,20 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { back: "categories", fab: this.fab("Send", "mdi:send", `data-act="sendtest" data-id="${esc(id)}"`) });
   }
 
+  /** Picture of a subscriber; persons without picture get their initials, devices their name. */
+  avatar(s) {
+    if (s.picture) return `<img class="avatar" src="${esc(this._hass.hassUrl ? this._hass.hassUrl(s.picture) : s.picture)}" alt="${esc(s.name)}">`;
+    if (s.type === "person") {
+      const initials = s.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+      return `<span class="avatar initials" aria-label="${esc(s.name)}">${esc(initials)}</span>`;
+    }
+    return `<span class="avatar-text">${esc(s.name)}</span>`;
+  }
+
   pageSubscriptions() {
     const { subscribers: subs, categories: cats } = this.s;
     if (!subs.length) return this.page(this.t("Subscriptions"), `<ha-card><div class="empty">${this.t("Create devices first (tab Devices).")}</div></ha-card>`, { back: "" });
-    const head = subs.map((s) => `<th>${esc(s.name)}</th>`).join("");
+    const head = subs.map((s) => `<th title="${esc(s.name)}">${this.avatar(s)}</th>`).join("");
     const rows = cats.map((c) => `<tr><td>${this.icon(c.icon || "mdi:bell")} ${esc(c.name)}</td>
       ${subs.map((s) => { const x = this.sub(c.id, s); return `<td><ha-checkbox data-sub="${esc(x.key)}" ${x.enabled ? "checked" : ""}></ha-checkbox></td>`; }).join("")}</tr>`).join("");
     return this.page(this.t("Subscriptions"), `<div class="intro">${this.t("Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.")}</div>

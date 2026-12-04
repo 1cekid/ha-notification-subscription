@@ -91,6 +91,39 @@ def _suggestions(hass: HomeAssistant, manager: NotificationManager) -> list[dict
     return result
 
 
+def _picture(hass: HomeAssistant, entity_ids: list[str]) -> str | None:
+    for entity_id in entity_ids:
+        state = hass.states.get(entity_id)
+        if state and state.attributes.get("entity_picture"):
+            return state.attributes["entity_picture"]
+    return None
+
+
+def _device_picture(hass: HomeAssistant, device: dict[str, Any]) -> str | None:
+    """Best effort: an entity picture of the HA device linked to a standalone device.
+
+    The HA device is the one stored on the device, or the device of a notify entity with the
+    same name as the notify action. HA devices have no picture of their own.
+    """
+    ent_reg = er.async_get(hass)
+    device_ids = [device.get("ha_device_id")]
+    notify_entity = ent_reg.async_get(f"notify.{device['notify_service']}")
+    if notify_entity:
+        device_ids.append(notify_entity.device_id)
+    for device_id in filter(None, device_ids):
+        entities = [e.entity_id for e in er.async_entries_for_device(ent_reg, device_id)]
+        if picture := _picture(hass, entities):
+            return picture
+    return None
+
+
+def _subscriber(hass: HomeAssistant, store, sub: dict[str, Any], person_names: dict[str, str]) -> dict[str, Any]:
+    if sub["type"] == SUBSCRIBER_PERSON:
+        return {**sub, "name": person_names.get(sub["id"], sub["id"]), "picture": _picture(hass, [sub["id"]])}
+    device = store.devices[sub["id"]]
+    return {**sub, "name": device["name"], "picture": _device_picture(hass, device)}
+
+
 def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
     store = manager.store
     person_names = {p["id"]: p["name"] for p in _persons(hass)}
@@ -99,15 +132,7 @@ def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
         "profiles": list(store.profiles.values()),
         "categories": list(store.categories.values()),
         "devices": list(store.devices.values()),
-        "subscribers": [
-            {
-                **s,
-                "name": person_names.get(s["id"], s["id"])
-                if s["type"] == SUBSCRIBER_PERSON
-                else store.devices[s["id"]]["name"],
-            }
-            for s in store.subscribers()
-        ],
+        "subscribers": [_subscriber(hass, store, s, person_names) for s in store.subscribers()],
         "subscriptions": [{"key": key, **sub} for key, sub in store.subscriptions.items()],
         "active": list(store.active.values()),
         "history": list(reversed(store.history[-100:])),

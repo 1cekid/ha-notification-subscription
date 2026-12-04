@@ -124,10 +124,13 @@ class NotificationManager:
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
-        The notification profile of the call replaces the category's default one.
+        The notification profile of the call replaces the category's default one; None = use the
+        category's, "" = none.
         """
         cat = self.resolve_category(category_ref)
-        np = self.resolve_notification_profile(notification_profile or cat.get("notification_profile_id"))
+        if notification_profile is None:
+            notification_profile = cat.get("notification_profile_id")
+        np = self.resolve_notification_profile(notification_profile)
         np_id = np["id"] if np else None
         call_params = sanitize(params)
         nid = uuid.uuid4().hex[:12]

@@ -163,3 +163,10 @@ async def test_send_action_offers_notification_profiles(hass, setup):
     descriptions = await async_get_all_descriptions(hass)
     selector = descriptions[DOMAIN]["send"]["fields"]["notification_profile"]["selector"]["select"]
     assert [o["label"] for o in selector["options"]] == ["Critical", "Quiet"]
+
+
+async def test_empty_notification_profile_means_none(hass, setup):
+    manager, phone, _ = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": ""}, blocking=True)
+    assert "channel" not in phone[-1].data["data"]  # category default 'Critical' not applied

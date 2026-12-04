@@ -67,7 +67,6 @@ ha-fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(
 .avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
 .avatar.initials{background:var(--light-primary-color,#bbdefb);color:var(--text-light-primary-color,var(--primary-text-color));font-size:16px}
 .avatar.icon{background:var(--secondary-background-color);color:var(--state-icon-color,var(--secondary-text-color))}
-.avatar-text{display:inline-block;max-width:80px;font-size:13px;line-height:1.2;word-break:break-word}
 ha-alert{display:block;margin-bottom:16px}
 `;
 
@@ -371,15 +370,15 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { back: "categories", fab: this.fab("Send", "mdi:send", `data-act="sendtest" data-id="${esc(id)}"`) });
   }
 
-  /** Picture of a subscriber; persons without picture get their initials, devices their icon or name. */
+  /** Picture of a subscriber; persons without picture get their initials, standalone devices their icon. */
   avatar(s) {
-    if (s.icon) return `<span class="avatar icon">${this.icon(s.icon)}</span>`;
+    if (s.icon) return `<span class="avatar icon" aria-label="${esc(s.name)}">${this.icon(s.icon)}</span>`;
     if (s.picture) return `<img class="avatar" src="${esc(this._hass.hassUrl ? this._hass.hassUrl(s.picture) : s.picture)}" alt="${esc(s.name)}">`;
     if (s.type === "person") {
       const initials = s.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
       return `<span class="avatar initials" aria-label="${esc(s.name)}">${esc(initials)}</span>`;
     }
-    return `<span class="avatar-text">${esc(s.name)}</span>`;
+    return `<span class="avatar icon" aria-label="${esc(s.name)}">${this.icon("mdi:devices")}</span>`;
   }
 
   pageSubscriptions() {
@@ -394,7 +393,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   pageDevices() {
     const rows = this.s.devices.map((d) => this.listRow({
-      icon: d.icon || (d.person_id ? "mdi:cellphone" : "mdi:television"),
+      icon: d.icon || (d.person_id ? "mdi:cellphone" : "mdi:devices"),
       primary: d.name + (d.enabled ? "" : ` (${this.t("off")})`),
       secondary: `notify.${esc(d.notify_service)} · ${esc(this.byId("profiles", d.profile_id)?.name)} · ${esc(d.person_id ? this.personName(d.person_id) : this.t("Standalone device"))}`,
       path: `devices/${d.id}`,

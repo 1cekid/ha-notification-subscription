@@ -19,6 +19,7 @@ from .manager import NotificationManager
 from .store import KINDS
 
 T = f"{DOMAIN}/"
+DEFAULT_DEVICE_ICON = "mdi:devices"  # placeholder for standalone devices without icon
 
 
 def _manager(hass: HomeAssistant) -> NotificationManager:
@@ -99,31 +100,11 @@ def _picture(hass: HomeAssistant, entity_ids: list[str]) -> str | None:
     return None
 
 
-def _device_picture(hass: HomeAssistant, device: dict[str, Any]) -> str | None:
-    """Best effort: an entity picture of the HA device linked to a standalone device.
-
-    The HA device is the one stored on the device, or the device of a notify entity with the
-    same name as the notify action. HA devices have no picture of their own.
-    """
-    ent_reg = er.async_get(hass)
-    device_ids = [device.get("ha_device_id")]
-    notify_entity = ent_reg.async_get(f"notify.{device['notify_service']}")
-    if notify_entity:
-        device_ids.append(notify_entity.device_id)
-    for device_id in filter(None, device_ids):
-        entities = [e.entity_id for e in er.async_entries_for_device(ent_reg, device_id)]
-        if picture := _picture(hass, entities):
-            return picture
-    return None
-
-
 def _subscriber(hass: HomeAssistant, store, sub: dict[str, Any], person_names: dict[str, str]) -> dict[str, Any]:
     if sub["type"] == SUBSCRIBER_PERSON:
         return {**sub, "name": person_names.get(sub["id"], sub["id"]), "picture": _picture(hass, [sub["id"]])}
     device = store.devices[sub["id"]]
-    if device.get("icon"):  # a chosen icon wins over a picture found automatically
-        return {**sub, "name": device["name"], "picture": None, "icon": device["icon"]}
-    return {**sub, "name": device["name"], "picture": _device_picture(hass, device)}
+    return {**sub, "name": device["name"], "picture": None, "icon": device.get("icon") or DEFAULT_DEVICE_ICON}
 
 
 def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:

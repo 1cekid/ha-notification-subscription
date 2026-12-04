@@ -458,12 +458,11 @@ class NotificationSubscriptionPanel extends HTMLElement {
   }
 
   pageHistory() {
-    const active = this.s.active.length ? `<ha-alert alert-type="info">${this.t("Active")}: ${this.s.active.length}</ha-alert>` : "";
     const rows = this.s.history.map((h) => `<div class="row"><div class="main">
       <div class="secondary">${esc(new Date(h.time).toLocaleString())} · ${esc(h.category_name)}${h.tag ? " · " + esc(h.tag) : ""}</div>
       <div class="primary">${h.title ? `<b>${esc(h.title)}</b> ` : ""}${esc(h.message)}</div>
       <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc(d.detail)}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div></div></div>`).join("");
-    return this.page(this.t("History"), active + `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`, { back: "" });
+    return this.page(this.t("History"), `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`, { back: "" });
   }
 
   pageSettings() {

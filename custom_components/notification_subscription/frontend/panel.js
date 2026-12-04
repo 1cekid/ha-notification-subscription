@@ -341,10 +341,8 @@ class NotificationSubscriptionPanel extends HTMLElement {
   pageSubscriptions() {
     const { subscribers: subs, categories: cats } = this.s;
     if (!subs.length) return this.page(this.t("Subscriptions"), `<ha-card><div class="empty">${this.t("Create devices first (tab Devices).")}</div></ha-card>`, { back: "" });
-    const bulk = (attrs) => this.iconButton("mdi:checkbox-multiple-marked", "All on", `data-act="bulk" data-on="1" ${attrs}`)
-      + this.iconButton("mdi:checkbox-multiple-blank-outline", "All off", `data-act="bulk" data-on="0" ${attrs}`);
-    const head = subs.map((s) => `<th>${esc(s.name)}<div>${bulk(`data-st="${s.type}" data-sid="${esc(s.id)}"`)}</div></th>`).join("");
-    const rows = cats.map((c) => `<tr><td>${this.icon(c.icon || "mdi:bell")} ${esc(c.name)}<div>${bulk(`data-cid="${esc(c.id)}"`)}</div></td>
+    const head = subs.map((s) => `<th>${esc(s.name)}</th>`).join("");
+    const rows = cats.map((c) => `<tr><td>${this.icon(c.icon || "mdi:bell")} ${esc(c.name)}</td>
       ${subs.map((s) => { const x = this.sub(c.id, s); return `<td><ha-checkbox data-sub="${esc(x.key)}" ${x.enabled ? "checked" : ""}></ha-checkbox></td>`; }).join("")}</tr>`).join("");
     return this.page(this.t("Subscriptions"), `<div class="intro">${this.t("Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.")}</div>
       <ha-card><div class="matrix"><table><tr><th></th>${head}</tr>${rows}</table></div></ha-card>`, { back: "" });
@@ -508,12 +506,6 @@ class NotificationSubscriptionPanel extends HTMLElement {
     if (ev.target.closest("ha-icon-button") && el.tagName !== "HA-ICON-BUTTON") return; // button inside a link row
     ev.stopPropagation();
     const d = el.dataset;
-    const filt = () => {
-      const f = {};
-      if (d.cid) f.category_id = d.cid;
-      if (d.st) { f.subscriber_type = d.st; f.subscriber_id = d.sid; }
-      return f;
-    };
     switch (d.act) {
       case "nav": return this.navigate(d.path);
       case "dup": {
@@ -533,7 +525,6 @@ class NotificationSubscriptionPanel extends HTMLElement {
         return;
       case "sendtest": return this._sendTest(d.id);
       case "addsug": return this._addSuggestion(Number(d.id));
-      case "bulk": return this._run(() => this.ws("bulk_subscription", { enabled: d.on === "1", ...filt() }));
       case "savesettings":
         return this._run(async () => {
           await this.ws("update_settings", { settings: { log_level: this._draft.log_level, history_size: Number(this._draft.history_size) } });

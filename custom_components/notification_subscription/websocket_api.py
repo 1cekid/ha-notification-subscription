@@ -14,7 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
 
 from . import params
-from .const import DOMAIN, SUBSCRIBER_DEVICE, SUBSCRIBER_PERSON
+from .const import DOMAIN, SUBSCRIBER_PERSON
 from .manager import NotificationManager
 from .store import KINDS
 
@@ -151,36 +151,6 @@ async def ws_set_subscription(hass, manager, msg):
 
 @_command(
     {
-        vol.Required("type"): T + "bulk_subscription",
-        vol.Required("enabled"): bool,
-        vol.Optional("category_id"): str,
-        vol.Optional("subscriber_type"): vol.In([SUBSCRIBER_PERSON, SUBSCRIBER_DEVICE]),
-        vol.Optional("subscriber_id"): str,
-    }
-)
-async def ws_bulk_subscription(hass, manager, msg):
-    """Pre-set many subscriptions at once; filter by category and/or subscriber (none = all)."""
-    for sub in manager.store.subscriptions.values():
-        if _matches(sub, msg):
-            sub["enabled"] = msg["enabled"]
-    manager.store.schedule_save()
-    manager.async_changed()
-    return {}
-
-
-def _matches(sub: dict[str, Any], msg: dict[str, Any]) -> bool:
-    return all(
-        msg.get(field) in (None, sub[sub_field])
-        for field, sub_field in (
-            ("category_id", "category_id"),
-            ("subscriber_type", "subscriber_type"),
-            ("subscriber_id", "subscriber_id"),
-        )
-    )
-
-
-@_command(
-    {
         vol.Required("type"): T + "test",
         vol.Required("category_id"): str,
         vol.Required("message"): str,
@@ -206,7 +176,7 @@ async def ws_update_settings(hass, manager, msg):
 
 def async_register_websocket(hass: HomeAssistant) -> None:
     for command in (
-        ws_get_state, ws_upsert, ws_delete, ws_set_subscription, ws_bulk_subscription,
+        ws_get_state, ws_upsert, ws_delete, ws_set_subscription,
         ws_test, ws_update_settings,
     ):
         websocket_api.async_register_command(hass, command)

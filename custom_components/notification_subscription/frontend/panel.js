@@ -179,6 +179,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     if (p.type === "bool" && !allowUnset) return { boolean: {} };
     if (p.type === "bool") return { select: { mode: "dropdown", options: [{ value: "", label: "–" }, { value: "true", label: this.t("on") }, { value: "false", label: this.t("off") }] } };
     if (p.type === "select") return { select: { mode: "dropdown", options: [...(allowUnset ? [{ value: "", label: "–" }] : []), ...p.options.map((o) => ({ value: o, label: o }))] } };
+    if (p.key === "icon") return { icon: {} };
     if (p.type === "number") return { number: { mode: "box", min: p.min ?? undefined, max: p.max ?? undefined, unit_of_measurement: p.unit || undefined } };
     return { text: {} };
   }
@@ -285,7 +286,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     });
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
-      { name: "icon", label: "Icon", selector: { text: {} } },
+      { name: "icon", label: "Icon", selector: { icon: {} } },
     ];
     const body = `<ha-card><div class="form">${this.form(schema, c, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Overrides")}</div>

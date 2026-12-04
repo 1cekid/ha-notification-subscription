@@ -34,13 +34,14 @@ def selector(p):
     if p.type == "bool":
         return ["      boolean:"]
     if p.type == "number":
-        return [
-            "      number:",
-            f"        min: {p.minimum:g}",
-            f"        max: {p.maximum:g}",
-            "        mode: box",
-            f"        unit_of_measurement: {p.unit}",
-        ]
+        out = ["      number:", "        mode: box"]
+        if p.minimum is not None:
+            out.append(f"        min: {p.minimum:g}")
+        if p.maximum is not None:
+            out.append(f"        max: {p.maximum:g}")
+        if p.unit:
+            out.append(f"        unit_of_measurement: {p.unit}")
+        return out
     if p.type == "select":
         return ["      select:", "        options:"] + [f"          - {o}" for o in p.options]
     return ["      text:"]
@@ -62,7 +63,7 @@ lines = [
     "        text:",
     "          multiline: true",
 ]
-for p in params.PARAMS:
+for p in sorted(params.PARAMS, key=lambda q: q.key):
     lines += [f"    {p.key}:", "      selector:"]
     lines += ["  " + l for l in selector(p)]
 lines += [
@@ -87,7 +88,7 @@ TEXT = {
             "step": {"user": {"title": "Notification Subscription", "description": "Set up Notification Subscription. Everything else is configured in the admin panel (sidebar: Notifications)."}},
             "abort": {"single_instance_allowed": "Already configured. Only one instance is allowed."},
         },
-        "send": ("Send notification", "Send a message to one category. Everyone subscribed to it receives it on their devices. Every parameter can be set with a template; parameters a device cannot handle are ignored and logged. Override order: profile < category < this call."),
+        "send": ("Send notification", "Send a message to one category. Everyone subscribed to it receives it on their devices. Every option can be set with a template. Which options a device supports is defined by its device profile (admin panel); unsupported options are ignored and logged. Order: profile < category < this call."),
         "clear": ("Clear notifications", "Remove a category's messages from all devices (including persistent ones)."),
         "message": ("Message", "The message text."),
         "category": ("Category", None),
@@ -98,7 +99,7 @@ TEXT = {
             "step": {"user": {"title": "Notification Subscription", "description": "Notification Subscription einrichten. Alles Weitere wird im Admin-Panel konfiguriert (Seitenleiste: Notifications)."}},
             "abort": {"single_instance_allowed": "Bereits eingerichtet. Es ist nur eine Instanz erlaubt."},
         },
-        "send": ("Benachrichtigung senden", "Sendet eine Nachricht an genau eine Kategorie. Alle Abonnenten erhalten sie auf ihren Geräten. Jeder Parameter ist per Template setzbar; was ein Gerät nicht kann, wird ignoriert und geloggt. Rangfolge: Profil < Kategorie < dieser Aufruf."),
+        "send": ("Benachrichtigung senden", "Sendet eine Nachricht an genau eine Kategorie. Alle Abonnenten erhalten sie auf ihren Geräten. Jede Option ist per Template setzbar. Welche Optionen ein Gerät unterstützt, legt sein Geräteprofil fest (Admin-Panel); nicht unterstützte werden ignoriert und geloggt. Rangfolge: Profil < Kategorie < dieser Aufruf."),
         "clear": ("Benachrichtigungen löschen", "Entfernt die Nachrichten einer Kategorie von allen Geräten (auch persistente)."),
         "message": ("Nachricht", "Der Nachrichtentext."),
         "category": ("Kategorie", None),

@@ -26,8 +26,8 @@ from .const import (
     category_id_from_uid,
 )
 from .params import sanitize
-from .profiles import PROFILE_TYPES
-from .resolver import merge_params, resolve_recipients, unsupported_params
+from .profiles import build_clear, build_payload, can_clear, can_resend
+from .resolver import effective_params, resolve_recipients
 from .store import NotificationStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -102,12 +102,24 @@ class NotificationManager:
 
     # ---- send --------------------------------------------------------------------
 
-    async def async_send(self, category_ref: str, message: str, params: dict[str, Any]) -> dict[str, Any]:
+    async def async_send(
+        self,
+        category_ref: str,
+        message: str,
+        params: dict[str, Any],
+        only_device: str | None = None,
+    ) -> dict[str, Any]:
+        """Send to the category's subscribers, or (test) only to one device regardless of subscriptions."""
         cat = self.resolve_category(category_ref)
         call_params = sanitize(params)
         nid = uuid.uuid4().hex[:12]
         generated_tag = f"ns-{cat['id']}-{nid}"
-        recipients = resolve_recipients(cat["id"], self.store.devices, self.store.subscriptions)
+        if only_device:
+            if only_device not in self.store.devices:
+                raise ServiceValidationError(f"Unknown device: {only_device}")
+            recipients = [self.store.devices[only_device]]
+        else:
+            recipients = resolve_recipients(cat["id"], self.store.devices, self.store.subscriptions)
         record: dict[str, Any] = {
             "id": nid,
             "time": dt_util.utcnow().isoformat(),
@@ -130,14 +142,14 @@ class NotificationManager:
 
         for device in recipients:
             profile = self.store.profiles[device["profile_id"]]
-            ptype = PROFILE_TYPES[profile["type"]]
-            merged = merge_params(profile["defaults"], cat["overrides"], call_params)
-            # Only parameters the device type supports take part from here on.
-            ignored = unsupported_params(ptype, merged, cat["overrides"], call_params)
-            effective = {k: v for k, v in merged.items() if k in ptype.supported}
-            needs_tag = ptype.can_clear and (effective.get("persistent") or effective.get("auto_clear"))
+            # Only options the profile supports take part from here on.
+            effective, ignored = effective_params(profile, cat["overrides"], call_params)
+            clearable = can_clear(profile)
+            needs_tag = clearable and (effective.get("persistent") or effective.get("auto_clear"))
             tag = effective.get("tag") or (generated_tag if needs_tag else None)
-            payload = ptype.build({**effective, "message": message, "tag": tag})
+            if tag and clearable:
+                effective["tag"] = tag
+            payload = build_payload(profile, effective, message)
             delivery = {
                 "device_id": device["id"],
                 "device_name": device["name"],
@@ -154,12 +166,12 @@ class NotificationManager:
                 delivery["detail"] = str(err)
                 self._log("error", "Delivery to '%s' failed: %s", device["name"], err)
             record["deliveries"].append(delivery)
-            if delivery["status"] == STATUS_SENT and tag and ptype.can_clear:
+            if delivery["status"] == STATUS_SENT and tag and clearable:
                 record["tag"] = active["tag"] = tag
                 active["devices"][device["id"]] = {
                     "service": device["notify_service"],
                     "payload": payload,
-                    "persistent": bool(effective.get("persistent") and ptype.can_resend),
+                    "persistent": bool(effective.get("persistent") and can_resend(profile)),
                 }
                 seconds = effective.get("auto_clear")
                 if seconds:
@@ -203,13 +215,11 @@ class NotificationManager:
             for dev_id, info in act["devices"].items():
                 device = self.store.devices.get(dev_id)
                 profile = self.store.profiles.get(device["profile_id"]) if device else None
-                clear = PROFILE_TYPES[profile["type"]].build_clear if profile else None
-                if not clear:
+                payload = build_clear(profile, act["tag"]) if profile else None
+                if not payload:
                     continue
                 try:
-                    await self.hass.services.async_call(
-                        "notify", info["service"], clear(act["tag"]), blocking=True
-                    )
+                    await self.hass.services.async_call("notify", info["service"], payload, blocking=True)
                 except HomeAssistantError as err:
                     self._log("error", "Clearing on '%s' failed: %s", device["name"], err)
             affected.add(act["category_id"])

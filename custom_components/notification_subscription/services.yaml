@@ -12,22 +12,41 @@ send:
       selector:
         text:
           multiline: true
-    title:
-      selector:
-        text:
-    tag:
-      selector:
-        text:
-    group:
-      selector:
-        text:
-    persistent:
+    alert_once:
       selector:
         boolean:
-    critical:
+    auto_clear:
+      selector:
+        number:
+          mode: box
+          min: 1
+          max: 604800
+          unit_of_measurement: s
+    car_ui:
       selector:
         boolean:
     channel:
+      selector:
+        text:
+    chronometer:
+      selector:
+        boolean:
+    color:
+      selector:
+        text:
+    critical:
+      selector:
+        boolean:
+    group:
+      selector:
+        text:
+    icon:
+      selector:
+        text:
+    icon_url:
+      selector:
+        text:
+    image:
       selector:
         text:
     importance:
@@ -38,21 +57,61 @@ send:
             - low
             - default
             - high
+            - max
+    led_color:
+      selector:
+        text:
+    ongoing:
+      selector:
+        boolean:
+    persistent:
+      selector:
+        boolean:
+    priority:
+      selector:
+        select:
+          options:
+            - normal
+            - high
+    progress:
+      selector:
+        number:
+          mode: box
+          min: 0
+    progress_indeterminate:
+      selector:
+        boolean:
+    progress_max:
+      selector:
+        number:
+          mode: box
+          min: 0
     sticky:
       selector:
         boolean:
-    url:
+    subject:
       selector:
         text:
-    image:
+    tag:
       selector:
         text:
-    icon:
+    timeout:
+      selector:
+        number:
+          mode: box
+          min: 1
+          max: 604800
+          unit_of_measurement: s
+    title:
       selector:
         text:
-    color:
+    ttl:
       selector:
-        text:
+        number:
+          mode: box
+          min: 0
+          max: 2.4192e+06
+          unit_of_measurement: s
     tts:
       selector:
         boolean:
@@ -62,13 +121,30 @@ send:
           options:
             - alarm_stream
             - alarm_stream_max
-    auto_clear:
+    url:
+      selector:
+        text:
+    vibration_pattern:
+      selector:
+        text:
+    video:
+      selector:
+        text:
+    visibility:
+      selector:
+        select:
+          options:
+            - public
+            - private
+            - secret
+    when:
       selector:
         number:
-          min: 1
-          max: 604800
           mode: box
-          unit_of_measurement: s
+          min: 0
+    when_relative:
+      selector:
+        boolean:
 clear:
   fields:
     category:

@@ -1,115 +1,155 @@
-"""Device profile types: which parameters a device type supports and how to send them.
+"""Generic device profiles.
 
-Add a new device type (e.g. Alexa) by adding a ProfileType to PROFILE_TYPES.
+A profile lists every option of the catalog with
+  - enabled: does the device support it?
+  - field:   where it is sent ("title", "data.ttl", ... or "message:prefix" = put in front of the message)
+  - default: profile default value
+plus
+  - clear_message: message that removes a notification by tag ("" = device cannot clear)
+  - tts_message:   placeholder that replaces the message when the 'tts' option is used
+  - presets:       values applied when 'critical' / 'persistent' is on
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass, field
+import re
 from typing import Any
 
+from .params import INTEGRATION_KEYS, PARAMS, coerce, is_empty, sanitize
 
-@dataclass(frozen=True)
-class ProfileType:
-    """A kind of notification target."""
-
-    key: str
-    name_en: str
-    name_de: str
-    supported: frozenset[str]
-    build: Callable[[dict[str, Any]], dict[str, Any]]
-    build_clear: Callable[[str], dict[str, Any]] | None = None
-    can_resend: bool = False  # can detect a swipe-away and be re-sent
-    defaults: dict[str, Any] = field(default_factory=dict)
-
-    @property
-    def can_clear(self) -> bool:
-        """Whether a sent message can be removed again."""
-        return self.build_clear is not None
+PRESET_KEYS = ("critical", "persistent")
+FIELD_PREFIX = "message:prefix"
+_FIELD_RE = re.compile(r"^(title|message:prefix|data(\.[A-Za-z_][A-Za-z0-9_]*)+)$")
 
 
-def _build_android(p: dict[str, Any]) -> dict[str, Any]:
-    message = p["message"]
-    data: dict[str, Any] = {}
-    if p.get("tts"):
-        data["tts_text"] = message
-        message = "TTS"
-        if p.get("tts_stream"):
-            data["media_stream"] = p["tts_stream"]
-    for src, dst in (
-        ("tag", "tag"),
-        ("group", "group"),
-        ("url", "clickAction"),
-        ("image", "image"),
-        ("icon", "notification_icon"),
-        ("color", "color"),
-    ):
-        if p.get(src):
-            data[dst] = p[src]
-    if p.get("critical"):
-        data.update(channel="alarm_stream", importance="high", ttl=0, priority="high")
-    else:
-        if p.get("channel"):
-            data["channel"] = p["channel"]
-        if p.get("importance"):
-            data["importance"] = p["importance"]
-    if p.get("sticky") or p.get("persistent"):
-        data["sticky"] = "true"
+def _options(enabled: set[str], fields: dict[str, str] | None = None) -> dict[str, dict[str, Any]]:
+    fields = fields or {}
+    return {
+        p.key: {"enabled": p.key in enabled, "field": fields.get(p.key, p.field), "default": None}
+        for p in PARAMS
+    }
+
+
+def seed_profiles() -> dict[str, dict[str, Any]]:
+    """Profiles created on first start."""
+    android = {
+        "id": "android",
+        "name": "Android",
+        "options": _options({p.key for p in PARAMS}),
+        "clear_message": "clear_notification",
+        "tts_message": "TTS",
+        "presets": {
+            "critical": {"channel": "alarm_stream", "importance": "high", "priority": "high", "ttl": 0},
+            "persistent": {"sticky": True},
+        },
+    }
+    android["options"]["priority"]["default"] = "high"
+    lg_tv = {
+        "id": "lg_tv",
+        "name": "LG TV",
+        "options": _options({"title", "image"}, {"title": FIELD_PREFIX, "image": "data.icon"}),
+        "clear_message": "",
+        "tts_message": "",
+        "presets": {"critical": {}, "persistent": {}},
+    }
+    return {"android": android, "lg_tv": lg_tv}
+
+
+def sanitize_profile(item: dict[str, Any]) -> dict[str, Any]:
+    """Validate a profile coming from the panel. Raises ValueError."""
+    options: dict[str, dict[str, Any]] = {}
+    given = item.get("options") or {}
+    for param in PARAMS:
+        raw = given.get(param.key) or {}
+        enabled = bool(raw.get("enabled"))
+        field = None
+        if param.key not in INTEGRATION_KEYS:
+            field = str(raw.get("field") or param.field).strip()
+            if not _FIELD_RE.match(field):
+                raise ValueError(f"{param.key}: invalid field {field!r} (use title, message:prefix or data.<name>)")
+        options[param.key] = {"enabled": enabled, "field": field, "default": coerce(param, raw.get("default"))}
+    allowed = {k for k, o in options.items() if o["enabled"] and k not in INTEGRATION_KEYS}
+    presets = {key: sanitize((item.get("presets") or {}).get(key), allowed) for key in PRESET_KEYS}
+    return {
+        "options": options,
+        "clear_message": str(item.get("clear_message") or "").strip(),
+        "tts_message": str(item.get("tts_message") or "").strip(),
+        "presets": presets,
+    }
+
+
+def supports(profile: dict[str, Any], key: str) -> bool:
+    option = profile["options"].get(key)
+    return bool(option and option["enabled"])
+
+
+def can_clear(profile: dict[str, Any]) -> bool:
+    return bool(profile.get("clear_message")) and supports(profile, "tag")
+
+
+def can_resend(profile: dict[str, Any]) -> bool:
+    """Persistent re-send needs dismiss events (companion app) and the ability to clear."""
+    return supports(profile, "persistent") and can_clear(profile)
+
+
+def defaults(profile: dict[str, Any]) -> dict[str, Any]:
+    return {
+        key: option["default"]
+        for key, option in profile["options"].items()
+        if option["enabled"] and not is_empty(option["default"])
+    }
+
+
+def _set_path(payload: dict[str, Any], path: str, value: Any) -> None:
+    parts = path.split(".")
+    node = payload
+    for part in parts[:-1]:
+        node = node.setdefault(part, {})
+    node[parts[-1]] = value
+
+
+def build_payload(profile: dict[str, Any], values: dict[str, Any], message: str) -> dict[str, Any]:
+    """Turn the effective option values into notify service data according to the profile."""
     payload: dict[str, Any] = {"message": message}
-    if p.get("title"):
-        payload["title"] = p["title"]
-    if data:
-        payload["data"] = data
+    prefix = None
+    tts_field = None
+    for key, value in values.items():
+        option = profile["options"].get(key)
+        if not option or not option["enabled"] or key in INTEGRATION_KEYS or is_empty(value):
+            continue
+        if key == "tts":
+            if value:
+                tts_field = option["field"]
+            continue
+        if option["field"] == FIELD_PREFIX:
+            prefix = value
+        else:
+            _set_path(payload, option["field"], value)
+    if prefix:
+        payload["message"] = f"{prefix}: {payload['message']}"
+    if tts_field:
+        _set_path(payload, tts_field, payload["message"])
+        payload["message"] = profile.get("tts_message") or payload["message"]
     return payload
 
 
-def _clear_android(tag: str) -> dict[str, Any]:
-    return {"message": "clear_notification", "data": {"tag": tag}}
-
-
-def _build_lg_tv(p: dict[str, Any]) -> dict[str, Any]:
-    message = f"{p['title']}: {p['message']}" if p.get("title") else p["message"]
-    payload: dict[str, Any] = {"message": message}
-    if p.get("image"):
-        payload["data"] = {"icon": p["image"]}
+def build_clear(profile: dict[str, Any], tag: str) -> dict[str, Any] | None:
+    if not can_clear(profile):
+        return None
+    payload: dict[str, Any] = {"message": profile["clear_message"]}
+    _set_path(payload, profile["options"]["tag"]["field"], tag)
     return payload
 
 
-PROFILE_TYPES: dict[str, ProfileType] = {
-    "android": ProfileType(
-        key="android",
-        name_en="Android (phone/tablet)",
-        name_de="Android (Handy/Tablet)",
-        supported=frozenset(
-            {
-                "title", "tag", "group", "persistent", "critical", "channel", "importance",
-                "sticky", "url", "image", "icon", "color", "tts", "tts_stream", "auto_clear",
-            }
-        ),
-        build=_build_android,
-        build_clear=_clear_android,
-        can_resend=True,
-    ),
-    "lg_tv": ProfileType(
-        key="lg_tv",
-        name_en="LG TV (webOS)",
-        name_de="LG TV (webOS)",
-        supported=frozenset({"title", "image"}),
-        build=_build_lg_tv,
-    ),
-}
+def upgrade_profile(profile: dict[str, Any]) -> dict[str, Any]:
+    """Migrate draft-0.1 profiles (type-based) and add options that were added to the catalog later."""
+    if "options" not in profile:
+        seeded = seed_profiles().get(profile.get("type"), seed_profiles()["android"])
+        name = "Android" if profile.get("type") == "android" else profile.get("name", seeded["name"])
+        profile = {**seeded, "id": profile["id"], "name": name}
+    for param in PARAMS:
+        profile["options"].setdefault(param.key, {"enabled": False, "field": param.field, "default": None})
+    profile.pop("type", None)
+    return profile
 
 
-def meta() -> list[dict[str, Any]]:
-    """Serializable description for the admin panel."""
-    return [
-        {
-            "key": t.key,
-            "name": {"en": t.name_en, "de": t.name_de},
-            "supported": sorted(t.supported),
-            "can_clear": t.can_clear,
-            "can_resend": t.can_resend,
-        }
-        for t in PROFILE_TYPES.values()
-    ]

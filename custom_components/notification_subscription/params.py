@@ -1,8 +1,10 @@
-"""Parameter vocabulary shared by service, overrides and admin panel.
+"""Catalog of all documented notification options.
 
-Single source of truth: services.yaml and the service translations are
-generated from this file (scripts/generate_services.py).
-Every parameter can be set on a profile, a category and per call (Profile < Category < Call).
+Single source of truth: services.yaml and the service translations are generated from this file
+(scripts/generate_services.py). Which option a device supports, the field it is sent in and its
+default live in the device profile (profiles.py), not here.
+
+Every option can be set on a profile (default), a category and per call (Profile < Category < Call).
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from typing import Any
 
 @dataclass(frozen=True)
 class Param:
-    """One notification parameter."""
+    """One notification option."""
 
     key: str
     type: str  # text | bool | select | number
@@ -21,99 +23,114 @@ class Param:
     name_de: str
     help_en: str
     help_de: str
+    field: str | None = None  # suggested target field; None = handled by the integration itself
     options: tuple[str, ...] = ()
     minimum: float | None = None
     maximum: float | None = None
     unit: str | None = None
 
 
+def _p(key, type_, name_en, name_de, help_en, help_de, field=None, **kw) -> Param:
+    return Param(key, type_, name_en, name_de, help_en, help_de, field, **kw)
+
+
 PARAMS: tuple[Param, ...] = (
-    Param(
-        "title", "text", "Title", "Titel",
-        "Title. Android: yes. LG TV: no, it is prepended to the message.",
-        "Titel. Android: ja. LG TV: nein, wird der Nachricht vorangestellt.",
-    ),
-    Param(
-        "tag", "text", "Tag", "Tag",
-        "Identifier. A new message with the same tag replaces the old one, and the tag is used to clear it. "
-        "Android: yes. LG TV: no (no replacing or clearing).",
-        "Kennung. Eine neue Nachricht mit gleichem Tag ersetzt die alte, über den Tag wird sie auch gelöscht. "
-        "Android: ja. LG TV: nein (kein Ersetzen/Löschen).",
-    ),
-    Param(
-        "group", "text", "Group", "Gruppe",
-        "Stacks notifications with the same group together. Android: yes. LG TV: no.",
-        "Fasst Nachrichten mit gleicher Gruppe zusammen. Android: ja. LG TV: nein.",
-    ),
-    Param(
-        "persistent", "bool", "Persistent", "Persistent",
-        "Re-send the message after it was swiped away, until the clear action runs. "
-        "Android: yes. LG TV: no.",
-        "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. "
-        "Android: ja. LG TV: nein.",
-    ),
-    Param(
-        "critical", "bool", "Critical", "Kritisch",
-        "Bypass Do Not Disturb (alarm channel, high priority, no delay). Android: yes. LG TV: no.",
-        "Umgeht „Nicht stören“ (Alarm-Kanal, hohe Priorität, ohne Verzögerung). Android: ja. LG TV: nein.",
-    ),
-    Param(
-        "channel", "text", "Channel", "Kanal",
-        "Android notification channel, created on first use. Ignored when critical. Android: yes. LG TV: no.",
-        "Android-Benachrichtigungskanal, wird beim ersten Mal angelegt. Bei „kritisch“ ignoriert. "
-        "Android: ja. LG TV: nein.",
-    ),
-    Param(
-        "importance", "select", "Importance", "Wichtigkeit",
-        "Importance of the channel (only applied when the channel is first created). Android: yes. LG TV: no.",
-        "Wichtigkeit des Kanals (wirkt nur beim ersten Anlegen des Kanals). Android: ja. LG TV: nein.",
-        options=("min", "low", "default", "high"),
-    ),
-    Param(
-        "sticky", "bool", "Sticky", "Bleibt nach Tippen",
-        "Keep the notification after tapping it. Android: yes. LG TV: no. Implied by persistent.",
-        "Nachricht bleibt nach dem Antippen bestehen. Android: ja. LG TV: nein. Bei „persistent“ immer aktiv.",
-    ),
-    Param(
-        "url", "text", "Tap target", "Sprungziel",
-        "Opens when the notification is tapped, e.g. /lovelace/cameras or https://… Android: yes. LG TV: no.",
-        "Wird beim Antippen geöffnet, z. B. /lovelace/cameras oder https://… Android: ja. LG TV: nein.",
-    ),
-    Param(
-        "image", "text", "Image", "Bild",
-        "Image URL or /local path. Android: shown in the notification. LG TV: shown as icon.",
-        "Bild-URL oder /local-Pfad. Android: in der Nachricht. LG TV: als Icon.",
-    ),
-    Param(
-        "icon", "text", "Icon", "Symbol",
-        "Small status-bar icon as mdi:name, e.g. mdi:door-open. Android: yes. LG TV: no.",
-        "Kleines Symbol in der Statusleiste als mdi:name, z. B. mdi:door-open. Android: ja. LG TV: nein.",
-    ),
-    Param(
-        "color", "text", "Color", "Farbe",
-        "Accent color as #RRGGBB. Android: yes. LG TV: no.",
-        "Akzentfarbe als #RRGGBB. Android: ja. LG TV: nein.",
-    ),
-    Param(
-        "tts", "bool", "Speak (TTS)", "Vorlesen (TTS)",
-        "Speak the message instead of showing it. Android: yes. LG TV: no.",
-        "Nachricht vorlesen statt anzeigen. Android: ja. LG TV: nein.",
-    ),
-    Param(
-        "tts_stream", "select", "TTS volume stream", "TTS-Lautstärkekanal",
-        "Audio stream for TTS. alarm_stream_max plays at full volume. Needs 'Speak'. Android: yes. LG TV: no.",
-        "Audio-Kanal für TTS. alarm_stream_max spielt in voller Lautstärke. Braucht „Vorlesen“. Android: ja. LG TV: nein.",
-        options=("alarm_stream", "alarm_stream_max"),
-    ),
-    Param(
-        "auto_clear", "number", "Auto clear", "Automatisch löschen",
-        "Remove the message after this many seconds. Needs a device that can clear (Android: yes, LG TV: no).",
-        "Nachricht nach so vielen Sekunden löschen. Braucht ein Gerät, das löschen kann (Android: ja, LG TV: nein).",
-        minimum=1, maximum=604800, unit="s",
-    ),
+    # ---- handled by the integration (no target field) ----
+    _p("critical", "bool", "Critical", "Kritisch",
+       "Bypass Do Not Disturb. Applies the profile's 'critical' preset (e.g. alarm channel, high priority, TTL 0).",
+       "Umgeht „Nicht stören“. Wendet die Voreinstellung „kritisch“ des Profils an (z. B. Alarm-Kanal, hohe Priorität, TTL 0)."),
+    _p("persistent", "bool", "Persistent", "Persistent",
+       "Send the message again after it was dismissed, until the clear action runs. Applies the profile's 'persistent' preset.",
+       "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Wendet die Voreinstellung „persistent“ des Profils an."),
+    _p("auto_clear", "number", "Auto clear", "Automatisch löschen",
+       "Remove the message after this many seconds. Needs a profile with clear command and tag.",
+       "Nachricht nach so vielen Sekunden löschen. Braucht ein Profil mit Löschbefehl und Tag.",
+       minimum=1, maximum=604800, unit="s"),
+    # ---- sent to the device ----
+    _p("title", "text", "Title", "Titel", "Title of the notification.", "Titel der Nachricht.", "title"),
+    _p("tag", "text", "Tag", "Tag",
+       "Identifier. A new message with the same tag replaces the old one; also used to clear it.",
+       "Kennung. Eine neue Nachricht mit gleichem Tag ersetzt die alte; darüber wird sie auch gelöscht.", "data.tag"),
+    _p("group", "text", "Group", "Gruppe", "Stacks notifications of the same group.",
+       "Fasst Nachrichten der gleichen Gruppe zusammen.", "data.group"),
+    _p("subject", "text", "Subject (long text)", "Langtext",
+       "Longer text shown when the notification is expanded.", "Längerer Text, sichtbar beim Aufklappen.", "data.subject"),
+    _p("channel", "text", "Channel", "Kanal",
+       "Notification channel; created on first use with the given importance.",
+       "Benachrichtigungskanal; wird beim ersten Gebrauch mit der angegebenen Wichtigkeit angelegt.", "data.channel"),
+    _p("importance", "select", "Importance", "Wichtigkeit",
+       "Importance of the channel (only applied when the channel is created).",
+       "Wichtigkeit des Kanals (wirkt nur beim Anlegen des Kanals).", "data.importance",
+       options=("min", "low", "default", "high", "max")),
+    _p("priority", "select", "Priority", "Priorität",
+       "Delivery priority. 'high' wakes the device immediately, also in power saving.",
+       "Zustell-Priorität. „high“ weckt das Gerät sofort, auch im Energiesparmodus.", "data.priority",
+       options=("normal", "high")),
+    _p("ttl", "number", "Time to live", "Lebensdauer (TTL)",
+       "How long delivery is attempted. 0 = deliver now or drop; together with priority 'high' the fastest delivery.",
+       "Wie lange die Zustellung versucht wird. 0 = sofort oder gar nicht; mit Priorität „high“ die schnellste Zustellung.",
+       "data.ttl", minimum=0, maximum=2419200, unit="s"),
+    _p("visibility", "select", "Lock screen visibility", "Sichtbarkeit Sperrbildschirm",
+       "What the lock screen shows.", "Was der Sperrbildschirm anzeigt.", "data.visibility",
+       options=("public", "private", "secret")),
+    _p("sticky", "bool", "Sticky", "Bleibt nach Tippen",
+       "Keep the notification after tapping it.", "Nachricht bleibt nach dem Antippen bestehen.", "data.sticky"),
+    _p("ongoing", "bool", "Not dismissible", "Nicht wegwischbar",
+       "The device does not allow swiping it away (needs tag and sticky).",
+       "Das Gerät lässt kein Wegwischen zu (braucht Tag und „Bleibt nach Tippen“).", "data.persistent"),
+    _p("timeout", "number", "Device timeout", "Geräte-Timeout",
+       "The device itself removes the notification after this many seconds.",
+       "Das Gerät entfernt die Nachricht selbst nach so vielen Sekunden.", "data.timeout",
+       minimum=1, maximum=604800, unit="s"),
+    _p("alert_once", "bool", "Alert once", "Nur einmal melden",
+       "Sound/vibrate only for the first message with this tag, not for updates.",
+       "Ton/Vibration nur bei der ersten Nachricht mit diesem Tag, nicht bei Aktualisierungen.", "data.alert_once"),
+    _p("url", "text", "Tap target", "Sprungziel",
+       "Opens when tapped, e.g. /lovelace/cameras, https://… or app://…",
+       "Wird beim Antippen geöffnet, z. B. /lovelace/cameras, https://… oder app://…", "data.clickAction"),
+    _p("image", "text", "Image", "Bild", "Image URL or /local path.", "Bild-URL oder /local-Pfad.", "data.image"),
+    _p("video", "text", "Video", "Video", "Video URL or /local path.", "Video-URL oder /local-Pfad.", "data.video"),
+    _p("icon", "text", "Status bar icon", "Statusleisten-Symbol",
+       "Small icon as mdi:name, e.g. mdi:door-open.", "Kleines Symbol als mdi:name, z. B. mdi:door-open.",
+       "data.notification_icon"),
+    _p("icon_url", "text", "Large icon", "Großes Symbol", "Image URL for the large icon.",
+       "Bild-URL für das große Symbol.", "data.icon_url"),
+    _p("color", "text", "Color", "Farbe", "Accent color as #RRGGBB or name.", "Akzentfarbe als #RRGGBB oder Name.",
+       "data.color"),
+    _p("led_color", "text", "LED color", "LED-Farbe", "Notification LED color.", "Farbe der Benachrichtigungs-LED.",
+       "data.ledColor"),
+    _p("vibration_pattern", "text", "Vibration pattern", "Vibrationsmuster",
+       "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100.",
+       "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100.", "data.vibrationPattern"),
+    _p("tts", "bool", "Speak (TTS)", "Vorlesen (TTS)",
+       "Speak the message instead of showing it. The text goes into this field, the message is replaced by the profile's TTS placeholder.",
+       "Nachricht vorlesen statt anzeigen. Der Text kommt in dieses Feld, die Nachricht wird durch den TTS-Platzhalter des Profils ersetzt.",
+       "data.tts_text"),
+    _p("tts_stream", "select", "TTS audio stream", "TTS-Audiokanal",
+       "Audio stream for TTS; alarm_stream_max plays at full volume.",
+       "Audio-Kanal für TTS; alarm_stream_max spielt in voller Lautstärke.", "data.media_stream",
+       options=("alarm_stream", "alarm_stream_max")),
+    _p("when", "number", "Timestamp", "Zeitstempel",
+       "Unix timestamp shown as notification time (and chronometer target).",
+       "Unix-Zeitstempel als angezeigte Zeit (und Ziel der Stoppuhr).", "data.when", minimum=0),
+    _p("when_relative", "bool", "Timestamp relative", "Zeitstempel relativ",
+       "Treat the timestamp as seconds from now.", "Zeitstempel als Sekunden ab jetzt verstehen.", "data.when_relative"),
+    _p("chronometer", "bool", "Chronometer", "Stoppuhr",
+       "Show a count-down/up timer to the timestamp.", "Zeigt einen Countdown/-up zum Zeitstempel.", "data.chronometer"),
+    _p("progress", "number", "Progress", "Fortschritt", "Current progress value.", "Aktueller Fortschrittswert.",
+       "data.progress", minimum=0),
+    _p("progress_max", "number", "Progress max", "Fortschritt Maximum", "Maximum progress value.",
+       "Maximaler Fortschrittswert.", "data.progress_max", minimum=0),
+    _p("progress_indeterminate", "bool", "Progress indeterminate", "Fortschritt unbestimmt",
+       "Show an indeterminate progress bar.", "Zeigt einen unbestimmten Fortschrittsbalken.", "data.progress_indeterminate"),
+    _p("car_ui", "bool", "Android Auto", "Android Auto",
+       "Also show the notification in the car.", "Nachricht auch im Auto anzeigen.", "data.car_ui"),
 )
 
 PARAM_BY_KEY: dict[str, Param] = {p.key: p for p in PARAMS}
+
+# Options with integration behaviour; they have no target field.
+INTEGRATION_KEYS = frozenset(p.key for p in PARAMS if p.field is None)
 
 
 def is_empty(value: Any) -> bool:
@@ -122,7 +139,7 @@ def is_empty(value: Any) -> bool:
 
 
 def coerce(param: Param, value: Any) -> Any:
-    """Coerce a (possibly templated, hence string) value to the parameter type."""
+    """Coerce a (possibly templated, hence string) value to the option type."""
     if is_empty(value):
         return None
     if param.type == "bool":
@@ -137,9 +154,9 @@ def coerce(param: Param, value: Any) -> Any:
     if param.type == "number":
         num = float(value)
         if param.minimum is not None and num < param.minimum:
-            raise ValueError(f"{param.key}: must be >= {param.minimum}")
+            raise ValueError(f"{param.key}: must be >= {param.minimum:g}")
         if param.maximum is not None and num > param.maximum:
-            raise ValueError(f"{param.key}: must be <= {param.maximum}")
+            raise ValueError(f"{param.key}: must be <= {param.maximum:g}")
         return int(num) if num == int(num) else num
     value = str(value)
     if param.type == "select":
@@ -149,14 +166,14 @@ def coerce(param: Param, value: Any) -> Any:
     return value
 
 
-def sanitize(values: dict[str, Any] | None, allowed: set[str] | None = None) -> dict[str, Any]:
-    """Drop unknown/empty keys and coerce the rest. Raises ValueError on bad values."""
+def sanitize(values: dict[str, Any] | None, allowed: set[str] | frozenset[str] | None = None) -> dict[str, Any]:
+    """Drop unknown/empty keys, coerce the rest, sort by key. Raises ValueError on bad values."""
     result: dict[str, Any] = {}
-    for key, value in (values or {}).items():
+    for key in sorted(values or {}):
         param = PARAM_BY_KEY.get(key)
         if param is None or (allowed is not None and key not in allowed):
             continue
-        coerced = coerce(param, value)
+        coerced = coerce(param, values[key])
         if coerced is not None:
             result[key] = coerced
     return result
@@ -170,6 +187,8 @@ def meta() -> list[dict[str, Any]]:
             "type": p.type,
             "name": {"en": p.name_en, "de": p.name_de},
             "help": {"en": p.help_en, "de": p.help_de},
+            "field": p.field,
+            "integration": p.field is None,
             "options": list(p.options),
             "min": p.minimum,
             "max": p.maximum,

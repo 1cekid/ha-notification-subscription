@@ -4,7 +4,6 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from homeassistant.helpers import entity_registry as er
-from homeassistant.setup import async_setup_component
 
 from custom_components.notification_subscription.const import DOMAIN, subscription_key
 
@@ -52,7 +51,7 @@ async def test_send_reaches_only_subscribers_with_overrides(hass, setup):
     )
     assert len(phone) == 1 and len(tv) == 1
     data = phone[0].data["data"]
-    assert data["channel"] == "alarm_stream" and data["sticky"] == "true" and data["tag"].startswith("ns-door-")
+    assert data["channel"] == "alarm_stream" and data["sticky"] is True and data["priority"] == "high" and data["ttl"] == 0 and data["tag"].startswith("ns-door-")
     assert tv[0].data == {"message": "Door: Open", "data": {"icon": "/local/x.png"}}
     assert {d["status"] for d in result["deliveries"]} == {"sent"}
     assert any("critical" in d["detail"] for d in result["deliveries"])  # TV ignores critical, logged
@@ -93,8 +92,10 @@ async def test_websocket_state(hass, hass_ws_client, hass_admin_user, setup):
     assert msg["success"], msg
     assert {c["id"] for c in msg["result"]["categories"]} == {"general", "door"}
     assert len(msg["result"]["subscriptions"]) == 4  # 2 categories x (1 person + 1 standalone device)
-    await client.send_json({"id": 2, "type": f"{DOMAIN}/set_visibility", "hidden": True, "category_id": "door"})
-    assert (await client.receive_json())["success"]
+    tv_id = next(d["id"] for d in msg["result"]["devices"] if d["name"] == "TV")
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/test", "category_id": "door", "message": "hi", "device_id": tv_id})
+    msg = await client.receive_json()
+    assert msg["success"] and [d["device_name"] for d in msg["result"]["deliveries"]] == ["TV"]  # not subscribed, still sent
     await client.send_json({"id": 3, "type": f"{DOMAIN}/delete", "kind": "profile", "item_id": "android"})
     msg = await client.receive_json()
     assert not msg["success"] and "still used" in msg["error"]["message"]

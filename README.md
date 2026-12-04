@@ -6,9 +6,9 @@ Kategorie-basierte Benachrichtigungen mit Abos pro Person oder eigenständigem G
 `custom_components/notification_subscription` nach `config/custom_components/` kopieren (oder per HACS als Custom Repository), HA neu starten, Integration hinzufügen. Danach erscheint in der Seitenleiste **Notifications** (nur Admins).
 
 ## Prinzip
-1. Im Panel **Geräte** anlegen (Companion-App-Geräte werden vorgeschlagen), einem **Profil** (Android, LG TV) und optional einer **Person** zuordnen.
+1. Im Panel **Geräte** anlegen (Companion-App-Geräte werden vorgeschlagen), einem **Profil** und optional einer **Person** zuordnen. Ein Profil legt pro Option fest, ob das Gerät sie unterstützt, in welchem Feld sie gesendet wird und welchen Standardwert sie hat (mitgeliefert: Android, LG TV).
 2. **Kategorien** anlegen, optional mit Überschreibungen (z. B. `critical`).
-3. **Abos**: pro Person/Gerät und Kategorie ein Schalter (`switch.*`). Admin kann im Panel vorbelegen (alle an/aus) und Schalter **ausblenden** (bleiben aktiv, verschwinden aus generierten Dashboards). Nutzer schalten nur Kategorien ein/aus.
+3. **Abos**: pro Person/Gerät und Kategorie ein Schalter (`switch.*`). Admin kann im Panel vorbelegen (alle an/aus je Kategorie oder Abonnent).
 4. Automationen senden an **eine** Kategorie:
 
 ```yaml
@@ -21,7 +21,7 @@ data:
   persistent: true
   tag: door
 ```
-`notification_subscription.clear` löscht eine oder mehrere Kategorien (auch als HA-Gruppe) auf allen Geräten; zusätzlich gibt es pro Kategorie eine **Clear**-Taste und einen Button im Panel.
+`notification_subscription.clear` löscht eine oder mehrere Kategorien (auch als HA-Gruppe) auf allen Geräten; zusätzlich gibt es pro Kategorie eine **Clear**-Taste.
 
 ## Entities
 | Entity | Zweck |
@@ -31,7 +31,7 @@ data:
 | `button` je Kategorie („Clear“) | Nachrichten der Kategorie überall löschen |
 | `sensor` Last notification / Active notifications | Status |
 
-Parameter, Rangfolge (Profil < Kategorie < Aufruf) und Verhalten bei nicht unterstützten Features: siehe [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Optionen, Rangfolge (Profil < Kategorie < Aufruf) und Verhalten bei nicht unterstützten Features: siehe [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Entwicklung
 ```

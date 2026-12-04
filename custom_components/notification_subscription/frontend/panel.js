@@ -170,6 +170,28 @@ class NotificationSubscriptionPanel extends HTMLElement {
   sub(cid, s) {
     return this.s.subscriptions.find((q) => q.category_id === cid && q.subscriber_type === s.type && q.subscriber_id === s.id);
   }
+  /** Date and time in the logged-in user's format (Profile > Language, date/time format and time zone). */
+  formatDateTime(value) {
+    const date = new Date(value);
+    const loc = this._hass?.locale || {};
+    const lang = loc.language || this._hass?.language;
+    const timeZone = loc.time_zone === "server" ? this._hass?.config?.time_zone : undefined;
+    const dateLocale = loc.date_format === "system" ? undefined : lang;
+    const timeLocale = loc.time_format === "system" ? undefined : lang;
+    const hour12 = loc.time_format === "12" ? true : loc.time_format === "24" ? false : undefined;
+    const time = new Intl.DateTimeFormat(timeLocale, { hour: "numeric", minute: "2-digit", hour12, timeZone }).format(date);
+    const numeric = new Intl.DateTimeFormat(dateLocale, { year: "numeric", month: "2-digit", day: "2-digit", timeZone });
+    const order = { DMY: ["day", "month", "year"], MDY: ["month", "day", "year"], YMD: ["year", "month", "day"] }[loc.date_format];
+    let day = numeric.format(date);
+    if (order) {
+      const parts = numeric.formatToParts(date);
+      const part = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+      const sep = parts.find((x) => x.type === "literal")?.value || "/";
+      day = order.map((k) => part[k]).join(sep);
+    }
+    return `${day}, ${time}`;
+  }
+
   fmt(v) { return v === true ? this.t("on") : v === false ? this.t("off") : v; }
   chips(values) {
     return this.sortKeys(Object.keys(values)).map((k) => `<span class="chip">${esc(this.optName(k))}: ${esc(this.fmt(values[k]))}</span>`).join("");
@@ -459,7 +481,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   pageHistory() {
     const rows = this.s.history.map((h) => `<div class="row"><div class="main">
-      <div class="secondary">${esc(new Date(h.time).toLocaleString())} · ${esc(h.category_name)}${h.tag ? " · " + esc(h.tag) : ""}</div>
+      <div class="secondary">${esc(this.formatDateTime(h.time))} · ${esc(h.category_name)}${h.tag ? " · " + esc(h.tag) : ""}</div>
       <div class="primary">${h.title ? `<b>${esc(h.title)}</b> ` : ""}${esc(h.message)}</div>
       <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc(d.detail)}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div></div></div>`).join("");
     return this.page(this.t("History"), `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`, { back: "" });

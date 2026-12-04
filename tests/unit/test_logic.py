@@ -103,3 +103,9 @@ def test_coerce_rejects_invalid(key, value):
 def test_sanitize_sorts_and_drops():
     out = params.sanitize({"title": "x", "bogus": 1, "critical": "", "color": "red"})
     assert list(out) == ["color", "title"]
+
+
+def test_every_option_in_exactly_one_group():
+    grouped = [key for _, keys in params.GROUPS for key in keys]
+    assert sorted(grouped) == sorted(p.key for p in params.PARAMS)
+    assert len(grouped) == len(set(grouped))

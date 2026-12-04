@@ -46,7 +46,11 @@ ha-card{display:block;margin-bottom:16px;overflow:hidden}
 .opt{border-top:1px solid var(--divider-color);padding:8px 4px 8px 16px}
 .opt-head{display:flex;align-items:center;gap:8px;min-height:48px}
 .opt-head .name{flex:1;font-size:15px}
-.opt-help{font-size:13px;color:var(--secondary-text-color);margin:0 8px 8px 0;line-height:1.4}
+.opt-help{font-size:14px;color:var(--secondary-text-color);margin:0 12px 8px 0;line-height:1.4}
+.opt-head ha-icon-button{color:var(--secondary-text-color)}
+ha-expansion-panel{display:block;border-top:1px solid var(--divider-color);--expansion-panel-content-padding:0}
+ha-expansion-panel .count{color:var(--secondary-text-color);font-size:14px;margin-left:8px}
+ha-expansion-panel .opt:first-child{border-top:none}
 .opt-body{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 8px 0}
 :host([narrow]) .opt-body{grid-template-columns:1fr}
 .opt-value{padding:0 12px 8px 0}
@@ -62,6 +66,10 @@ ha-alert{display:block;margin-bottom:16px}
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const PRESETS = ["critical", "persistent"];
+const GROUP_NAMES = {
+  content: "Content", delivery: "Delivery", behaviour: "Behaviour", appearance: "Appearance",
+  speech: "Speech", time: "Time", progress: "Progress", car: "Android Auto",
+};
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 class NotificationSubscriptionPanel extends HTMLElement {
@@ -69,12 +77,18 @@ class NotificationSubscriptionPanel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._path = [];
+    this._help = new Set();
+    this._open = new Set();
     this.error = "";
     this.notice = "";
     const root = this.shadowRoot;
     root.addEventListener("click", (ev) => this._onClick(ev));
     root.addEventListener("change", (ev) => this._onChange(ev));
     root.addEventListener("value-changed", (ev) => this._onValue(ev));
+    root.addEventListener("expanded-changed", (ev) => {
+      const g = ev.target?.dataset?.group;
+      if (g) ev.detail.expanded ? this._open.add(g) : this._open.delete(g);
+    });
   }
 
   // ---- Home Assistant panel properties ------------------------------------------------
@@ -94,6 +108,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       this.error = "";
       this.notice = "";
       this._draft = null;
+      this._help.clear();
       if (this.s) this._render();
     }
   }
@@ -301,8 +316,8 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const rows = this.sortKeys(Object.keys(values).filter((k) => allowed.includes(k))).map((k) => {
       const p = this.param(k);
       return `<div class="opt"><div class="opt-head"><span class="name">${esc(this.optName(k))}${p.unit ? ` (${p.unit})` : ""}</span>
-        ${this.iconButton("mdi:close", "Remove", `data-act="rmopt" data-bag="${bag}" data-key="${k}"`)}</div>
-        <div class="opt-help">${esc(this.optHelp(k))}</div>
+        ${this.helpButton(`${bag}:${k}`)}${this.iconButton("mdi:close", "Remove", `data-act="rmopt" data-bag="${bag}" data-key="${k}"`)}</div>
+        ${this.helpText(`${bag}:${k}`, k)}
         <div class="opt-value">${this.selector(this.optSelector(p), values[k], `data-bag="${bag}" data-key="${k}"`)}</div></div>`;
     }).join("");
     const free = this.sortKeys(allowed.filter((k) => !(k in values)));
@@ -395,7 +410,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const body = `<ha-card><div class="form">${this.form(schema, p, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Options")}</div>
       <div class="intro" style="margin:0 16px 8px">${esc(this.t("Field: title, message:prefix (put in front of the message) or data.<name>."))}</div>
-      ${this.sortKeys(Object.keys(p.options)).map((k) => this.optionRow(p, k)).join("")}</ha-card>${presets}`;
+      ${this.optionGroups(p)}</ha-card>${presets}`;
     return this.page(id === "new" ? this.t("New device profile") : p.name, body,
       { back: "profiles", actions: this.editorActions("profile", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="profile"') });
   }
@@ -407,8 +422,28 @@ class NotificationSubscriptionPanel extends HTMLElement {
       ${p.integration ? `<div class="secondary">${this.t("Handled by the integration")}</div>` : this.selector({ text: {} }, o.field, `data-opt="${k}" data-part="field"`, this.t("Field"))}
       ${this.selector(this.optSelector(p, true), o.default === null || o.default === undefined ? "" : p.type === "bool" ? String(o.default) : o.default, `data-opt="${k}" data-part="default"`, this.t("Default"))}</div>`;
     return `<div class="opt"><div class="opt-head"><ha-switch data-opt="${k}" data-part="enabled" ${o.enabled ? "checked" : ""}></ha-switch>
-      <span class="name">${esc(this.optName(k))}${p.unit ? ` (${p.unit})` : ""}</span></div>
-      <div class="opt-help">${esc(this.optHelp(k))}</div>${body}</div>`;
+      <span class="name">${esc(this.optName(k))}${p.unit ? ` (${p.unit})` : ""}</span>${this.helpButton(`opt:${k}`)}</div>
+      ${this.helpText(`opt:${k}`, k)}${body}</div>`;
+  }
+
+  /** Profile options in collapsible groups (catalog order of groups, options sorted by name). */
+  optionGroups(profile) {
+    const groups = Object.keys(GROUP_NAMES);
+    return groups.map((g) => {
+      const keys = this.sortKeys(this.s.meta.params.filter((p) => p.group === g && profile.options[p.key]).map((p) => p.key));
+      const on = keys.filter((k) => profile.options[k].enabled).length;
+      return `<ha-expansion-panel data-group="${g}" ${this._open.has(g) ? "expanded" : ""}>
+        <div slot="header">${esc(this.t(GROUP_NAMES[g] || g))}<span class="count">${on}/${keys.length}</span></div>
+        ${keys.map((k) => this.optionRow(profile, k)).join("")}</ha-expansion-panel>`;
+    }).join("");
+  }
+
+  helpButton(id) {
+    return this.iconButton(this._help.has(id) ? "mdi:help-circle" : "mdi:help-circle-outline", "Help", `data-act="help" data-help="${esc(id)}"`);
+  }
+
+  helpText(id, key) {
+    return this._help.has(id) ? `<div class="opt-help">${esc(this.optHelp(key))}</div>` : "";
   }
 
   pageHistory() {
@@ -488,6 +523,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
         return this.navigate("categories/new");
       }
       case "rmopt": delete this._bag(d.bag)[d.key]; return this._render();
+      case "help": this._help.has(d.help) ? this._help.delete(d.help) : this._help.add(d.help); return this._render();
       case "save": return this._save(d.kind);
       case "del":
         if (confirm(this.t("Delete this item?"))) {

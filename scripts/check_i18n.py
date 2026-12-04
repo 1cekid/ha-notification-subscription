@@ -42,6 +42,9 @@ for expr in t_arguments(source):
 keys |= set(re.findall(r'(?:label|title|text|helper): "((?:[^"\\]|\\.)+)"', source))
 keys |= set(re.findall(r'(?:iconButton|fab)\("[^"]*", "((?:[^"\\]|\\.)+)"', source))
 keys |= set(re.findall(r'\bfab\("((?:[^"\\]|\\.)+)"', source))
+group_names = re.search(r"const GROUP_NAMES = \{(.*?)\};", source, re.S)
+if group_names:
+    keys |= set(re.findall(r': "((?:[^"\\]|\\.)+)"', group_names.group(1)))
 keys = {k for k in keys if re.search(r"[A-Za-z]", k) and not k.startswith("mdi:")}
 
 ok = True

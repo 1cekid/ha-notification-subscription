@@ -70,6 +70,19 @@ PARAMS: tuple[Param, ...] = (
 
 PARAM_BY_KEY: dict[str, Param] = {p.key: p for p in PARAMS}
 
+# Groups for the admin panel, in display order. Every option belongs to exactly one group.
+GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("content", ("title", "subject", "tag", "group", "url")),
+    ("delivery", ("critical", "priority", "ttl", "channel", "importance", "visibility")),
+    ("behaviour", ("persistent", "auto_clear", "sticky", "ongoing", "timeout", "alert_once")),
+    ("appearance", ("icon", "icon_url", "image", "video", "color", "led_color", "vibration_pattern")),
+    ("speech", ("tts", "tts_stream")),
+    ("time", ("when", "when_relative", "chronometer")),
+    ("progress", ("progress", "progress_max", "progress_indeterminate")),
+    ("car", ("car_ui",)),
+)
+GROUP_OF: dict[str, str] = {key: group for group, keys in GROUPS for key in keys}
+
 # Options with integration behaviour; they have no target field.
 INTEGRATION_KEYS = frozenset(p.key for p in PARAMS if p.field is None)
 
@@ -134,6 +147,7 @@ def meta() -> list[dict[str, Any]]:
             "min": p.minimum,
             "max": p.maximum,
             "unit": p.unit,
+            "group": GROUP_OF[p.key],
         }
         for p in PARAMS
     ]

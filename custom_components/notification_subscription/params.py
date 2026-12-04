@@ -15,14 +15,12 @@ from typing import Any
 
 @dataclass(frozen=True)
 class Param:
-    """One notification option."""
+    """One notification option. Texts are English; translations live in frontend/i18n/*.json."""
 
     key: str
     type: str  # text | bool | select | number
-    name_en: str
-    name_de: str
-    help_en: str
-    help_de: str
+    name: str
+    help: str
     field: str | None = None  # suggested target field; None = handled by the integration itself
     options: tuple[str, ...] = ()
     minimum: float | None = None
@@ -30,101 +28,44 @@ class Param:
     unit: str | None = None
 
 
-def _p(key, type_, name_en, name_de, help_en, help_de, field=None, **kw) -> Param:
-    return Param(key, type_, name_en, name_de, help_en, help_de, field, **kw)
+def _p(key, type_, name, help_, field=None, **kw) -> Param:
+    return Param(key, type_, name, help_, field, **kw)
 
 
 PARAMS: tuple[Param, ...] = (
-    # ---- handled by the integration (no target field) ----
-    _p("critical", "bool", "Critical", "Kritisch",
-       "Bypass Do Not Disturb. Applies the profile's 'critical' preset (e.g. alarm channel, high priority, TTL 0).",
-       "Umgeht „Nicht stören“. Wendet die Voreinstellung „kritisch“ des Profils an (z. B. Alarm-Kanal, hohe Priorität, TTL 0)."),
-    _p("persistent", "bool", "Persistent", "Persistent",
-       "Send the message again after it was dismissed, until the clear action runs. Applies the profile's 'persistent' preset.",
-       "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Wendet die Voreinstellung „persistent“ des Profils an."),
-    _p("auto_clear", "number", "Auto clear", "Automatisch löschen",
-       "Remove the message after this many seconds. Needs a profile with clear command and tag.",
-       "Nachricht nach so vielen Sekunden löschen. Braucht ein Profil mit Löschbefehl und Tag.",
-       minimum=1, maximum=604800, unit="s"),
-    # ---- sent to the device ----
-    _p("title", "text", "Title", "Titel", "Title of the notification.", "Titel der Nachricht.", "title"),
-    _p("tag", "text", "Tag", "Tag",
-       "Identifier. A new message with the same tag replaces the old one; also used to clear it.",
-       "Kennung. Eine neue Nachricht mit gleichem Tag ersetzt die alte; darüber wird sie auch gelöscht.", "data.tag"),
-    _p("group", "text", "Group", "Gruppe", "Stacks notifications of the same group.",
-       "Fasst Nachrichten der gleichen Gruppe zusammen.", "data.group"),
-    _p("subject", "text", "Subject (long text)", "Langtext",
-       "Longer text shown when the notification is expanded.", "Längerer Text, sichtbar beim Aufklappen.", "data.subject"),
-    _p("channel", "text", "Channel", "Kanal",
-       "Notification channel; created on first use with the given importance.",
-       "Benachrichtigungskanal; wird beim ersten Gebrauch mit der angegebenen Wichtigkeit angelegt.", "data.channel"),
-    _p("importance", "select", "Importance", "Wichtigkeit",
-       "Importance of the channel (only applied when the channel is created).",
-       "Wichtigkeit des Kanals (wirkt nur beim Anlegen des Kanals).", "data.importance",
-       options=("min", "low", "default", "high", "max")),
-    _p("priority", "select", "Priority", "Priorität",
-       "Delivery priority. 'high' wakes the device immediately, also in power saving.",
-       "Zustell-Priorität. „high“ weckt das Gerät sofort, auch im Energiesparmodus.", "data.priority",
-       options=("normal", "high")),
-    _p("ttl", "number", "Time to live", "Lebensdauer (TTL)",
-       "How long delivery is attempted. 0 = deliver now or drop; together with priority 'high' the fastest delivery.",
-       "Wie lange die Zustellung versucht wird. 0 = sofort oder gar nicht; mit Priorität „high“ die schnellste Zustellung.",
-       "data.ttl", minimum=0, maximum=2419200, unit="s"),
-    _p("visibility", "select", "Lock screen visibility", "Sichtbarkeit Sperrbildschirm",
-       "What the lock screen shows.", "Was der Sperrbildschirm anzeigt.", "data.visibility",
-       options=("public", "private", "secret")),
-    _p("sticky", "bool", "Sticky", "Bleibt nach Tippen",
-       "Keep the notification after tapping it.", "Nachricht bleibt nach dem Antippen bestehen.", "data.sticky"),
-    _p("ongoing", "bool", "Not dismissible", "Nicht wegwischbar",
-       "The device does not allow swiping it away (needs tag and sticky).",
-       "Das Gerät lässt kein Wegwischen zu (braucht Tag und „Bleibt nach Tippen“).", "data.persistent"),
-    _p("timeout", "number", "Device timeout", "Geräte-Timeout",
-       "The device itself removes the notification after this many seconds.",
-       "Das Gerät entfernt die Nachricht selbst nach so vielen Sekunden.", "data.timeout",
-       minimum=1, maximum=604800, unit="s"),
-    _p("alert_once", "bool", "Alert once", "Nur einmal melden",
-       "Sound/vibrate only for the first message with this tag, not for updates.",
-       "Ton/Vibration nur bei der ersten Nachricht mit diesem Tag, nicht bei Aktualisierungen.", "data.alert_once"),
-    _p("url", "text", "Tap target", "Sprungziel",
-       "Opens when tapped, e.g. /lovelace/cameras, https://… or app://…",
-       "Wird beim Antippen geöffnet, z. B. /lovelace/cameras, https://… oder app://…", "data.clickAction"),
-    _p("image", "text", "Image", "Bild", "Image URL or /local path.", "Bild-URL oder /local-Pfad.", "data.image"),
-    _p("video", "text", "Video", "Video", "Video URL or /local path.", "Video-URL oder /local-Pfad.", "data.video"),
-    _p("icon", "text", "Status bar icon", "Statusleisten-Symbol",
-       "Small icon as mdi:name, e.g. mdi:door-open.", "Kleines Symbol als mdi:name, z. B. mdi:door-open.",
-       "data.notification_icon"),
-    _p("icon_url", "text", "Large icon", "Großes Symbol", "Image URL for the large icon.",
-       "Bild-URL für das große Symbol.", "data.icon_url"),
-    _p("color", "text", "Color", "Farbe", "Accent color as #RRGGBB or name.", "Akzentfarbe als #RRGGBB oder Name.",
-       "data.color"),
-    _p("led_color", "text", "LED color", "LED-Farbe", "Notification LED color.", "Farbe der Benachrichtigungs-LED.",
-       "data.ledColor"),
-    _p("vibration_pattern", "text", "Vibration pattern", "Vibrationsmuster",
-       "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100.",
-       "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100.", "data.vibrationPattern"),
-    _p("tts", "bool", "Speak (TTS)", "Vorlesen (TTS)",
-       "Speak the message instead of showing it. The text goes into this field, the message is replaced by the profile's TTS placeholder.",
-       "Nachricht vorlesen statt anzeigen. Der Text kommt in dieses Feld, die Nachricht wird durch den TTS-Platzhalter des Profils ersetzt.",
-       "data.tts_text"),
-    _p("tts_stream", "select", "TTS audio stream", "TTS-Audiokanal",
-       "Audio stream for TTS; alarm_stream_max plays at full volume.",
-       "Audio-Kanal für TTS; alarm_stream_max spielt in voller Lautstärke.", "data.media_stream",
-       options=("alarm_stream", "alarm_stream_max")),
-    _p("when", "number", "Timestamp", "Zeitstempel",
-       "Unix timestamp shown as notification time (and chronometer target).",
-       "Unix-Zeitstempel als angezeigte Zeit (und Ziel der Stoppuhr).", "data.when", minimum=0),
-    _p("when_relative", "bool", "Timestamp relative", "Zeitstempel relativ",
-       "Treat the timestamp as seconds from now.", "Zeitstempel als Sekunden ab jetzt verstehen.", "data.when_relative"),
-    _p("chronometer", "bool", "Chronometer", "Stoppuhr",
-       "Show a count-down/up timer to the timestamp.", "Zeigt einen Countdown/-up zum Zeitstempel.", "data.chronometer"),
-    _p("progress", "number", "Progress", "Fortschritt", "Current progress value.", "Aktueller Fortschrittswert.",
-       "data.progress", minimum=0),
-    _p("progress_max", "number", "Progress max", "Fortschritt Maximum", "Maximum progress value.",
-       "Maximaler Fortschrittswert.", "data.progress_max", minimum=0),
-    _p("progress_indeterminate", "bool", "Progress indeterminate", "Fortschritt unbestimmt",
-       "Show an indeterminate progress bar.", "Zeigt einen unbestimmten Fortschrittsbalken.", "data.progress_indeterminate"),
-    _p("car_ui", "bool", "Android Auto", "Android Auto",
-       "Also show the notification in the car.", "Nachricht auch im Auto anzeigen.", "data.car_ui"),
+    _p('critical', 'bool', 'Critical', "Bypass Do Not Disturb. Applies the profile's 'critical' preset (e.g. alarm channel, high priority, TTL 0)."),
+    _p('persistent', 'bool', 'Persistent', "Send the message again after it was dismissed, until the clear action runs. Applies the profile's 'persistent' preset."),
+    _p('auto_clear', 'number', 'Auto clear', 'Remove the message after this many seconds. Needs a profile with clear command and tag.', minimum=1, maximum=604800, unit='s'),
+    _p('title', 'text', 'Title', 'Title of the notification.', 'title'),
+    _p('tag', 'text', 'Tag', 'Identifier. A new message with the same tag replaces the old one; also used to clear it.', 'data.tag'),
+    _p('group', 'text', 'Group', 'Stacks notifications of the same group.', 'data.group'),
+    _p('subject', 'text', 'Subject (long text)', 'Longer text shown when the notification is expanded.', 'data.subject'),
+    _p('channel', 'text', 'Channel', 'Notification channel; created on first use with the given importance.', 'data.channel'),
+    _p('importance', 'select', 'Importance', 'Importance of the channel (only applied when the channel is created).', 'data.importance', options=('min', 'low', 'default', 'high', 'max')),
+    _p('priority', 'select', 'Priority', "Delivery priority. 'high' wakes the device immediately, also in power saving.", 'data.priority', options=('normal', 'high')),
+    _p('ttl', 'number', 'Time to live', "How long delivery is attempted. 0 = deliver now or drop; together with priority 'high' the fastest delivery.", 'data.ttl', minimum=0, maximum=2419200, unit='s'),
+    _p('visibility', 'select', 'Lock screen visibility', 'What the lock screen shows.', 'data.visibility', options=('public', 'private', 'secret')),
+    _p('sticky', 'bool', 'Sticky', 'Keep the notification after tapping it.', 'data.sticky'),
+    _p('ongoing', 'bool', 'Not dismissible', 'The device does not allow swiping it away (needs tag and sticky).', 'data.persistent'),
+    _p('timeout', 'number', 'Device timeout', 'The device itself removes the notification after this many seconds.', 'data.timeout', minimum=1, maximum=604800, unit='s'),
+    _p('alert_once', 'bool', 'Alert once', 'Sound/vibrate only for the first message with this tag, not for updates.', 'data.alert_once'),
+    _p('url', 'text', 'Tap target', 'Opens when tapped, e.g. /lovelace/cameras, https://… or app://…', 'data.clickAction'),
+    _p('image', 'text', 'Image', 'Image URL or /local path.', 'data.image'),
+    _p('video', 'text', 'Video', 'Video URL or /local path.', 'data.video'),
+    _p('icon', 'text', 'Status bar icon', 'Small icon as mdi:name, e.g. mdi:door-open.', 'data.notification_icon'),
+    _p('icon_url', 'text', 'Large icon', 'Image URL for the large icon.', 'data.icon_url'),
+    _p('color', 'text', 'Color', 'Accent color as #RRGGBB or name.', 'data.color'),
+    _p('led_color', 'text', 'LED color', 'Notification LED color.', 'data.ledColor'),
+    _p('vibration_pattern', 'text', 'Vibration pattern', 'Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100.', 'data.vibrationPattern'),
+    _p('tts', 'bool', 'Speak (TTS)', "Speak the message instead of showing it. The text goes into this field, the message is replaced by the profile's TTS placeholder.", 'data.tts_text'),
+    _p('tts_stream', 'select', 'TTS audio stream', 'Audio stream for TTS; alarm_stream_max plays at full volume.', 'data.media_stream', options=('alarm_stream', 'alarm_stream_max')),
+    _p('when', 'number', 'Timestamp', 'Unix timestamp shown as notification time (and chronometer target).', 'data.when', minimum=0),
+    _p('when_relative', 'bool', 'Timestamp relative', 'Treat the timestamp as seconds from now.', 'data.when_relative'),
+    _p('chronometer', 'bool', 'Chronometer', 'Show a count-down/up timer to the timestamp.', 'data.chronometer'),
+    _p('progress', 'number', 'Progress', 'Current progress value.', 'data.progress', minimum=0),
+    _p('progress_max', 'number', 'Progress max', 'Maximum progress value.', 'data.progress_max', minimum=0),
+    _p('progress_indeterminate', 'bool', 'Progress indeterminate', 'Show an indeterminate progress bar.', 'data.progress_indeterminate'),
+    _p('car_ui', 'bool', 'Android Auto', 'Also show the notification in the car.', 'data.car_ui'),
 )
 
 PARAM_BY_KEY: dict[str, Param] = {p.key: p for p in PARAMS}
@@ -185,8 +126,8 @@ def meta() -> list[dict[str, Any]]:
         {
             "key": p.key,
             "type": p.type,
-            "name": {"en": p.name_en, "de": p.name_de},
-            "help": {"en": p.help_en, "de": p.help_de},
+            "name": p.name,
+            "help": p.help,
             "field": p.field,
             "integration": p.field is None,
             "options": list(p.options),

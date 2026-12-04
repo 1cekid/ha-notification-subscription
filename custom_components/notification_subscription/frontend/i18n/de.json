@@ -1,0 +1,235 @@
+{
+  "ui": {
+    "Categories": "Kategorien",
+    "Devices": "Geräte",
+    "Profiles": "Profile",
+    "Subscriptions": "Abos",
+    "History": "Verlauf",
+    "Settings": "Einstellungen",
+    "Name": "Name",
+    "Icon": "Symbol",
+    "Add": "Hinzufügen",
+    "Edit": "Bearbeiten",
+    "Delete": "Löschen",
+    "Save": "Speichern",
+    "Cancel": "Abbrechen",
+    "Test": "Test",
+    "Duplicate": "Duplizieren",
+    "Profile": "Profil",
+    "Owner": "Besitzer",
+    "Standalone device": "Eigenständiges Gerät",
+    "Enabled": "Aktiv",
+    "Notify action": "Notify-Action",
+    "Add option…": "Option hinzufügen…",
+    "Overrides": "Überschreibungen",
+    "Suggestions": "Vorschläge (Companion-App)",
+    "Log level": "Log-Level",
+    "History size": "Verlaufsgröße",
+    "No entries": "Keine Einträge",
+    "Message": "Nachricht",
+    "Delete this item?": "Eintrag löschen?",
+    "Active": "Aktiv gemerkt",
+    "Subscribers": "Abonnenten",
+    "All on": "Alle an",
+    "All off": "Alle aus",
+    "(copy)": "(Kopie)",
+    "Send": "Senden",
+    "Send test message": "Testnachricht senden",
+    "All current subscribers": "Alle aktuellen Abonnenten",
+    "Recipient": "Empfänger",
+    "0 recipients": "0 Empfänger",
+    "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.": "Personen oder eigenständige Geräte für Kategorien abonnieren. Personen erhalten jede Nachricht auf allen aktiven Geräten.",
+    "Create devices first (tab Devices).": "Zuerst Geräte anlegen (Tab Geräte).",
+    "Overrides apply to every device whose profile supports the option. Order: profile < category < call.": "Überschreibungen gelten für jedes Gerät, dessen Profil die Option unterstützt. Rangfolge: Profil < Kategorie < Aufruf.",
+    "Option": "Option",
+    "Supported": "Unterstützt",
+    "Field": "Zielfeld",
+    "Default": "Standardwert",
+    "options": "Optionen",
+    "Handled by the integration": "von der Integration umgesetzt",
+    "Field: title, message:prefix (put in front of the message) or data.<name>.": "Zielfeld: title, message:prefix (wird der Nachricht vorangestellt) oder data.<name>.",
+    "Clear command (message)": "Löschbefehl (Nachricht)",
+    "Empty = device cannot clear messages.": "Leer = Gerät kann keine Nachrichten löschen.",
+    "TTS placeholder (message)": "TTS-Platzhalter (Nachricht)",
+    "Preset when critical": "Voreinstellung bei „kritisch“",
+    "Preset when persistent": "Voreinstellung bei „persistent“",
+    "Options": "Optionen",
+    "on": "an",
+    "off": "aus"
+  },
+  "options": {
+    "critical": {
+      "name": "Kritisch",
+      "help": "Umgeht „Nicht stören“. Wendet die Voreinstellung „kritisch“ des Profils an (z. B. Alarm-Kanal, hohe Priorität, TTL 0)."
+    },
+    "persistent": {
+      "name": "Persistent",
+      "help": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Wendet die Voreinstellung „persistent“ des Profils an."
+    },
+    "auto_clear": {
+      "name": "Automatisch löschen",
+      "help": "Nachricht nach so vielen Sekunden löschen. Braucht ein Profil mit Löschbefehl und Tag."
+    },
+    "title": {
+      "name": "Titel",
+      "help": "Titel der Nachricht."
+    },
+    "tag": {
+      "name": "Tag",
+      "help": "Kennung. Eine neue Nachricht mit gleichem Tag ersetzt die alte; darüber wird sie auch gelöscht."
+    },
+    "group": {
+      "name": "Gruppe",
+      "help": "Fasst Nachrichten der gleichen Gruppe zusammen."
+    },
+    "subject": {
+      "name": "Langtext",
+      "help": "Längerer Text, sichtbar beim Aufklappen."
+    },
+    "channel": {
+      "name": "Kanal",
+      "help": "Benachrichtigungskanal; wird beim ersten Gebrauch mit der angegebenen Wichtigkeit angelegt."
+    },
+    "importance": {
+      "name": "Wichtigkeit",
+      "help": "Wichtigkeit des Kanals (wirkt nur beim Anlegen des Kanals)."
+    },
+    "priority": {
+      "name": "Priorität",
+      "help": "Zustell-Priorität. „high“ weckt das Gerät sofort, auch im Energiesparmodus."
+    },
+    "ttl": {
+      "name": "Lebensdauer (TTL)",
+      "help": "Wie lange die Zustellung versucht wird. 0 = sofort oder gar nicht; mit Priorität „high“ die schnellste Zustellung."
+    },
+    "visibility": {
+      "name": "Sichtbarkeit Sperrbildschirm",
+      "help": "Was der Sperrbildschirm anzeigt."
+    },
+    "sticky": {
+      "name": "Bleibt nach Tippen",
+      "help": "Nachricht bleibt nach dem Antippen bestehen."
+    },
+    "ongoing": {
+      "name": "Nicht wegwischbar",
+      "help": "Das Gerät lässt kein Wegwischen zu (braucht Tag und „Bleibt nach Tippen“)."
+    },
+    "timeout": {
+      "name": "Geräte-Timeout",
+      "help": "Das Gerät entfernt die Nachricht selbst nach so vielen Sekunden."
+    },
+    "alert_once": {
+      "name": "Nur einmal melden",
+      "help": "Ton/Vibration nur bei der ersten Nachricht mit diesem Tag, nicht bei Aktualisierungen."
+    },
+    "url": {
+      "name": "Sprungziel",
+      "help": "Wird beim Antippen geöffnet, z. B. /lovelace/cameras, https://… oder app://…"
+    },
+    "image": {
+      "name": "Bild",
+      "help": "Bild-URL oder /local-Pfad."
+    },
+    "video": {
+      "name": "Video",
+      "help": "Video-URL oder /local-Pfad."
+    },
+    "icon": {
+      "name": "Statusleisten-Symbol",
+      "help": "Kleines Symbol als mdi:name, z. B. mdi:door-open."
+    },
+    "icon_url": {
+      "name": "Großes Symbol",
+      "help": "Bild-URL für das große Symbol."
+    },
+    "color": {
+      "name": "Farbe",
+      "help": "Akzentfarbe als #RRGGBB oder Name."
+    },
+    "led_color": {
+      "name": "LED-Farbe",
+      "help": "Farbe der Benachrichtigungs-LED."
+    },
+    "vibration_pattern": {
+      "name": "Vibrationsmuster",
+      "help": "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100."
+    },
+    "tts": {
+      "name": "Vorlesen (TTS)",
+      "help": "Nachricht vorlesen statt anzeigen. Der Text kommt in dieses Feld, die Nachricht wird durch den TTS-Platzhalter des Profils ersetzt."
+    },
+    "tts_stream": {
+      "name": "TTS-Audiokanal",
+      "help": "Audio-Kanal für TTS; alarm_stream_max spielt in voller Lautstärke."
+    },
+    "when": {
+      "name": "Zeitstempel",
+      "help": "Unix-Zeitstempel als angezeigte Zeit (und Ziel der Stoppuhr)."
+    },
+    "when_relative": {
+      "name": "Zeitstempel relativ",
+      "help": "Zeitstempel als Sekunden ab jetzt verstehen."
+    },
+    "chronometer": {
+      "name": "Stoppuhr",
+      "help": "Zeigt einen Countdown/-up zum Zeitstempel."
+    },
+    "progress": {
+      "name": "Fortschritt",
+      "help": "Aktueller Fortschrittswert."
+    },
+    "progress_max": {
+      "name": "Fortschritt Maximum",
+      "help": "Maximaler Fortschrittswert."
+    },
+    "progress_indeterminate": {
+      "name": "Fortschritt unbestimmt",
+      "help": "Zeigt einen unbestimmten Fortschrittsbalken."
+    },
+    "car_ui": {
+      "name": "Android Auto",
+      "help": "Nachricht auch im Auto anzeigen."
+    }
+  },
+  "integration": {
+    "config": {
+      "step": {
+        "user": {
+          "title": "Notification Subscription",
+          "description": "Notification Subscription einrichten. Alles Weitere wird im Admin-Panel konfiguriert (Seitenleiste: Notifications)."
+        }
+      },
+      "abort": {
+        "single_instance_allowed": "Bereits eingerichtet. Es ist nur eine Instanz erlaubt."
+      }
+    },
+    "services": {
+      "send": {
+        "name": "Benachrichtigung senden",
+        "description": "Sendet eine Nachricht an genau eine Kategorie. Alle Abonnenten erhalten sie auf ihren Geräten. Jede Option ist per Template setzbar. Welche Optionen ein Gerät unterstützt, legt sein Geräteprofil fest (Admin-Panel); nicht unterstützte werden ignoriert und geloggt. Rangfolge: Profil < Kategorie < dieser Aufruf."
+      },
+      "clear": {
+        "name": "Benachrichtigungen löschen",
+        "description": "Entfernt die Nachrichten einer Kategorie von allen Geräten (auch persistente)."
+      }
+    },
+    "fields": {
+      "category": {
+        "name": "Kategorie",
+        "description": "Kategorie, an die gesendet wird (genau eine). Die „Notification“-Entität der Kategorie wählen; akzeptiert auch Kategorie-ID oder -Name, daher per Template setzbar."
+      },
+      "message": {
+        "name": "Nachricht",
+        "description": "Der Nachrichtentext."
+      },
+      "clear_category": {
+        "name": "Kategorie",
+        "description": "Kategorien, die auf allen Geräten gelöscht werden. Erlaubt Kategorie-Entitäten, eine Home-Assistant-Gruppe davon oder IDs/Namen."
+      },
+      "clear_tag": {
+        "name": "Tag",
+        "description": "Nur Nachrichten mit diesem Tag löschen."
+      }
+    }
+  }
+}

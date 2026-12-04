@@ -1,4 +1,6 @@
-"""Generate services.yaml and translations/{en,de}.json from params.py (single source of truth).
+"""Generate services.yaml and translations/{en,de}.json.
+
+Sources: params.py (option catalog, English) and frontend/i18n/{en,de}.json (texts, incl. German option texts).
 
 Run: python3 scripts/generate_services.py
 """
@@ -14,18 +16,6 @@ import sys
 
 sys.modules["ns_params"] = params
 spec.loader.exec_module(params)
-
-CATEGORY_HELP = {
-    "en": "The category to send to (exactly one). Pick its 'Notification' entity; also accepts a category id or name, "
-    "so it can be set with a template.",
-    "de": "Kategorie, an die gesendet wird (genau eine). Die „Notification“-Entität der Kategorie wählen; "
-    "akzeptiert auch Kategorie-ID oder -Name, daher per Template setzbar.",
-}
-CLEAR_CATEGORY_HELP = {
-    "en": "Categories to clear on all devices. Accepts category entities, a Home Assistant group of them, or ids/names.",
-    "de": "Kategorien, die auf allen Geräten gelöscht werden. Erlaubt Kategorie-Entitäten, eine Home-Assistant-Gruppe davon "
-    "oder IDs/Namen.",
-}
 
 selector_yaml = []
 
@@ -82,59 +72,31 @@ lines += [
 ]
 (ROOT / "services.yaml").write_text("\n".join(lines) + "\n")
 
-TEXT = {
-    "en": {
-        "config": {
-            "step": {"user": {"title": "Notification Subscription", "description": "Set up Notification Subscription. Everything else is configured in the admin panel (sidebar: Notifications)."}},
-            "abort": {"single_instance_allowed": "Already configured. Only one instance is allowed."},
-        },
-        "send": ("Send notification", "Send a message to one category. Everyone subscribed to it receives it on their devices. Every option can be set with a template. Which options a device supports is defined by its device profile (admin panel); unsupported options are ignored and logged. Order: profile < category < this call."),
-        "clear": ("Clear notifications", "Remove a category's messages from all devices (including persistent ones)."),
-        "message": ("Message", "The message text."),
-        "category": ("Category", None),
-        "tag": ("Tag", None),
-    },
-    "de": {
-        "config": {
-            "step": {"user": {"title": "Notification Subscription", "description": "Notification Subscription einrichten. Alles Weitere wird im Admin-Panel konfiguriert (Seitenleiste: Notifications)."}},
-            "abort": {"single_instance_allowed": "Bereits eingerichtet. Es ist nur eine Instanz erlaubt."},
-        },
-        "send": ("Benachrichtigung senden", "Sendet eine Nachricht an genau eine Kategorie. Alle Abonnenten erhalten sie auf ihren Geräten. Jede Option ist per Template setzbar. Welche Optionen ein Gerät unterstützt, legt sein Geräteprofil fest (Admin-Panel); nicht unterstützte werden ignoriert und geloggt. Rangfolge: Profil < Kategorie < dieser Aufruf."),
-        "clear": ("Benachrichtigungen löschen", "Entfernt die Nachrichten einer Kategorie von allen Geräten (auch persistente)."),
-        "message": ("Nachricht", "Der Nachrichtentext."),
-        "category": ("Kategorie", None),
-        "tag": ("Tag", None),
-    },
-}
+for lang in ("en", "de"):
+    i18n = json.loads((ROOT / "frontend" / "i18n" / f"{lang}.json").read_text())
+    texts, options = i18n["integration"], i18n["options"]
+    fields = texts["fields"]
 
-for lang, t in TEXT.items():
-    fields_send = {
-        "category": {"name": t["category"][0], "description": CATEGORY_HELP[lang]},
-        "message": {"name": t["message"][0], "description": t["message"][1]},
-    }
-    for p in params.PARAMS:
-        fields_send[p.key] = {
-            "name": getattr(p, f"name_{lang}"),
-            "description": getattr(p, f"help_{lang}"),
-        }
+    def option_text(p):
+        tr = options.get(p.key, {})
+        return {"name": tr.get("name", p.name), "description": tr.get("help", p.help)}
+
     doc = {
-        "config": t["config"],
-        "entity": {},
+        "config": texts["config"],
         "services": {
-            "send": {"name": t["send"][0], "description": t["send"][1], "fields": fields_send},
-            "clear": {
-                "name": t["clear"][0],
-                "description": t["clear"][1],
+            "send": {
+                **texts["services"]["send"],
                 "fields": {
-                    "category": {"name": t["category"][0], "description": CLEAR_CATEGORY_HELP[lang]},
-                    "tag": {
-                        "name": "Tag",
-                        "description": "Only clear messages with this tag." if lang == "en" else "Nur Nachrichten mit diesem Tag löschen.",
-                    },
+                    "category": fields["category"],
+                    "message": fields["message"],
+                    **{p.key: option_text(p) for p in sorted(params.PARAMS, key=lambda q: q.key)},
                 },
+            },
+            "clear": {
+                **texts["services"]["clear"],
+                "fields": {"category": fields["clear_category"], "tag": fields["clear_tag"]},
             },
         },
     }
-    del doc["entity"]
     (ROOT / "translations" / f"{lang}.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
 print("generated")

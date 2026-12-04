@@ -1,29 +1,7 @@
 /* Notification Subscription admin panel. Plain web component, no build step. */
 
-const DE = {
-  Categories: "Kategorien", Devices: "Geräte", Profiles: "Profile", Subscriptions: "Abos", History: "Verlauf",
-  Settings: "Einstellungen", Name: "Name", Icon: "Symbol", Add: "Hinzufügen", Edit: "Bearbeiten", Delete: "Löschen",
-  Save: "Speichern", Cancel: "Abbrechen", Test: "Test", Duplicate: "Duplizieren", Profile: "Profil",
-  Owner: "Besitzer", "Standalone device": "Eigenständiges Gerät", Enabled: "Aktiv", "Notify action": "Notify-Action",
-  "Add option…": "Option hinzufügen…", Overrides: "Überschreibungen", Suggestions: "Vorschläge (Companion-App)",
-  "Log level": "Log-Level", "History size": "Verlaufsgröße", "No entries": "Keine Einträge", Message: "Nachricht",
-  "Delete this item?": "Eintrag löschen?", Active: "Aktiv gemerkt", Subscribers: "Abonnenten", "All on": "Alle an",
-  "All off": "Alle aus", "(copy)": "(Kopie)", Send: "Senden", "Send test message": "Testnachricht senden",
-  "All current subscribers": "Alle aktuellen Abonnenten", Recipient: "Empfänger", "0 recipients": "0 Empfänger",
-  "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.":
-    "Personen oder eigenständige Geräte für Kategorien abonnieren. Personen erhalten jede Nachricht auf allen aktiven Geräten.",
-  "Create devices first (tab Devices).": "Zuerst Geräte anlegen (Tab Geräte).",
-  "Overrides apply to every device whose profile supports the option. Order: profile < category < call.":
-    "Überschreibungen gelten für jedes Gerät, dessen Profil die Option unterstützt. Rangfolge: Profil < Kategorie < Aufruf.",
-  Option: "Option", Supported: "Unterstützt", Field: "Zielfeld", Default: "Standardwert", options: "Optionen",
-  "Handled by the integration": "von der Integration umgesetzt",
-  "Field: title, message:prefix (put in front of the message) or data.<name>.":
-    "Zielfeld: title, message:prefix (wird der Nachricht vorangestellt) oder data.<name>.",
-  "Clear command (message)": "Löschbefehl (Nachricht)", "Empty = device cannot clear messages.": "Leer = Gerät kann keine Nachrichten löschen.",
-  "TTS placeholder (message)": "TTS-Platzhalter (Nachricht)",
-  "Preset when critical": "Voreinstellung bei „kritisch“", "Preset when persistent": "Voreinstellung bei „persistent“",
-  Options: "Optionen", on: "an", off: "aus",
-};
+// Translations: frontend/i18n/<lang>.json (English is the fallback).
+const I18N_BASE = new URL("./i18n/", import.meta.url);
 
 const CSS = `
 :host{display:block;background:var(--primary-background-color);color:var(--primary-text-color);min-height:100vh;
@@ -82,8 +60,18 @@ class NotificationSubscriptionPanel extends HTMLElement {
   set route(v) {}
 
   get lang() { return (this._hass?.language || "en").startsWith("de") ? "de" : "en"; }
-  t(s) { return this.lang === "de" ? DE[s] || s : s; }
-  loc(obj) { return obj?.[this.lang] || obj?.en || ""; }
+  t(s) { return this.i18n?.ui?.[s] || s; }
+  optName(key) { return this.i18n?.options?.[key]?.name || this.param(key).name; }
+  optHelp(key) { return this.i18n?.options?.[key]?.help || this.param(key).help; }
+
+  async _loadI18n() {
+    try {
+      const res = await fetch(new URL(`${this.lang}.json`, I18N_BASE));
+      this.i18n = res.ok ? await res.json() : {};
+    } catch (err) {
+      this.i18n = {};
+    }
+  }
 
   async ws(type, extra = {}) {
     return this._hass.callWS({ type: `notification_subscription/${type}`, ...extra });
@@ -100,6 +88,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
   }
 
   async _load() {
+    if (!this.i18n) await this._loadI18n();
     try {
       this.s = await this.ws("get_state");
     } catch (err) {
@@ -112,7 +101,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
   param(key) { return this.s.meta.params.find((p) => p.key === key); }
   byId(list, id) { return this.s[list].find((x) => x.id === id); }
   personName(id) { return this.s.meta.persons.find((p) => p.id === id)?.name || id; }
-  pname(key) { return this.loc(this.param(key).name); }
+  pname(key) { return this.optName(key); }
   sortKeys(keys) { return [...keys].sort((a, b) => this.pname(a).localeCompare(this.pname(b), this.lang)); }
   sub(cid, s) {
     return this.s.subscriptions.find((q) => q.category_id === cid && q.subscriber_type === s.type && q.subscriber_id === s.id);
@@ -252,7 +241,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
         ? `<span class="muted">${this.t("Handled by the integration")}</span>`
         : `<input type="text" data-o="field" data-key="${k}" value="${esc(o.field)}">`;
       return `<tr class="${o.enabled ? "" : "off"}"><td><input type="checkbox" data-o="enabled" data-key="${k}" ${o.enabled ? "checked" : ""}></td>
-        <td title="${esc(this.loc(p.help))}">${esc(this.loc(p.name))}${p.unit ? ` (${p.unit})` : ""}<div class="muted">${esc(this.loc(p.help))}</div></td>
+        <td title="${esc(this.optHelp(p.key))}">${esc(this.optName(p.key))}${p.unit ? ` (${p.unit})` : ""}<div class="muted">${esc(this.optHelp(p.key))}</div></td>
         <td>${field}</td><td>${this._input(p, o.default, `data-o="default" data-key="${k}"`, true)}</td></tr>`;
     }).join("");
     const enabledFields = Object.keys(item.options).filter((k) => item.options[k].enabled && !this.param(k).integration);
@@ -280,9 +269,9 @@ class NotificationSubscriptionPanel extends HTMLElement {
   _params(bag, values, allowed) {
     const rows = this.sortKeys(Object.keys(values).filter((k) => allowed.includes(k))).map((k) => {
       const p = this.param(k);
-      return `<div class="prow"><span title="${esc(this.loc(p.help))}">${esc(this.loc(p.name))}${p.unit ? ` (${p.unit})` : ""}</span>
+      return `<div class="prow"><span title="${esc(this.optHelp(p.key))}">${esc(this.optName(p.key))}${p.unit ? ` (${p.unit})` : ""}</span>
         ${this._input(p, values[k], `data-bag="${bag}" data-p="${k}"`)}
-        <button class="b sm s" data-act="rmparam" data-bag="${bag}" data-id="${k}">✕</button><div class="help">${esc(this.loc(p.help))}</div></div>`;
+        <button class="b sm s" data-act="rmparam" data-bag="${bag}" data-id="${k}">✕</button><div class="help">${esc(this.optHelp(p.key))}</div></div>`;
     }).join("");
     const free = this.sortKeys(allowed.filter((k) => !(k in values)));
     return rows + (free.length ? `<select data-add="${bag}"><option value="">${this.t("Add option…")}</option>

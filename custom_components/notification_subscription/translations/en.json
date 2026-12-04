@@ -23,81 +23,37 @@
           "name": "Message",
           "description": "The message text."
         },
-        "critical": {
-          "name": "Critical",
-          "description": "Bypass Do Not Disturb. Applies the profile's 'critical' preset (e.g. alarm channel, high priority, TTL 0)."
-        },
-        "persistent": {
-          "name": "Persistent",
-          "description": "Send the message again after it was dismissed, until the clear action runs. Applies the profile's 'persistent' preset."
+        "alert_once": {
+          "name": "Alert once",
+          "description": "Sound/vibrate only for the first message with this tag, not for updates."
         },
         "auto_clear": {
           "name": "Auto clear",
           "description": "Remove the message after this many seconds. Needs a profile with clear command and tag."
         },
-        "title": {
-          "name": "Title",
-          "description": "Title of the notification."
-        },
-        "tag": {
-          "name": "Tag",
-          "description": "Identifier. A new message with the same tag replaces the old one; also used to clear it."
-        },
-        "group": {
-          "name": "Group",
-          "description": "Stacks notifications of the same group."
-        },
-        "subject": {
-          "name": "Subject (long text)",
-          "description": "Longer text shown when the notification is expanded."
+        "car_ui": {
+          "name": "Android Auto",
+          "description": "Also show the notification in the car."
         },
         "channel": {
           "name": "Channel",
           "description": "Notification channel; created on first use with the given importance."
         },
-        "importance": {
-          "name": "Importance",
-          "description": "Importance of the channel (only applied when the channel is created)."
+        "chronometer": {
+          "name": "Chronometer",
+          "description": "Show a count-down/up timer to the timestamp."
         },
-        "priority": {
-          "name": "Priority",
-          "description": "Delivery priority. 'high' wakes the device immediately, also in power saving."
+        "color": {
+          "name": "Color",
+          "description": "Accent color as #RRGGBB or name."
         },
-        "ttl": {
-          "name": "Time to live",
-          "description": "How long delivery is attempted. 0 = deliver now or drop; together with priority 'high' the fastest delivery."
+        "critical": {
+          "name": "Critical",
+          "description": "Bypass Do Not Disturb. Applies the profile's 'critical' preset (e.g. alarm channel, high priority, TTL 0)."
         },
-        "visibility": {
-          "name": "Lock screen visibility",
-          "description": "What the lock screen shows."
-        },
-        "sticky": {
-          "name": "Sticky",
-          "description": "Keep the notification after tapping it."
-        },
-        "ongoing": {
-          "name": "Not dismissible",
-          "description": "The device does not allow swiping it away (needs tag and sticky)."
-        },
-        "timeout": {
-          "name": "Device timeout",
-          "description": "The device itself removes the notification after this many seconds."
-        },
-        "alert_once": {
-          "name": "Alert once",
-          "description": "Sound/vibrate only for the first message with this tag, not for updates."
-        },
-        "url": {
-          "name": "Tap target",
-          "description": "Opens when tapped, e.g. /lovelace/cameras, https://… or app://…"
-        },
-        "image": {
-          "name": "Image",
-          "description": "Image URL or /local path."
-        },
-        "video": {
-          "name": "Video",
-          "description": "Video URL or /local path."
+        "group": {
+          "name": "Group",
+          "description": "Stacks notifications of the same group."
         },
         "icon": {
           "name": "Status bar icon",
@@ -107,17 +63,65 @@
           "name": "Large icon",
           "description": "Image URL for the large icon."
         },
-        "color": {
-          "name": "Color",
-          "description": "Accent color as #RRGGBB or name."
+        "image": {
+          "name": "Image",
+          "description": "Image URL or /local path."
+        },
+        "importance": {
+          "name": "Importance",
+          "description": "Importance of the channel (only applied when the channel is created)."
         },
         "led_color": {
           "name": "LED color",
           "description": "Notification LED color."
         },
-        "vibration_pattern": {
-          "name": "Vibration pattern",
-          "description": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100."
+        "ongoing": {
+          "name": "Not dismissible",
+          "description": "The device does not allow swiping it away (needs tag and sticky)."
+        },
+        "persistent": {
+          "name": "Persistent",
+          "description": "Send the message again after it was dismissed, until the clear action runs. Applies the profile's 'persistent' preset."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "Delivery priority. 'high' wakes the device immediately, also in power saving."
+        },
+        "progress": {
+          "name": "Progress",
+          "description": "Current progress value."
+        },
+        "progress_indeterminate": {
+          "name": "Progress indeterminate",
+          "description": "Show an indeterminate progress bar."
+        },
+        "progress_max": {
+          "name": "Progress max",
+          "description": "Maximum progress value."
+        },
+        "sticky": {
+          "name": "Sticky",
+          "description": "Keep the notification after tapping it."
+        },
+        "subject": {
+          "name": "Subject (long text)",
+          "description": "Longer text shown when the notification is expanded."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "Identifier. A new message with the same tag replaces the old one; also used to clear it."
+        },
+        "timeout": {
+          "name": "Device timeout",
+          "description": "The device itself removes the notification after this many seconds."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Title of the notification."
+        },
+        "ttl": {
+          "name": "Time to live",
+          "description": "How long delivery is attempted. 0 = deliver now or drop; together with priority 'high' the fastest delivery."
         },
         "tts": {
           "name": "Speak (TTS)",
@@ -127,6 +131,22 @@
           "name": "TTS audio stream",
           "description": "Audio stream for TTS; alarm_stream_max plays at full volume."
         },
+        "url": {
+          "name": "Tap target",
+          "description": "Opens when tapped, e.g. /lovelace/cameras, https://… or app://…"
+        },
+        "vibration_pattern": {
+          "name": "Vibration pattern",
+          "description": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100."
+        },
+        "video": {
+          "name": "Video",
+          "description": "Video URL or /local path."
+        },
+        "visibility": {
+          "name": "Lock screen visibility",
+          "description": "What the lock screen shows."
+        },
         "when": {
           "name": "Timestamp",
           "description": "Unix timestamp shown as notification time (and chronometer target)."
@@ -134,26 +154,6 @@
         "when_relative": {
           "name": "Timestamp relative",
           "description": "Treat the timestamp as seconds from now."
-        },
-        "chronometer": {
-          "name": "Chronometer",
-          "description": "Show a count-down/up timer to the timestamp."
-        },
-        "progress": {
-          "name": "Progress",
-          "description": "Current progress value."
-        },
-        "progress_max": {
-          "name": "Progress max",
-          "description": "Maximum progress value."
-        },
-        "progress_indeterminate": {
-          "name": "Progress indeterminate",
-          "description": "Show an indeterminate progress bar."
-        },
-        "car_ui": {
-          "name": "Android Auto",
-          "description": "Also show the notification in the car."
         }
       }
     },

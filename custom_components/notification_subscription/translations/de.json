@@ -23,81 +23,37 @@
           "name": "Nachricht",
           "description": "Der Nachrichtentext."
         },
-        "critical": {
-          "name": "Kritisch",
-          "description": "Umgeht „Nicht stören“. Wendet die Voreinstellung „kritisch“ des Profils an (z. B. Alarm-Kanal, hohe Priorität, TTL 0)."
-        },
-        "persistent": {
-          "name": "Persistent",
-          "description": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Wendet die Voreinstellung „persistent“ des Profils an."
+        "alert_once": {
+          "name": "Nur einmal melden",
+          "description": "Ton/Vibration nur bei der ersten Nachricht mit diesem Tag, nicht bei Aktualisierungen."
         },
         "auto_clear": {
           "name": "Automatisch löschen",
           "description": "Nachricht nach so vielen Sekunden löschen. Braucht ein Profil mit Löschbefehl und Tag."
         },
-        "title": {
-          "name": "Titel",
-          "description": "Titel der Nachricht."
-        },
-        "tag": {
-          "name": "Tag",
-          "description": "Kennung. Eine neue Nachricht mit gleichem Tag ersetzt die alte; darüber wird sie auch gelöscht."
-        },
-        "group": {
-          "name": "Gruppe",
-          "description": "Fasst Nachrichten der gleichen Gruppe zusammen."
-        },
-        "subject": {
-          "name": "Langtext",
-          "description": "Längerer Text, sichtbar beim Aufklappen."
+        "car_ui": {
+          "name": "Android Auto",
+          "description": "Nachricht auch im Auto anzeigen."
         },
         "channel": {
           "name": "Kanal",
           "description": "Benachrichtigungskanal; wird beim ersten Gebrauch mit der angegebenen Wichtigkeit angelegt."
         },
-        "importance": {
-          "name": "Wichtigkeit",
-          "description": "Wichtigkeit des Kanals (wirkt nur beim Anlegen des Kanals)."
+        "chronometer": {
+          "name": "Stoppuhr",
+          "description": "Zeigt einen Countdown/-up zum Zeitstempel."
         },
-        "priority": {
-          "name": "Priorität",
-          "description": "Zustell-Priorität. „high“ weckt das Gerät sofort, auch im Energiesparmodus."
+        "color": {
+          "name": "Farbe",
+          "description": "Akzentfarbe als #RRGGBB oder Name."
         },
-        "ttl": {
-          "name": "Lebensdauer (TTL)",
-          "description": "Wie lange die Zustellung versucht wird. 0 = sofort oder gar nicht; mit Priorität „high“ die schnellste Zustellung."
+        "critical": {
+          "name": "Kritisch",
+          "description": "Umgeht „Nicht stören“. Wendet die Voreinstellung „kritisch“ des Profils an (z. B. Alarm-Kanal, hohe Priorität, TTL 0)."
         },
-        "visibility": {
-          "name": "Sichtbarkeit Sperrbildschirm",
-          "description": "Was der Sperrbildschirm anzeigt."
-        },
-        "sticky": {
-          "name": "Bleibt nach Tippen",
-          "description": "Nachricht bleibt nach dem Antippen bestehen."
-        },
-        "ongoing": {
-          "name": "Nicht wegwischbar",
-          "description": "Das Gerät lässt kein Wegwischen zu (braucht Tag und „Bleibt nach Tippen“)."
-        },
-        "timeout": {
-          "name": "Geräte-Timeout",
-          "description": "Das Gerät entfernt die Nachricht selbst nach so vielen Sekunden."
-        },
-        "alert_once": {
-          "name": "Nur einmal melden",
-          "description": "Ton/Vibration nur bei der ersten Nachricht mit diesem Tag, nicht bei Aktualisierungen."
-        },
-        "url": {
-          "name": "Sprungziel",
-          "description": "Wird beim Antippen geöffnet, z. B. /lovelace/cameras, https://… oder app://…"
-        },
-        "image": {
-          "name": "Bild",
-          "description": "Bild-URL oder /local-Pfad."
-        },
-        "video": {
-          "name": "Video",
-          "description": "Video-URL oder /local-Pfad."
+        "group": {
+          "name": "Gruppe",
+          "description": "Fasst Nachrichten der gleichen Gruppe zusammen."
         },
         "icon": {
           "name": "Statusleisten-Symbol",
@@ -107,17 +63,65 @@
           "name": "Großes Symbol",
           "description": "Bild-URL für das große Symbol."
         },
-        "color": {
-          "name": "Farbe",
-          "description": "Akzentfarbe als #RRGGBB oder Name."
+        "image": {
+          "name": "Bild",
+          "description": "Bild-URL oder /local-Pfad."
+        },
+        "importance": {
+          "name": "Wichtigkeit",
+          "description": "Wichtigkeit des Kanals (wirkt nur beim Anlegen des Kanals)."
         },
         "led_color": {
           "name": "LED-Farbe",
           "description": "Farbe der Benachrichtigungs-LED."
         },
-        "vibration_pattern": {
-          "name": "Vibrationsmuster",
-          "description": "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100."
+        "ongoing": {
+          "name": "Nicht wegwischbar",
+          "description": "Das Gerät lässt kein Wegwischen zu (braucht Tag und „Bleibt nach Tippen“)."
+        },
+        "persistent": {
+          "name": "Persistent",
+          "description": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Wendet die Voreinstellung „persistent“ des Profils an."
+        },
+        "priority": {
+          "name": "Priorität",
+          "description": "Zustell-Priorität. „high“ weckt das Gerät sofort, auch im Energiesparmodus."
+        },
+        "progress": {
+          "name": "Fortschritt",
+          "description": "Aktueller Fortschrittswert."
+        },
+        "progress_indeterminate": {
+          "name": "Fortschritt unbestimmt",
+          "description": "Zeigt einen unbestimmten Fortschrittsbalken."
+        },
+        "progress_max": {
+          "name": "Fortschritt Maximum",
+          "description": "Maximaler Fortschrittswert."
+        },
+        "sticky": {
+          "name": "Bleibt nach Tippen",
+          "description": "Nachricht bleibt nach dem Antippen bestehen."
+        },
+        "subject": {
+          "name": "Langtext",
+          "description": "Längerer Text, sichtbar beim Aufklappen."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "Kennung. Eine neue Nachricht mit gleichem Tag ersetzt die alte; darüber wird sie auch gelöscht."
+        },
+        "timeout": {
+          "name": "Geräte-Timeout",
+          "description": "Das Gerät entfernt die Nachricht selbst nach so vielen Sekunden."
+        },
+        "title": {
+          "name": "Titel",
+          "description": "Titel der Nachricht."
+        },
+        "ttl": {
+          "name": "Lebensdauer (TTL)",
+          "description": "Wie lange die Zustellung versucht wird. 0 = sofort oder gar nicht; mit Priorität „high“ die schnellste Zustellung."
         },
         "tts": {
           "name": "Vorlesen (TTS)",
@@ -127,6 +131,22 @@
           "name": "TTS-Audiokanal",
           "description": "Audio-Kanal für TTS; alarm_stream_max spielt in voller Lautstärke."
         },
+        "url": {
+          "name": "Sprungziel",
+          "description": "Wird beim Antippen geöffnet, z. B. /lovelace/cameras, https://… oder app://…"
+        },
+        "vibration_pattern": {
+          "name": "Vibrationsmuster",
+          "description": "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100."
+        },
+        "video": {
+          "name": "Video",
+          "description": "Video-URL oder /local-Pfad."
+        },
+        "visibility": {
+          "name": "Sichtbarkeit Sperrbildschirm",
+          "description": "Was der Sperrbildschirm anzeigt."
+        },
         "when": {
           "name": "Zeitstempel",
           "description": "Unix-Zeitstempel als angezeigte Zeit (und Ziel der Stoppuhr)."
@@ -134,26 +154,6 @@
         "when_relative": {
           "name": "Zeitstempel relativ",
           "description": "Zeitstempel als Sekunden ab jetzt verstehen."
-        },
-        "chronometer": {
-          "name": "Stoppuhr",
-          "description": "Zeigt einen Countdown/-up zum Zeitstempel."
-        },
-        "progress": {
-          "name": "Fortschritt",
-          "description": "Aktueller Fortschrittswert."
-        },
-        "progress_max": {
-          "name": "Fortschritt Maximum",
-          "description": "Maximaler Fortschrittswert."
-        },
-        "progress_indeterminate": {
-          "name": "Fortschritt unbestimmt",
-          "description": "Zeigt einen unbestimmten Fortschrittsbalken."
-        },
-        "car_ui": {
-          "name": "Android Auto",
-          "description": "Nachricht auch im Auto anzeigen."
         }
       }
     },

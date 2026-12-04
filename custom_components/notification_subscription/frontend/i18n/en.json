@@ -1,0 +1,235 @@
+{
+  "ui": {
+    "Categories": "Categories",
+    "Devices": "Devices",
+    "Profiles": "Profiles",
+    "Subscriptions": "Subscriptions",
+    "History": "History",
+    "Settings": "Settings",
+    "Name": "Name",
+    "Icon": "Icon",
+    "Add": "Add",
+    "Edit": "Edit",
+    "Delete": "Delete",
+    "Save": "Save",
+    "Cancel": "Cancel",
+    "Test": "Test",
+    "Duplicate": "Duplicate",
+    "Profile": "Profile",
+    "Owner": "Owner",
+    "Standalone device": "Standalone device",
+    "Enabled": "Enabled",
+    "Notify action": "Notify action",
+    "Add option…": "Add option…",
+    "Overrides": "Overrides",
+    "Suggestions": "Suggestions",
+    "Log level": "Log level",
+    "History size": "History size",
+    "No entries": "No entries",
+    "Message": "Message",
+    "Delete this item?": "Delete this item?",
+    "Active": "Active",
+    "Subscribers": "Subscribers",
+    "All on": "All on",
+    "All off": "All off",
+    "(copy)": "(copy)",
+    "Send": "Send",
+    "Send test message": "Send test message",
+    "All current subscribers": "All current subscribers",
+    "Recipient": "Recipient",
+    "0 recipients": "0 recipients",
+    "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.": "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.",
+    "Create devices first (tab Devices).": "Create devices first (tab Devices).",
+    "Overrides apply to every device whose profile supports the option. Order: profile < category < call.": "Overrides apply to every device whose profile supports the option. Order: profile < category < call.",
+    "Option": "Option",
+    "Supported": "Supported",
+    "Field": "Field",
+    "Default": "Default",
+    "options": "options",
+    "Handled by the integration": "Handled by the integration",
+    "Field: title, message:prefix (put in front of the message) or data.<name>.": "Field: title, message:prefix (put in front of the message) or data.<name>.",
+    "Clear command (message)": "Clear command (message)",
+    "Empty = device cannot clear messages.": "Empty = device cannot clear messages.",
+    "TTS placeholder (message)": "TTS placeholder (message)",
+    "Preset when critical": "Preset when critical",
+    "Preset when persistent": "Preset when persistent",
+    "Options": "Options",
+    "on": "on",
+    "off": "off"
+  },
+  "options": {
+    "critical": {
+      "name": "Critical",
+      "help": "Bypass Do Not Disturb. Applies the profile's 'critical' preset (e.g. alarm channel, high priority, TTL 0)."
+    },
+    "persistent": {
+      "name": "Persistent",
+      "help": "Send the message again after it was dismissed, until the clear action runs. Applies the profile's 'persistent' preset."
+    },
+    "auto_clear": {
+      "name": "Auto clear",
+      "help": "Remove the message after this many seconds. Needs a profile with clear command and tag."
+    },
+    "title": {
+      "name": "Title",
+      "help": "Title of the notification."
+    },
+    "tag": {
+      "name": "Tag",
+      "help": "Identifier. A new message with the same tag replaces the old one; also used to clear it."
+    },
+    "group": {
+      "name": "Group",
+      "help": "Stacks notifications of the same group."
+    },
+    "subject": {
+      "name": "Subject (long text)",
+      "help": "Longer text shown when the notification is expanded."
+    },
+    "channel": {
+      "name": "Channel",
+      "help": "Notification channel; created on first use with the given importance."
+    },
+    "importance": {
+      "name": "Importance",
+      "help": "Importance of the channel (only applied when the channel is created)."
+    },
+    "priority": {
+      "name": "Priority",
+      "help": "Delivery priority. 'high' wakes the device immediately, also in power saving."
+    },
+    "ttl": {
+      "name": "Time to live",
+      "help": "How long delivery is attempted. 0 = deliver now or drop; together with priority 'high' the fastest delivery."
+    },
+    "visibility": {
+      "name": "Lock screen visibility",
+      "help": "What the lock screen shows."
+    },
+    "sticky": {
+      "name": "Sticky",
+      "help": "Keep the notification after tapping it."
+    },
+    "ongoing": {
+      "name": "Not dismissible",
+      "help": "The device does not allow swiping it away (needs tag and sticky)."
+    },
+    "timeout": {
+      "name": "Device timeout",
+      "help": "The device itself removes the notification after this many seconds."
+    },
+    "alert_once": {
+      "name": "Alert once",
+      "help": "Sound/vibrate only for the first message with this tag, not for updates."
+    },
+    "url": {
+      "name": "Tap target",
+      "help": "Opens when tapped, e.g. /lovelace/cameras, https://… or app://…"
+    },
+    "image": {
+      "name": "Image",
+      "help": "Image URL or /local path."
+    },
+    "video": {
+      "name": "Video",
+      "help": "Video URL or /local path."
+    },
+    "icon": {
+      "name": "Status bar icon",
+      "help": "Small icon as mdi:name, e.g. mdi:door-open."
+    },
+    "icon_url": {
+      "name": "Large icon",
+      "help": "Image URL for the large icon."
+    },
+    "color": {
+      "name": "Color",
+      "help": "Accent color as #RRGGBB or name."
+    },
+    "led_color": {
+      "name": "LED color",
+      "help": "Notification LED color."
+    },
+    "vibration_pattern": {
+      "name": "Vibration pattern",
+      "help": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100."
+    },
+    "tts": {
+      "name": "Speak (TTS)",
+      "help": "Speak the message instead of showing it. The text goes into this field, the message is replaced by the profile's TTS placeholder."
+    },
+    "tts_stream": {
+      "name": "TTS audio stream",
+      "help": "Audio stream for TTS; alarm_stream_max plays at full volume."
+    },
+    "when": {
+      "name": "Timestamp",
+      "help": "Unix timestamp shown as notification time (and chronometer target)."
+    },
+    "when_relative": {
+      "name": "Timestamp relative",
+      "help": "Treat the timestamp as seconds from now."
+    },
+    "chronometer": {
+      "name": "Chronometer",
+      "help": "Show a count-down/up timer to the timestamp."
+    },
+    "progress": {
+      "name": "Progress",
+      "help": "Current progress value."
+    },
+    "progress_max": {
+      "name": "Progress max",
+      "help": "Maximum progress value."
+    },
+    "progress_indeterminate": {
+      "name": "Progress indeterminate",
+      "help": "Show an indeterminate progress bar."
+    },
+    "car_ui": {
+      "name": "Android Auto",
+      "help": "Also show the notification in the car."
+    }
+  },
+  "integration": {
+    "config": {
+      "step": {
+        "user": {
+          "title": "Notification Subscription",
+          "description": "Set up Notification Subscription. Everything else is configured in the admin panel (sidebar: Notifications)."
+        }
+      },
+      "abort": {
+        "single_instance_allowed": "Already configured. Only one instance is allowed."
+      }
+    },
+    "services": {
+      "send": {
+        "name": "Send notification",
+        "description": "Send a message to one category. Everyone subscribed to it receives it on their devices. Every option can be set with a template. Which options a device supports is defined by its device profile (admin panel); unsupported options are ignored and logged. Order: profile < category < this call."
+      },
+      "clear": {
+        "name": "Clear notifications",
+        "description": "Remove a category's messages from all devices (including persistent ones)."
+      }
+    },
+    "fields": {
+      "category": {
+        "name": "Category",
+        "description": "The category to send to (exactly one). Pick its 'Notification' entity; also accepts a category id or name, so it can be set with a template."
+      },
+      "message": {
+        "name": "Message",
+        "description": "The message text."
+      },
+      "clear_category": {
+        "name": "Category",
+        "description": "Categories to clear on all devices. Accepts category entities, a Home Assistant group of them, or ids/names."
+      },
+      "clear_tag": {
+        "name": "Tag",
+        "description": "Only clear messages with this tag."
+      }
+    }
+  }
+}

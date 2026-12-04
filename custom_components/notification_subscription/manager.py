@@ -89,6 +89,18 @@ class NotificationManager:
                 return cat
         raise ServiceValidationError(f"Unknown notification category: {ref}")
 
+    def resolve_notification_profile(self, ref: str | None) -> dict[str, Any] | None:
+        """Accept a notification profile id or name; empty = none."""
+        ref = str(ref or "").strip()
+        if not ref:
+            return None
+        if ref in self.store.notification_profiles:
+            return self.store.notification_profiles[ref]
+        for np in self.store.notification_profiles.values():
+            if np["name"].casefold() == ref.casefold():
+                return np
+        raise ServiceValidationError(f"Unknown notification profile: {ref}")
+
     def expand_categories(self, refs: list[str]) -> list[dict[str, Any]]:
         """Like resolve_category, additionally expanding Home Assistant group helpers."""
         result: dict[str, dict[str, Any]] = {}
@@ -108,9 +120,18 @@ class NotificationManager:
         message: str,
         params: dict[str, Any],
         only_device: str | None = None,
+        notification_profile: str | None = None,
     ) -> dict[str, Any]:
-        """Send to the category's subscribers, or (test) only to one device regardless of subscriptions."""
+        """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
+
+        The notification profile of the call replaces the category's default one; None = use the
+        category's, "" = none.
+        """
         cat = self.resolve_category(category_ref)
+        if notification_profile is None:
+            notification_profile = cat.get("notification_profile_id")
+        np = self.resolve_notification_profile(notification_profile)
+        np_id = np["id"] if np else None
         call_params = sanitize(params)
         nid = uuid.uuid4().hex[:12]
         generated_tag = f"ns-{cat['id']}-{nid}"
@@ -127,6 +148,7 @@ class NotificationManager:
             "category_name": cat["name"],
             "message": message,
             "title": call_params.get("title"),
+            "notification_profile": np["name"] if np else None,
             "tag": None,
             "deliveries": [],
         }
@@ -143,7 +165,7 @@ class NotificationManager:
         for device in recipients:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
-            effective, ignored = effective_params(profile, cat["overrides"], call_params)
+            effective, ignored = effective_params(profile, cat["overrides"], call_params, np_id)
             clearable = can_clear(profile)
             needs_tag = clearable and (effective.get("persistent") or effective.get("auto_clear"))
             tag = effective.get("tag") or (generated_tag if needs_tag else None)

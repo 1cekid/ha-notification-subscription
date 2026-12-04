@@ -21,9 +21,9 @@ from .const import (
     subscription_key,
 )
 from .params import sanitize
-from .profiles import sanitize_profile, seed_profiles, upgrade_profile
+from .profiles import CRITICAL, sanitize_profile, seed_notification_profiles, seed_profiles, upgrade_profile
 
-KINDS = ("category", "profile", "device")
+KINDS = ("category", "profile", "device", "notification_profile")
 
 
 class NotificationStore:
@@ -34,6 +34,7 @@ class NotificationStore:
         self._history_store: Store = Store(hass, STORAGE_VERSION, STORAGE_HISTORY_KEY)
         self.settings: dict[str, Any] = dict(DEFAULT_SETTINGS)
         self.profiles: dict[str, dict[str, Any]] = {}
+        self.notification_profiles: dict[str, dict[str, Any]] = {}
         self.categories: dict[str, dict[str, Any]] = {}
         self.devices: dict[str, dict[str, Any]] = {}
         self.subscriptions: dict[str, dict[str, Any]] = {}
@@ -50,8 +51,13 @@ class NotificationStore:
             self.settings = {**DEFAULT_SETTINGS, **data.get("settings", {})}
             self.profiles = {pid: upgrade_profile(p) for pid, p in data.get("profiles", {}).items()}
             self.categories = data.get("categories", {})
+            if "notification_profiles" in data:
+                self.notification_profiles = data["notification_profiles"]
+            else:
+                self._migrate_critical()
             for cat in self.categories.values():
                 cat["overrides"] = sanitize(cat.get("overrides"))
+                cat.setdefault("notification_profile_id", None)
             self.devices = data.get("devices", {})
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
@@ -60,17 +66,28 @@ class NotificationStore:
 
     def _seed(self) -> None:
         self.profiles = seed_profiles()
+        self.notification_profiles = seed_notification_profiles()
         self.categories["general"] = {
             "id": "general",
             "name": "General",
             "icon": "mdi:bell",
             "overrides": {},
+            "notification_profile_id": None,
         }
+
+    def _migrate_critical(self) -> None:
+        """0.2 -> 0.3: the 'critical' option becomes the notification profile 'Critical'."""
+        self.notification_profiles = seed_notification_profiles()
+        for cat in self.categories.values():
+            raw = (cat.get("overrides") or {}).pop(CRITICAL, None)
+            critical = raw.strip().lower() in ("true", "on", "yes", "1") if isinstance(raw, str) else bool(raw)
+            cat["notification_profile_id"] = CRITICAL if critical else None
 
     def _data(self) -> dict[str, Any]:
         return {
             "settings": self.settings,
             "profiles": self.profiles,
+            "notification_profiles": self.notification_profiles,
             "categories": self.categories,
             "devices": self.devices,
             "subscriptions": self.subscriptions,
@@ -88,7 +105,12 @@ class NotificationStore:
     def _collection(self, kind: str) -> dict[str, dict[str, Any]]:
         if kind not in KINDS:
             raise ValueError(f"unknown kind {kind!r}")
-        return {"category": self.categories, "profile": self.profiles, "device": self.devices}[kind]
+        return {
+            "category": self.categories,
+            "profile": self.profiles,
+            "device": self.devices,
+            "notification_profile": self.notification_profiles,
+        }[kind]
 
     def upsert(self, kind: str, item: dict[str, Any]) -> dict[str, Any]:
         """Create or update; raises ValueError on invalid input."""
@@ -121,9 +143,16 @@ class NotificationStore:
     def _fill_category(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell")
         record["overrides"] = sanitize(item.get("overrides"))
+        np_id = item.get("notification_profile_id") or None
+        if np_id is not None and np_id not in self.notification_profiles:
+            raise ValueError("unknown notification profile")
+        record["notification_profile_id"] = np_id
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
-        record.update(sanitize_profile(item))
+        record.update(sanitize_profile(item, set(self.notification_profiles)))
+
+    def _fill_notification_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
+        record["icon"] = str(item.get("icon") or "mdi:bell-cog")
 
     def _fill_device(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         service = str(item.get("notify_service", "")).strip().removeprefix("notify.")
@@ -138,6 +167,7 @@ class NotificationStore:
             enabled=bool(item.get("enabled", True)),
             person_id=item.get("person_id") or None,
             ha_device_id=item.get("ha_device_id") or None,
+            icon=str(item.get("icon") or "").strip() or None,
         )
 
     def delete(self, kind: str, item_id: str) -> None:
@@ -147,6 +177,12 @@ class NotificationStore:
         if kind == "profile" and any(d["profile_id"] == item_id for d in self.devices.values()):
             raise ValueError("profile is still used by devices")
         del collection[item_id]
+        if kind == "notification_profile":
+            for cat in self.categories.values():
+                if cat.get("notification_profile_id") == item_id:
+                    cat["notification_profile_id"] = None
+            for profile in self.profiles.values():
+                profile["notification_profiles"].pop(item_id, None)
         if kind == "device":
             for nid, act in list(self.active.items()):
                 act["devices"].pop(item_id, None)

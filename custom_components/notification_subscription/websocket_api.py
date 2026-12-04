@@ -14,11 +14,12 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
 
 from . import params
-from .const import DOMAIN, SUBSCRIBER_DEVICE, SUBSCRIBER_PERSON
+from .const import DOMAIN, SUBSCRIBER_PERSON
 from .manager import NotificationManager
 from .store import KINDS
 
 T = f"{DOMAIN}/"
+DEFAULT_DEVICE_ICON = "mdi:devices"  # placeholder for standalone devices without icon
 
 
 def _manager(hass: HomeAssistant) -> NotificationManager:
@@ -91,25 +92,32 @@ def _suggestions(hass: HomeAssistant, manager: NotificationManager) -> list[dict
     return result
 
 
+def _picture(hass: HomeAssistant, entity_ids: list[str]) -> str | None:
+    for entity_id in entity_ids:
+        state = hass.states.get(entity_id)
+        if state and state.attributes.get("entity_picture"):
+            return state.attributes["entity_picture"]
+    return None
+
+
+def _subscriber(hass: HomeAssistant, store, sub: dict[str, Any], person_names: dict[str, str]) -> dict[str, Any]:
+    if sub["type"] == SUBSCRIBER_PERSON:
+        return {**sub, "name": person_names.get(sub["id"], sub["id"]), "picture": _picture(hass, [sub["id"]])}
+    device = store.devices[sub["id"]]
+    return {**sub, "name": device["name"], "picture": None, "icon": device.get("icon") or DEFAULT_DEVICE_ICON}
+
+
 def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
     store = manager.store
     person_names = {p["id"]: p["name"] for p in _persons(hass)}
     return {
         "settings": store.settings,
         "profiles": list(store.profiles.values()),
+        "notification_profiles": list(store.notification_profiles.values()),
         "categories": list(store.categories.values()),
         "devices": list(store.devices.values()),
-        "subscribers": [
-            {
-                **s,
-                "name": person_names.get(s["id"], s["id"])
-                if s["type"] == SUBSCRIBER_PERSON
-                else store.devices[s["id"]]["name"],
-            }
-            for s in store.subscribers()
-        ],
+        "subscribers": [_subscriber(hass, store, s, person_names) for s in store.subscribers()],
         "subscriptions": [{"key": key, **sub} for key, sub in store.subscriptions.items()],
-        "active": list(store.active.values()),
         "history": list(reversed(store.history[-100:])),
         "meta": {
             "params": params.meta(),
@@ -151,47 +159,22 @@ async def ws_set_subscription(hass, manager, msg):
 
 @_command(
     {
-        vol.Required("type"): T + "bulk_subscription",
-        vol.Required("enabled"): bool,
-        vol.Optional("category_id"): str,
-        vol.Optional("subscriber_type"): vol.In([SUBSCRIBER_PERSON, SUBSCRIBER_DEVICE]),
-        vol.Optional("subscriber_id"): str,
-    }
-)
-async def ws_bulk_subscription(hass, manager, msg):
-    """Pre-set many subscriptions at once; filter by category and/or subscriber (none = all)."""
-    for sub in manager.store.subscriptions.values():
-        if _matches(sub, msg):
-            sub["enabled"] = msg["enabled"]
-    manager.store.schedule_save()
-    manager.async_changed()
-    return {}
-
-
-def _matches(sub: dict[str, Any], msg: dict[str, Any]) -> bool:
-    return all(
-        msg.get(field) in (None, sub[sub_field])
-        for field, sub_field in (
-            ("category_id", "category_id"),
-            ("subscriber_type", "subscriber_type"),
-            ("subscriber_id", "subscriber_id"),
-        )
-    )
-
-
-@_command(
-    {
         vol.Required("type"): T + "test",
         vol.Required("category_id"): str,
         vol.Required("message"): str,
         vol.Optional("params", default={}): dict,
         vol.Optional("device_id"): str,
+        vol.Optional("notification_profile"): str,
     }
 )
 async def ws_test(hass, manager, msg):
     try:
         record = await manager.async_send(
-            msg["category_id"], msg["message"], msg["params"], only_device=msg.get("device_id")
+            msg["category_id"],
+            msg["message"],
+            msg["params"],
+            only_device=msg.get("device_id"),
+            notification_profile=msg.get("notification_profile"),
         )
     except Exception as err:  # surface service validation errors to the panel
         raise ValueError(str(err)) from err
@@ -206,7 +189,7 @@ async def ws_update_settings(hass, manager, msg):
 
 def async_register_websocket(hass: HomeAssistant) -> None:
     for command in (
-        ws_get_state, ws_upsert, ws_delete, ws_set_subscription, ws_bulk_subscription,
+        ws_get_state, ws_upsert, ws_delete, ws_set_subscription,
         ws_test, ws_update_settings,
     ):
         websocket_api.async_register_command(hass, command)

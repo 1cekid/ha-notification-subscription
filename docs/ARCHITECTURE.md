@@ -1,34 +1,38 @@
-# Architektur & offene Punkte
+# Architecture & open points
 
-## Datenmodell → Umsetzung
-| Modell | Umsetzung |
+## Data model → implementation
+| Model | Implementation |
 |---|---|
-| Person | HA-`person`-Entität (nicht dupliziert); Abonnent, sobald sie ≥1 Gerät besitzt |
-| Device / NotificationDevice | `devices`: Name, `notify_service`, Profil, optional Besitzer (`person_id`), `ha_device_id`, `enabled`. Ohne Besitzer = eigenständig (TV, Alexa) |
-| NotificationDeviceProfile | `profiles`: generisch. Für jede Option des Katalogs: unterstützt (ja/nein), Zielfeld (`title`, `message:prefix`, `data.<name>`), Standardwert. Dazu Löschbefehl, TTS-Platzhalter und Voreinstellungen für „kritisch“/„persistent“ |
-| NotificationCategory | `categories`: Name, Icon, Overrides |
-| Subscription | `subscriptions`: genau eine Zeile je Kategorie × Abonnent (erzeugt den Schalter) |
-| Override | Profil-Standardwert, Profil-Voreinstellung (bei kritisch/persistent), Kategorie-`overrides`, Aufruf-Option. Rangfolge in dieser Reihenfolge; keine je Gerät |
-| Notification / Delivery | Verlauf (`history`, begrenzt) mit Zustellstatus je Gerät |
+| Person | Home Assistant `person` entity (not duplicated); a subscriber once it owns at least one device |
+| Device | `devices`: name, `notify_service`, device profile, optional owner (`person_id`), `ha_device_id`, optional icon (standalone devices show it in the subscription matrix, else a placeholder), `enabled`. No owner = standalone (TV, Alexa) |
+| Device profile | `profiles`: generic. For every option of the catalog: supported, target field (`title`, `message:prefix`, `data.<name>`), default. Plus clear command, TTS placeholder and its implementation of each notification profile (`notification_profiles: {id: values}`) |
+| Notification profile | `notification_profiles`: name, icon. The values live in the device profiles |
+| Category | `categories`: name, icon, overrides, default `notification_profile_id` |
+| Subscription | `subscriptions`: exactly one row per category × subscriber (creates the switch) |
+| Override layers | device profile default < category overrides < notification profile (device profile's implementation) < call options. None per device |
+| Notification / delivery | History (`history`, limited) with delivery status per device |
 
-Admin-Vorbelegen: kein Datenfeld – setzt die Schalter (Bulk im Panel). Kategoriegruppen: normale HA-Gruppen aus Kategorie-Entitäten (derzeit in `clear`).
+Category groups: plain Home Assistant groups of category entities (used by `clear`).
 
-Der Options-Katalog (`params.py`) enthält alle dokumentierten Notification-Optionen der Android-Companion-App (ohne Action Buttons). Hilfetexte nennen keine Gerätekompatibilität mehr; die steht im jeweiligen Profil. Seeds: „Android“ (alle Optionen, Standard `priority: high`, kritisch = Alarm-Kanal + `ttl: 0` + `priority: high`) und „LG TV“ (Titel als Präfix, Bild als `data.icon`). Profile aus v0.1 werden beim Laden migriert.
+The option catalog (`params.py`) holds all documented notification options of the Android companion app (without action buttons), grouped for the panel. Help texts carry no device compatibility; that is defined by the device profile. Seeds: "Android" (all options, default `priority: high`, implements *Critical* as alarm channel + `ttl: 0` + high priority/importance) and "LG TV" (title as prefix, image as `data.icon`).
 
-## Ablauf `send`
-Kategorie auflösen → Empfänger (Person ⇒ alle aktiven Geräte, eigenständiges Gerät ⇒ es selbst; Test im Panel optional an genau ein Gerät) → je Gerät Optionen mergen → nicht unterstützte weglassen und in Verlauf/Log vermerken → Payload nach Zielfeldern des Profils → `notify.<service>`. Nachrichten mit Tag werden als „aktiv“ gemerkt (Löschen, Auto-Löschen, Wiederholen).
+Migration on load: v0.1 type-based profiles become generic ones; v0.2 `critical` option and presets become the notification profile *Critical* (the `persistent` preset is dropped, so persistent no longer implies sticky).
 
-Persistent: Android meldet Wegwischen als Event `mobile_app_notification_cleared`; die Integration sendet erneut (ohne Zeitlimit), bis `clear` läuft. Auto-Löschen = Timer + Clear.
+The send action offers the configured notification profiles as choices (`async_set_service_schema`, updated on every change).
 
-## Annahmen, die auf echtem Gerät zu prüfen sind
-- Das Cleared-Event enthält `tag` (sicher) und `device_id` (**unsicher**). Ohne `device_id` und bei mehreren Empfängern wird nicht erneut gesendet (geloggt).
-- Eigene Clear-Befehle lösen ggf. ebenfalls ein Cleared-Event aus; das ist abgesichert (Eintrag wird vorher entfernt).
-- Companion-Vorschläge: Person wird über deren `device_trackers` zugeordnet.
+## `send` flow
+Resolve category and notification profile (call, else category default) → recipients (person ⇒ all their enabled devices, standalone device ⇒ itself; the panel test can target one device) → merge options per device → drop unsupported ones and note them in history/log → payload by the profile's target fields → `notify.<service>`. Messages with a tag are tracked as active (clear, auto clear, resend).
 
-## Offen (aus den Anforderungen)
-- Action Buttons / Action Sets (bewusst nicht enthalten).
-- Nachträgliche Zustellung offener persistenter Nachrichten an neue Abonnenten.
-- Weitere Profile (Alexa, iOS …): neuer `ProfileType` in `profiles.py`.
-- Entity-Aufräumen: Geräte-Registry-Einträge gelöschter Kategorien/Abonnenten bleiben vorerst bestehen.
-- Panel: kein Live-Update (lädt nach jeder Aktion neu), nur Basis-Validierung.
-- Fork vs. Neubau / Vergleich mit Ticker und ähnlichen Integrationen: Ticker-Code wurde nicht gelesen; Neubau gewählt.
+Persistent: Android reports dismissal as `mobile_app_notification_cleared`; the integration sends again (no time limit) until `clear` runs. Auto clear = timer + clear.
+
+## Assumptions to verify on a real device
+- The cleared event contains `tag` (certain) and `device_id` (**uncertain**). Without `device_id` and with several recipients nothing is re-sent (logged).
+- Own clear commands may also trigger a cleared event; handled (entry is removed first).
+- Companion suggestions: the person is found via their `device_trackers`.
+
+## Open
+- Action buttons / action sets (intentionally left out).
+- Delivering open persistent messages to new subscribers.
+- More shipped device profiles (Alexa, iOS …).
+- Entity cleanup: device registry entries of deleted categories/subscribers stay for now.
+- Panel: no live update (reloads after each action), basic validation only.

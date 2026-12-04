@@ -1,0 +1,258 @@
+{
+  "ui": {
+    "(copy)": "(copy)",
+    "0 recipients": "0 recipients",
+    "A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.": "A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.",
+    "Add": "Add",
+    "Add option…": "Add option…",
+    "All current subscribers": "All current subscribers",
+    "Android Auto": "Android Auto",
+    "Appearance": "Appearance",
+    "Behaviour": "Behaviour",
+    "Categories": "Categories",
+    "Clear command (message)": "Clear command (message)",
+    "Content": "Content",
+    "Create devices first (tab Devices).": "Create devices first (tab Devices).",
+    "Default": "Default",
+    "Default for messages of this category; a call can choose another one.": "Default for messages of this category; a call can choose another one.",
+    "Delete": "Delete",
+    "Delete this item?": "Delete this item?",
+    "Delivery": "Delivery",
+    "Device profile": "Device profile",
+    "Device profiles": "Device profiles",
+    "Devices": "Devices",
+    "Duplicate": "Duplicate",
+    "Empty = device cannot clear messages.": "Empty = device cannot clear messages.",
+    "Enabled": "Enabled",
+    "Field": "Field",
+    "Field: title, message:prefix (put in front of the message) or data.<name>.": "Field: title, message:prefix (put in front of the message) or data.<name>.",
+    "Handled by the integration": "Handled by the integration",
+    "History": "History",
+    "History size": "History size",
+    "Icon": "Icon",
+    "Implementation per device profile": "Implementation per device profile",
+    "Implemented by": "Implemented by",
+    "Log level": "Log level",
+    "Logging and history size": "Logging and history size",
+    "Message": "Message",
+    "Name": "Name",
+    "New category": "New category",
+    "New device": "New device",
+    "New device profile": "New device profile",
+    "New notification profile": "New notification profile",
+    "No entries": "No entries",
+    "None": "None",
+    "Not implemented": "Not implemented",
+    "Not implemented by any device profile": "Not implemented by any device profile",
+    "Notification profile": "Notification profile",
+    "Notification profiles": "Notification profiles",
+    "Notification targets of persons and standalone devices": "Notification targets of persons and standalone devices",
+    "Notify action": "Notify action",
+    "Option sets like 'Critical', implemented per device profile": "Option sets like 'Critical', implemented per device profile",
+    "Options": "Options",
+    "Options this device type uses for this notification profile. Empty = not implemented.": "Options this device type uses for this notification profile. Empty = not implemented.",
+    "Overrides": "Overrides",
+    "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.": "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.",
+    "Owner": "Owner",
+    "Progress": "Progress",
+    "Recipient": "Recipient",
+    "Remove": "Remove",
+    "Save": "Save",
+    "Saved": "Saved",
+    "Send": "Send",
+    "Send test message": "Send test message",
+    "Sent": "Sent",
+    "Sent notifications and their deliveries": "Sent notifications and their deliveries",
+    "Settings": "Settings",
+    "Shown in the subscription overview for standalone devices.": "Shown in the subscription overview for standalone devices.",
+    "Speech": "Speech",
+    "Standalone device": "Standalone device",
+    "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.": "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.",
+    "Subscribers": "Subscribers",
+    "Subscriptions": "Subscriptions",
+    "Suggestions": "Suggestions",
+    "Supported options, target fields and defaults per device type": "Supported options, target fields and defaults per device type",
+    "TTS placeholder (message)": "TTS placeholder (message)",
+    "Time": "Time",
+    "What can be notified, with option overrides": "What can be notified, with option overrides",
+    "Who receives which category": "Who receives which category",
+    "off": "off",
+    "on": "on",
+    "options": "options"
+  },
+  "options": {
+    "persistent": {
+      "name": "Persistent",
+      "help": "Send the message again after it was dismissed, until the clear action runs. Needs a profile with clear command and tag."
+    },
+    "auto_clear": {
+      "name": "Auto clear",
+      "help": "Remove the message after this many seconds. Needs a profile with clear command and tag."
+    },
+    "title": {
+      "name": "Title",
+      "help": "Title of the notification."
+    },
+    "tag": {
+      "name": "Tag",
+      "help": "Identifier. A new message with the same tag replaces the old one; also used to clear it."
+    },
+    "group": {
+      "name": "Group",
+      "help": "Stacks notifications of the same group."
+    },
+    "subject": {
+      "name": "Subject (long text)",
+      "help": "Longer text shown when the notification is expanded."
+    },
+    "channel": {
+      "name": "Channel",
+      "help": "Notification channel; created on first use with the given importance."
+    },
+    "importance": {
+      "name": "Importance",
+      "help": "Importance of the channel (only applied when the channel is created)."
+    },
+    "priority": {
+      "name": "Priority",
+      "help": "Delivery priority. 'high' wakes the device immediately, also in power saving."
+    },
+    "ttl": {
+      "name": "Time to live",
+      "help": "How long delivery is attempted. 0 = deliver now or drop; together with priority 'high' the fastest delivery."
+    },
+    "visibility": {
+      "name": "Lock screen visibility",
+      "help": "What the lock screen shows."
+    },
+    "sticky": {
+      "name": "Sticky",
+      "help": "Keep the notification after tapping it."
+    },
+    "ongoing": {
+      "name": "Not dismissible",
+      "help": "The device does not allow swiping it away (needs tag and sticky)."
+    },
+    "timeout": {
+      "name": "Device timeout",
+      "help": "The device itself removes the notification after this many seconds."
+    },
+    "alert_once": {
+      "name": "Alert once",
+      "help": "Sound/vibrate only for the first message with this tag, not for updates."
+    },
+    "url": {
+      "name": "Tap target",
+      "help": "Opens when tapped, e.g. /lovelace/cameras, https://… or app://…"
+    },
+    "image": {
+      "name": "Image",
+      "help": "Image URL or /local path."
+    },
+    "video": {
+      "name": "Video",
+      "help": "Video URL or /local path."
+    },
+    "icon": {
+      "name": "Status bar icon",
+      "help": "Small icon as mdi:name, e.g. mdi:door-open."
+    },
+    "icon_url": {
+      "name": "Large icon",
+      "help": "Image URL for the large icon."
+    },
+    "color": {
+      "name": "Color",
+      "help": "Accent color as #RRGGBB or name."
+    },
+    "led_color": {
+      "name": "LED color",
+      "help": "Notification LED color."
+    },
+    "vibration_pattern": {
+      "name": "Vibration pattern",
+      "help": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100."
+    },
+    "tts": {
+      "name": "Speak (TTS)",
+      "help": "Speak the message instead of showing it. The text goes into this field, the message is replaced by the profile's TTS placeholder."
+    },
+    "tts_stream": {
+      "name": "TTS audio stream",
+      "help": "Audio stream for TTS; alarm_stream_max plays at full volume."
+    },
+    "when": {
+      "name": "Timestamp",
+      "help": "Unix timestamp shown as notification time (and chronometer target)."
+    },
+    "when_relative": {
+      "name": "Timestamp relative",
+      "help": "Treat the timestamp as seconds from now."
+    },
+    "chronometer": {
+      "name": "Chronometer",
+      "help": "Show a count-down/up timer to the timestamp."
+    },
+    "progress": {
+      "name": "Progress",
+      "help": "Current progress value."
+    },
+    "progress_max": {
+      "name": "Progress max",
+      "help": "Maximum progress value."
+    },
+    "progress_indeterminate": {
+      "name": "Progress indeterminate",
+      "help": "Show an indeterminate progress bar."
+    },
+    "car_ui": {
+      "name": "Android Auto",
+      "help": "Also show the notification in the car."
+    }
+  },
+  "integration": {
+    "config": {
+      "step": {
+        "user": {
+          "title": "Notification Subscription",
+          "description": "Set up Notification Subscription. Everything else is configured in the admin panel (sidebar: Notifications)."
+        }
+      },
+      "abort": {
+        "single_instance_allowed": "Already configured. Only one instance is allowed."
+      }
+    },
+    "services": {
+      "send": {
+        "name": "Send notification",
+        "description": "Send a message to one category. Everyone subscribed to it receives it on their devices. Every option can be set with a template. Which options a device supports is defined by its device profile (admin panel); unsupported options are ignored and logged. Order: device profile < category < notification profile < this call."
+      },
+      "clear": {
+        "name": "Clear notifications",
+        "description": "Remove a category's messages from all devices (including persistent ones)."
+      }
+    },
+    "fields": {
+      "category": {
+        "name": "Category",
+        "description": "The category to send to (exactly one). Pick its 'Notification' entity; also accepts a category id or name, so it can be set with a template."
+      },
+      "message": {
+        "name": "Message",
+        "description": "The message text."
+      },
+      "notification_profile": {
+        "name": "Notification profile",
+        "description": "Named option set such as 'Critical', implemented per device profile (admin panel). Replaces the category's notification profile. ID or name."
+      },
+      "clear_category": {
+        "name": "Category",
+        "description": "Categories to clear on all devices. Accepts category entities, a Home Assistant group of them, or ids/names."
+      },
+      "clear_tag": {
+        "name": "Tag",
+        "description": "Only clear messages with this tag."
+      }
+    }
+  }
+}

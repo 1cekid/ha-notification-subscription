@@ -12,6 +12,9 @@ send:
       selector:
         text:
           multiline: true
+    notification_profile:
+      selector:
+        text:
     alert_once:
       selector:
         boolean:
@@ -34,9 +37,6 @@ send:
     color:
       selector:
         text:
-    critical:
-      selector:
-        boolean:
     group:
       selector:
         text:

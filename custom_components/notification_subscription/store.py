@@ -167,6 +167,7 @@ class NotificationStore:
             enabled=bool(item.get("enabled", True)),
             person_id=item.get("person_id") or None,
             ha_device_id=item.get("ha_device_id") or None,
+            icon=str(item.get("icon") or "").strip() or None,
         )
 
     def delete(self, kind: str, item_id: str) -> None:

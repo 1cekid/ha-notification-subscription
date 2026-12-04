@@ -66,6 +66,7 @@ ha-fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(
 .empty{padding:16px;color:var(--secondary-text-color)}
 .avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
 .avatar.initials{background:var(--light-primary-color,#bbdefb);color:var(--text-light-primary-color,var(--primary-text-color));font-size:16px}
+.avatar.icon{background:var(--secondary-background-color);color:var(--state-icon-color,var(--secondary-text-color))}
 .avatar-text{display:inline-block;max-width:80px;font-size:13px;line-height:1.2;word-break:break-word}
 ha-alert{display:block;margin-bottom:16px}
 `;
@@ -370,8 +371,9 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { back: "categories", fab: this.fab("Send", "mdi:send", `data-act="sendtest" data-id="${esc(id)}"`) });
   }
 
-  /** Picture of a subscriber; persons without picture get their initials, devices their name. */
+  /** Picture of a subscriber; persons without picture get their initials, devices their icon or name. */
   avatar(s) {
+    if (s.icon) return `<span class="avatar icon">${this.icon(s.icon)}</span>`;
     if (s.picture) return `<img class="avatar" src="${esc(this._hass.hassUrl ? this._hass.hassUrl(s.picture) : s.picture)}" alt="${esc(s.name)}">`;
     if (s.type === "person") {
       const initials = s.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
@@ -392,7 +394,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   pageDevices() {
     const rows = this.s.devices.map((d) => this.listRow({
-      icon: d.person_id ? "mdi:cellphone" : "mdi:television",
+      icon: d.icon || (d.person_id ? "mdi:cellphone" : "mdi:television"),
       primary: d.name + (d.enabled ? "" : ` (${this.t("off")})`),
       secondary: `notify.${esc(d.notify_service)} · ${esc(this.byId("profiles", d.profile_id)?.name)} · ${esc(d.person_id ? this.personName(d.person_id) : this.t("Standalone device"))}`,
       path: `devices/${d.id}`,
@@ -416,6 +418,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { name: "notify_service", label: "Notify action", required: true, selector: { select: { mode: "dropdown", custom_value: true, options: this.s.meta.notify_services } } },
       { name: "profile_id", label: "Device profile", required: true, selector: { select: { mode: "dropdown", options: this.s.profiles.map((p) => ({ value: p.id, label: p.name })) } } },
       { name: "person_id", label: "Owner", required: true, selector: { select: { mode: "dropdown", options: [{ value: NONE, label: this.t("Standalone device") }, ...this.s.meta.persons.map((p) => ({ value: p.id, label: p.name }))] } } },
+      { name: "icon", label: "Icon", helper: "Shown in the subscription overview for standalone devices.", selector: { icon: {} } },
       { name: "enabled", label: "Enabled", selector: { boolean: {} } },
     ];
     return this.page(id === "new" ? this.t("New device") : d.name, `<ha-card><div class="form">${this.form(schema, d, 'data-form="main"')}</div></ha-card>`,

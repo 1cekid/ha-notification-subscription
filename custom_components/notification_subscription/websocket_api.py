@@ -121,6 +121,8 @@ def _subscriber(hass: HomeAssistant, store, sub: dict[str, Any], person_names: d
     if sub["type"] == SUBSCRIBER_PERSON:
         return {**sub, "name": person_names.get(sub["id"], sub["id"]), "picture": _picture(hass, [sub["id"]])}
     device = store.devices[sub["id"]]
+    if device.get("icon"):  # a chosen icon wins over a picture found automatically
+        return {**sub, "name": device["name"], "picture": None, "icon": device["icon"]}
     return {**sub, "name": device["name"], "picture": _device_picture(hass, device)}
 
 

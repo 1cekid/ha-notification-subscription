@@ -122,6 +122,12 @@ async def test_subscriber_pictures(hass, hass_ws_client, hass_admin_user, setup)
     pictures = {s["name"]: s["picture"] for s in msg["result"]["subscribers"]}
     assert pictures == {"Anna": "/local/anna.jpg", "TV": "/api/tv.png"}
 
+    manager.store.upsert("device", {**manager.store.devices[tv["id"]], "icon": "mdi:television"})
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/get_state"})
+    msg = await client.receive_json()
+    tv_sub = next(s for s in msg["result"]["subscribers"] if s["name"] == "TV")
+    assert tv_sub["icon"] == "mdi:television" and tv_sub["picture"] is None  # chosen icon wins
+
 
 async def test_notification_profile_of_call_replaces_category(hass, setup):
     manager, phone, _ = setup

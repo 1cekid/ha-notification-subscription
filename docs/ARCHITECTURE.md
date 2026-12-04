@@ -4,7 +4,7 @@
 | Model | Implementation |
 |---|---|
 | Person | Home Assistant `person` entity (not duplicated); a subscriber once it owns at least one device |
-| Device | `devices`: name, `notify_service`, device profile, optional owner (`person_id`), `ha_device_id`, `enabled`. No owner = standalone (TV, Alexa) |
+| Device | `devices`: name, `notify_service`, device profile, optional owner (`person_id`), `ha_device_id`, optional icon, `enabled`. No owner = standalone (TV, Alexa) |
 | Device profile | `profiles`: generic. For every option of the catalog: supported, target field (`title`, `message:prefix`, `data.<name>`), default. Plus clear command, TTS placeholder and its implementation of each notification profile (`notification_profiles: {id: values}`) |
 | Notification profile | `notification_profiles`: name, icon. The values live in the device profiles |
 | Category | `categories`: name, icon, overrides, default `notification_profile_id` |
@@ -29,7 +29,7 @@ Persistent: Android reports dismissal as `mobile_app_notification_cleared`; the 
 - The cleared event contains `tag` (certain) and `device_id` (**uncertain**). Without `device_id` and with several recipients nothing is re-sent (logged).
 - Own clear commands may also trigger a cleared event; handled (entry is removed first).
 - Companion suggestions: the person is found via their `device_trackers`.
-- Standalone device pictures: an entity picture of the linked HA device, if any.
+- Standalone device pictures: the chosen icon, else an entity picture of the linked HA device, if any.
 
 ## Open
 - Action buttons / action sets (intentionally left out).

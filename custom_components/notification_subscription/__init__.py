@@ -13,12 +13,12 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, PANEL_URL_PATH, STATIC_URL
 from .manager import NotificationManager
-from .services import async_register_services
+from .services import async_register_services, async_setup_send_schema
 from .store import NotificationStore
 from .websocket_api import async_register_websocket
 
 PLATFORMS = [Platform.BUTTON, Platform.EVENT, Platform.SENSOR, Platform.SWITCH]
-PANEL_VERSION = "0.2.0"
+PANEL_VERSION = "0.3.0"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -35,6 +35,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await manager.async_start()
     hass.data[DOMAIN] = manager
     entry.runtime_data = manager
+    entry.async_on_unload(await async_setup_send_schema(hass, manager))
 
     await hass.http.async_register_static_paths(
         [StaticPathConfig(STATIC_URL, str(Path(__file__).parent / "frontend"), cache_headers=False)]

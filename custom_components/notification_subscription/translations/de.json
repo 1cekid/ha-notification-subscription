@@ -13,7 +13,7 @@
   "services": {
     "send": {
       "name": "Benachrichtigung senden",
-      "description": "Sendet eine Nachricht an genau eine Kategorie. Alle Abonnenten erhalten sie auf ihren Geräten. Jede Option ist per Template setzbar. Welche Optionen ein Gerät unterstützt, legt sein Geräteprofil fest (Admin-Panel); nicht unterstützte werden ignoriert und geloggt. Rangfolge: Profil < Kategorie < dieser Aufruf.",
+      "description": "Sendet eine Nachricht an genau eine Kategorie. Alle Abonnenten erhalten sie auf ihren Geräten. Jede Option ist per Template setzbar. Welche Optionen ein Gerät unterstützt, legt sein Geräteprofil fest (Admin-Panel); nicht unterstützte werden ignoriert und geloggt. Rangfolge: Geräteprofil < Kategorie < Benachrichtigungsprofil < dieser Aufruf.",
       "fields": {
         "category": {
           "name": "Kategorie",
@@ -22,6 +22,10 @@
         "message": {
           "name": "Nachricht",
           "description": "Der Nachrichtentext."
+        },
+        "notification_profile": {
+          "name": "Benachrichtigungsprofil",
+          "description": "Benannter Satz von Optionen wie „Kritisch“, je Geräteprofil umgesetzt (Admin-Panel). Ersetzt das Benachrichtigungsprofil der Kategorie. ID oder Name."
         },
         "alert_once": {
           "name": "Nur einmal melden",
@@ -46,10 +50,6 @@
         "color": {
           "name": "Farbe",
           "description": "Akzentfarbe als #RRGGBB oder Name."
-        },
-        "critical": {
-          "name": "Kritisch",
-          "description": "Umgeht „Nicht stören“. Wendet die Voreinstellung „kritisch“ des Profils an (z. B. Alarm-Kanal, hohe Priorität, TTL 0)."
         },
         "group": {
           "name": "Gruppe",
@@ -81,7 +81,7 @@
         },
         "persistent": {
           "name": "Persistent",
-          "description": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Wendet die Voreinstellung „persistent“ des Profils an."
+          "description": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Braucht ein Profil mit Löschbefehl und Tag."
         },
         "priority": {
           "name": "Priorität",

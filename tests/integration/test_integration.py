@@ -21,7 +21,7 @@ async def setup(hass):
     store = manager.store
     store.upsert("device", {"name": "Pixel", "notify_service": "notify.mobile_app_pixel", "profile_id": "android", "person_id": "person.anna"})
     store.upsert("device", {"name": "TV", "notify_service": "lg_tv", "profile_id": "lg_tv"})
-    store.upsert("category", {"name": "Door", "overrides": {"importance": "high"}})
+    store.upsert("category", {"name": "Door", "overrides": {"importance": "high"}, "notification_profile_id": "critical"})
     manager.async_changed()
     await hass.async_block_till_done()
     return manager, phone, tv
@@ -46,15 +46,16 @@ async def test_send_reaches_only_subscribers_with_overrides(hass, setup):
     event_id = er.async_get(hass).async_get_entity_id("event", DOMAIN, "category_door_event")
     result = await hass.services.async_call(
         DOMAIN, "send",
-        {"category": event_id, "message": "Open", "title": "Door", "persistent": "true", "critical": "yes", "image": "/local/x.png"},
+        {"category": event_id, "message": "Open", "title": "Door", "persistent": "true", "ttl": 30, "image": "/local/x.png"},
         blocking=True, return_response=True,
     )
     assert len(phone) == 1 and len(tv) == 1
     data = phone[0].data["data"]
-    assert data["channel"] == "alarm_stream" and data["sticky"] is True and data["priority"] == "high" and data["ttl"] == 0 and data["tag"].startswith("ns-door-")
+    # category default notification profile 'Critical' (Android implementation), call ttl wins
+    assert data["channel"] == "alarm_stream" and data["priority"] == "high" and data["ttl"] == 30 and data["tag"].startswith("ns-door-")
     assert tv[0].data == {"message": "Door: Open", "data": {"icon": "/local/x.png"}}
     assert {d["status"] for d in result["deliveries"]} == {"sent"}
-    assert any("critical" in d["detail"] for d in result["deliveries"])  # TV ignores critical, logged
+    assert any("ttl" in d["detail"] for d in result["deliveries"])  # TV ignores ttl, logged
     # persistent + clearable: tracked
     assert len(manager.store.active) == 1
 
@@ -120,3 +121,45 @@ async def test_subscriber_pictures(hass, hass_ws_client, hass_admin_user, setup)
     msg = await client.receive_json()
     pictures = {s["name"]: s["picture"] for s in msg["result"]["subscribers"]}
     assert pictures == {"Anna": "/local/anna.jpg", "TV": "/api/tv.png"}
+
+
+async def test_notification_profile_of_call_replaces_category(hass, setup):
+    manager, phone, _ = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    manager.store.upsert("notification_profile", {"name": "Quiet"})
+    android = manager.store.profiles["android"]
+    manager.store.upsert("profile", {**android, "notification_profiles": {**android["notification_profiles"], "quiet": {"importance": "low"}}})
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "quiet"}, blocking=True)
+    assert phone[-1].data["data"]["importance"] == "low" and "channel" not in phone[-1].data["data"]
+    with pytest.raises(Exception, match="Unknown notification profile"):
+        await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "nope"}, blocking=True)
+    # deleting the profile removes it from categories and device profiles
+    manager.store.delete("notification_profile", "critical")
+    assert manager.store.categories["door"]["notification_profile_id"] is None
+    assert "critical" not in manager.store.profiles["android"]["notification_profiles"]
+
+
+async def test_migrates_critical_option(hass, hass_storage):
+    hass_storage["notification_subscription"] = {"version": 1, "key": "notification_subscription", "data": {
+        "settings": {}, "devices": {}, "subscriptions": {}, "active": {},
+        "profiles": {"android": {"id": "android", "name": "Android", "type": "android"}},
+        "categories": {"door": {"id": "door", "name": "Door", "icon": "mdi:door", "overrides": {"critical": True, "ttl": 5}}},
+    }}
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    store = hass.data[DOMAIN].store
+    assert store.categories["door"]["notification_profile_id"] == "critical"
+    assert store.categories["door"]["overrides"] == {"ttl": 5}
+    assert store.notification_profiles["critical"]["name"] == "Critical"
+
+
+async def test_send_action_offers_notification_profiles(hass, setup):
+    from homeassistant.helpers.service import async_get_all_descriptions
+
+    manager, _, _ = setup
+    manager.store.upsert("notification_profile", {"name": "Quiet"})
+    manager.async_changed()
+    descriptions = await async_get_all_descriptions(hass)
+    selector = descriptions[DOMAIN]["send"]["fields"]["notification_profile"]["selector"]["select"]
+    assert [o["label"] for o in selector["options"]] == ["Critical", "Quiet"]

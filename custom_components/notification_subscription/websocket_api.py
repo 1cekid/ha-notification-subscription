@@ -130,6 +130,7 @@ def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
     return {
         "settings": store.settings,
         "profiles": list(store.profiles.values()),
+        "notification_profiles": list(store.notification_profiles.values()),
         "categories": list(store.categories.values()),
         "devices": list(store.devices.values()),
         "subscribers": [_subscriber(hass, store, s, person_names) for s in store.subscribers()],
@@ -180,12 +181,17 @@ async def ws_set_subscription(hass, manager, msg):
         vol.Required("message"): str,
         vol.Optional("params", default={}): dict,
         vol.Optional("device_id"): str,
+        vol.Optional("notification_profile"): str,
     }
 )
 async def ws_test(hass, manager, msg):
     try:
         record = await manager.async_send(
-            msg["category_id"], msg["message"], msg["params"], only_device=msg.get("device_id")
+            msg["category_id"],
+            msg["message"],
+            msg["params"],
+            only_device=msg.get("device_id"),
+            notification_profile=msg.get("notification_profile"),
         )
     except Exception as err:  # surface service validation errors to the panel
         raise ValueError(str(err)) from err

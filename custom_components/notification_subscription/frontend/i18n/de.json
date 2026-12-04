@@ -70,13 +70,9 @@
     "Who receives which category": "Wer welche Kategorie erhält"
   },
   "options": {
-    "critical": {
-      "name": "Kritisch",
-      "help": "Umgeht „Nicht stören“. Wendet die Voreinstellung „kritisch“ des Profils an (z. B. Alarm-Kanal, hohe Priorität, TTL 0)."
-    },
     "persistent": {
       "name": "Persistent",
-      "help": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Wendet die Voreinstellung „persistent“ des Profils an."
+      "help": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Braucht ein Profil mit Löschbefehl und Tag."
     },
     "auto_clear": {
       "name": "Automatisch löschen",
@@ -218,7 +214,7 @@
     "services": {
       "send": {
         "name": "Benachrichtigung senden",
-        "description": "Sendet eine Nachricht an genau eine Kategorie. Alle Abonnenten erhalten sie auf ihren Geräten. Jede Option ist per Template setzbar. Welche Optionen ein Gerät unterstützt, legt sein Geräteprofil fest (Admin-Panel); nicht unterstützte werden ignoriert und geloggt. Rangfolge: Profil < Kategorie < dieser Aufruf."
+        "description": "Sendet eine Nachricht an genau eine Kategorie. Alle Abonnenten erhalten sie auf ihren Geräten. Jede Option ist per Template setzbar. Welche Optionen ein Gerät unterstützt, legt sein Geräteprofil fest (Admin-Panel); nicht unterstützte werden ignoriert und geloggt. Rangfolge: Geräteprofil < Kategorie < Benachrichtigungsprofil < dieser Aufruf."
       },
       "clear": {
         "name": "Benachrichtigungen löschen",
@@ -233,6 +229,10 @@
       "message": {
         "name": "Nachricht",
         "description": "Der Nachrichtentext."
+      },
+      "notification_profile": {
+        "name": "Benachrichtigungsprofil",
+        "description": "Benannter Satz von Optionen wie „Kritisch“, je Geräteprofil umgesetzt (Admin-Panel). Ersetzt das Benachrichtigungsprofil der Kategorie. ID oder Name."
       },
       "clear_category": {
         "name": "Kategorie",

@@ -7,7 +7,8 @@ A profile lists every option of the catalog with
 plus
   - clear_message: message that removes a notification by tag ("" = device cannot clear)
   - tts_message:   placeholder that replaces the message when the 'tts' option is used
-  - presets:       values applied when 'critical' / 'persistent' is on
+  - notification_profiles: {notification profile id: option values} = how this device type
+                           implements a notification profile such as "Critical" (may be missing)
 """
 
 from __future__ import annotations
@@ -15,9 +16,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .params import INTEGRATION_KEYS, PARAMS, coerce, is_empty, sanitize
+from .params import INTEGRATION_KEYS, PARAM_BY_KEY, PARAMS, coerce, is_empty, sanitize
 
-PRESET_KEYS = ("critical", "persistent")
+CRITICAL = "critical"
 FIELD_PREFIX = "message:prefix"
 _FIELD_RE = re.compile(r"^(title|message:prefix|data(\.[A-Za-z_][A-Za-z0-9_]*)+)$")
 
@@ -38,9 +39,8 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
         "options": _options({p.key for p in PARAMS}),
         "clear_message": "clear_notification",
         "tts_message": "TTS",
-        "presets": {
-            "critical": {"channel": "alarm_stream", "importance": "high", "priority": "high", "ttl": 0},
-            "persistent": {"sticky": True},
+        "notification_profiles": {
+            CRITICAL: {"channel": "alarm_stream", "importance": "high", "priority": "high", "ttl": 0},
         },
     }
     android["options"]["priority"]["default"] = "high"
@@ -50,13 +50,20 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
         "options": _options({"title", "image"}, {"title": FIELD_PREFIX, "image": "data.icon"}),
         "clear_message": "",
         "tts_message": "",
-        "presets": {"critical": {}, "persistent": {}},
+        "notification_profiles": {},
     }
     return {"android": android, "lg_tv": lg_tv}
 
 
-def sanitize_profile(item: dict[str, Any]) -> dict[str, Any]:
-    """Validate a profile coming from the panel. Raises ValueError."""
+def seed_notification_profiles() -> dict[str, dict[str, Any]]:
+    return {CRITICAL: {"id": CRITICAL, "name": "Critical", "icon": "mdi:alert"}}
+
+
+def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | None = None) -> dict[str, Any]:
+    """Validate a profile coming from the panel. Raises ValueError.
+
+    Implementations of unknown notification profiles and empty implementations are dropped.
+    """
     options: dict[str, dict[str, Any]] = {}
     given = item.get("options") or {}
     for param in PARAMS:
@@ -69,12 +76,17 @@ def sanitize_profile(item: dict[str, Any]) -> dict[str, Any]:
                 raise ValueError(f"{param.key}: invalid field {field!r} (use title, message:prefix or data.<name>)")
         options[param.key] = {"enabled": enabled, "field": field, "default": coerce(param, raw.get("default"))}
     allowed = {k for k, o in options.items() if o["enabled"] and k not in INTEGRATION_KEYS}
-    presets = {key: sanitize((item.get("presets") or {}).get(key), allowed) for key in PRESET_KEYS}
+    implementations = {}
+    for np_id, values in sorted((item.get("notification_profiles") or {}).items()):
+        if notification_profile_ids is not None and np_id not in notification_profile_ids:
+            continue
+        if values := sanitize(values, allowed):
+            implementations[np_id] = values
     return {
         "options": options,
         "clear_message": str(item.get("clear_message") or "").strip(),
         "tts_message": str(item.get("tts_message") or "").strip(),
-        "presets": presets,
+        "notification_profiles": implementations,
     }
 
 
@@ -142,11 +154,23 @@ def build_clear(profile: dict[str, Any], tag: str) -> dict[str, Any] | None:
 
 
 def upgrade_profile(profile: dict[str, Any]) -> dict[str, Any]:
-    """Migrate draft-0.1 profiles (type-based) and add options that were added to the catalog later."""
+    """Migrate older profiles.
+
+    - 0.1: type-based profiles become generic ones
+    - 0.2: the 'critical' preset becomes the implementation of the 'critical' notification
+      profile; the 'persistent' preset and the 'critical' option are dropped
+    - options added to the catalog later are added (disabled), removed ones dropped
+    """
     if "options" not in profile:
         seeded = seed_profiles().get(profile.get("type"), seed_profiles()["android"])
         name = "Android" if profile.get("type") == "android" else profile.get("name", seeded["name"])
         profile = {**seeded, "id": profile["id"], "name": name}
+    presets = profile.pop("presets", None)
+    if presets is not None:
+        critical = sanitize(presets.get(CRITICAL))
+        profile["notification_profiles"] = {CRITICAL: critical} if critical else {}
+    profile.setdefault("notification_profiles", {})
+    profile["options"] = {k: v for k, v in profile["options"].items() if k in PARAM_BY_KEY}
     for param in PARAMS:
         profile["options"].setdefault(param.key, {"enabled": False, "field": param.field, "default": None})
     profile.pop("type", None)

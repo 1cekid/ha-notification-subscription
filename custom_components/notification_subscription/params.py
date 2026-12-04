@@ -4,7 +4,8 @@ Single source of truth: services.yaml and the service translations are generated
 (scripts/generate_services.py). Which option a device supports, the field it is sent in and its
 default live in the device profile (profiles.py), not here.
 
-Every option can be set on a profile (default), a category and per call (Profile < Category < Call).
+Every option can be set on a device profile (default), a category, a notification profile and per
+call (device profile < category < notification profile < call).
 """
 
 from __future__ import annotations
@@ -33,8 +34,7 @@ def _p(key, type_, name, help_, field=None, **kw) -> Param:
 
 
 PARAMS: tuple[Param, ...] = (
-    _p('critical', 'bool', 'Critical', "Bypass Do Not Disturb. Applies the profile's 'critical' preset (e.g. alarm channel, high priority, TTL 0)."),
-    _p('persistent', 'bool', 'Persistent', "Send the message again after it was dismissed, until the clear action runs. Applies the profile's 'persistent' preset."),
+    _p('persistent', 'bool', 'Persistent', 'Send the message again after it was dismissed, until the clear action runs. Needs a profile with clear command and tag.'),
     _p('auto_clear', 'number', 'Auto clear', 'Remove the message after this many seconds. Needs a profile with clear command and tag.', minimum=1, maximum=604800, unit='s'),
     _p('title', 'text', 'Title', 'Title of the notification.', 'title'),
     _p('tag', 'text', 'Tag', 'Identifier. A new message with the same tag replaces the old one; also used to clear it.', 'data.tag'),
@@ -73,7 +73,7 @@ PARAM_BY_KEY: dict[str, Param] = {p.key: p for p in PARAMS}
 # Groups for the admin panel, in display order. Every option belongs to exactly one group.
 GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("content", ("title", "subject", "tag", "group", "url")),
-    ("delivery", ("critical", "priority", "ttl", "channel", "importance", "visibility")),
+    ("delivery", ("priority", "ttl", "channel", "importance", "visibility")),
     ("behaviour", ("persistent", "auto_clear", "sticky", "ongoing", "timeout", "alert_once")),
     ("appearance", ("icon", "icon_url", "image", "video", "color", "led_color", "vibration_pattern")),
     ("speech", ("tts", "tts_stream")),

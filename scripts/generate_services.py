@@ -52,6 +52,9 @@ lines = [
     "      selector:",
     "        text:",
     "          multiline: true",
+    "    notification_profile:",
+    "      selector:",
+    "        text:",
 ]
 for p in sorted(params.PARAMS, key=lambda q: q.key):
     lines += [f"    {p.key}:", "      selector:"]
@@ -89,6 +92,7 @@ for lang in ("en", "de"):
                 "fields": {
                     "category": fields["category"],
                     "message": fields["message"],
+                    "notification_profile": fields["notification_profile"],
                     **{p.key: option_text(p) for p in sorted(params.PARAMS, key=lambda q: q.key)},
                 },
             },

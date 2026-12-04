@@ -34,21 +34,24 @@ def test_standalone_device_subscription():
     assert ids(resolver.resolve_recipients("door", DEVICES, subs)) == ["tv"]
 
 
-def test_order_profile_preset_category_call():
-    # profile default priority=high; critical preset sets channel/ttl; category and call win over both
-    eff, ignored = resolver.effective_params(ANDROID, {"critical": True, "ttl": 60}, {"channel": "mine"})
-    assert eff["priority"] == "high" and eff["ttl"] == 60 and eff["channel"] == "mine" and eff["importance"] == "high"
+def test_order_device_category_notification_profile_call():
+    # device default priority=high < category < notification profile (critical: channel, ttl 0) < call
+    eff, ignored = resolver.effective_params(ANDROID, {"ttl": 60, "channel": "cat"}, {"importance": "max"}, "critical")
+    assert eff["priority"] == "high" and eff["ttl"] == 0 and eff["channel"] == "alarm_stream" and eff["importance"] == "max"
     assert ignored == []
+    eff, _ = resolver.effective_params(ANDROID, {"ttl": 60}, {}, None)
+    assert eff["ttl"] == 60 and "channel" not in eff
 
 
 def test_unsupported_reported_only_when_asked_for():
-    eff, ignored = resolver.effective_params(LG, {"critical": True}, {"title": "t", "persistent": False, "ttl": 0})
+    # LG does not implement 'critical': nothing applied, nothing reported for it
+    eff, ignored = resolver.effective_params(LG, {"channel": "x"}, {"title": "t", "persistent": False, "ttl": 0}, "critical")
     assert eff == {"title": "t"}
-    assert ignored == ["critical", "ttl"]
+    assert ignored == ["channel", "ttl"]
 
 
 def test_android_payload_generic_fields_and_tts():
-    eff, _ = resolver.effective_params(ANDROID, {}, {"critical": True, "tts": True, "tts_stream": "alarm_stream_max", "tag": "t", "title": "T"})
+    eff, _ = resolver.effective_params(ANDROID, {}, {"tts": True, "tts_stream": "alarm_stream_max", "tag": "t", "title": "T"}, "critical")
     p = profiles.build_payload(ANDROID, eff, "hi")
     assert p == {
         "message": "TTS",
@@ -58,9 +61,9 @@ def test_android_payload_generic_fields_and_tts():
     }
 
 
-def test_persistent_preset_and_clear():
+def test_persistent_and_clear():
     eff, _ = resolver.effective_params(ANDROID, {}, {"persistent": True})
-    assert profiles.build_payload(ANDROID, eff, "m")["data"]["sticky"] is True
+    assert "sticky" not in profiles.build_payload(ANDROID, eff, "m").get("data", {})  # no implied sticky any more
     assert profiles.build_clear(ANDROID, "t") == {"message": "clear_notification", "data": {"tag": "t"}}
     assert profiles.can_resend(ANDROID) and not profiles.can_clear(LG)
 
@@ -70,20 +73,31 @@ def test_lg_tv_prefix_and_icon_field():
     assert profiles.build_payload(LG, eff, "m") == {"message": "T: m", "data": {"icon": "http://x/i.png"}}
 
 
-def test_sanitize_profile_validates_fields_and_presets():
+def test_sanitize_profile_validates_fields_and_notification_profiles():
     item = {**ANDROID, "options": {**ANDROID["options"], "ttl": {"enabled": True, "field": "data.ttl", "default": "30"}}}
     clean = profiles.sanitize_profile(item)
     assert clean["options"]["ttl"]["default"] == 30
     bad = {**ANDROID, "options": {**ANDROID["options"], "ttl": {"enabled": True, "field": "message", "default": None}}}
     with pytest.raises(ValueError):
         profiles.sanitize_profile(bad)
-    lg = profiles.sanitize_profile({**LG, "presets": {"critical": {"channel": "x", "title": "Alarm"}}})
-    assert lg["presets"]["critical"] == {"title": "Alarm"}  # channel not supported by LG
+    lg = profiles.sanitize_profile({**LG, "notification_profiles": {"critical": {"channel": "x", "title": "Alarm"}, "gone": {"title": "x"}}}, {"critical"})
+    assert lg["notification_profiles"] == {"critical": {"title": "Alarm"}}  # channel unsupported, unknown profile dropped
+    assert profiles.sanitize_profile({**LG, "notification_profiles": {"critical": {"channel": "x"}}})["notification_profiles"] == {}
 
 
 def test_upgrade_old_type_profile():
     up = profiles.upgrade_profile({"id": "android", "name": "Android (phone/tablet)", "type": "android", "defaults": {}})
     assert up["name"] == "Android" and "type" not in up and up["options"]["ttl"]["enabled"]
+
+
+def test_upgrade_presets_to_notification_profile():
+    old = {**profiles.seed_profiles()["android"]}
+    old.pop("notification_profiles")
+    old["presets"] = {"critical": {"channel": "alarm_stream", "ttl": 0}, "persistent": {"sticky": True}}
+    old["options"] = {**old["options"], "critical": {"enabled": True, "field": None, "default": None}}
+    up = profiles.upgrade_profile(old)
+    assert up["notification_profiles"] == {"critical": {"channel": "alarm_stream", "ttl": 0}}
+    assert "presets" not in up and "critical" not in up["options"]
 
 
 @pytest.mark.parametrize(
@@ -101,7 +115,7 @@ def test_coerce_rejects_invalid(key, value):
 
 
 def test_sanitize_sorts_and_drops():
-    out = params.sanitize({"title": "x", "bogus": 1, "critical": "", "color": "red"})
+    out = params.sanitize({"title": "x", "bogus": 1, "ttl": "", "color": "red"})
     assert list(out) == ["color", "title"]
 
 

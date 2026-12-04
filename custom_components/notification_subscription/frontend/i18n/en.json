@@ -70,13 +70,9 @@
     "options": "options"
   },
   "options": {
-    "critical": {
-      "name": "Critical",
-      "help": "Bypass Do Not Disturb. Applies the profile's 'critical' preset (e.g. alarm channel, high priority, TTL 0)."
-    },
     "persistent": {
       "name": "Persistent",
-      "help": "Send the message again after it was dismissed, until the clear action runs. Applies the profile's 'persistent' preset."
+      "help": "Send the message again after it was dismissed, until the clear action runs. Needs a profile with clear command and tag."
     },
     "auto_clear": {
       "name": "Auto clear",
@@ -218,7 +214,7 @@
     "services": {
       "send": {
         "name": "Send notification",
-        "description": "Send a message to one category. Everyone subscribed to it receives it on their devices. Every option can be set with a template. Which options a device supports is defined by its device profile (admin panel); unsupported options are ignored and logged. Order: profile < category < this call."
+        "description": "Send a message to one category. Everyone subscribed to it receives it on their devices. Every option can be set with a template. Which options a device supports is defined by its device profile (admin panel); unsupported options are ignored and logged. Order: device profile < category < notification profile < this call."
       },
       "clear": {
         "name": "Clear notifications",
@@ -233,6 +229,10 @@
       "message": {
         "name": "Message",
         "description": "The message text."
+      },
+      "notification_profile": {
+        "name": "Notification profile",
+        "description": "Named option set such as 'Critical', implemented per device profile (admin panel). Replaces the category's notification profile. ID or name."
       },
       "clear_category": {
         "name": "Category",

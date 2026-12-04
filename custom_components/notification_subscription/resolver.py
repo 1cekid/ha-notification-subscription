@@ -6,7 +6,7 @@ from typing import Any
 
 from .const import SUBSCRIBER_DEVICE, SUBSCRIBER_PERSON
 from .params import PARAM_BY_KEY, is_empty
-from .profiles import PRESET_KEYS, defaults, supports
+from .profiles import defaults, supports
 
 
 def resolve_recipients(
@@ -48,19 +48,15 @@ def effective_params(
     profile: dict[str, Any],
     category_overrides: dict[str, Any],
     call_params: dict[str, Any],
+    notification_profile_id: str | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
-    """Profile default < profile preset (critical/persistent) < category < call.
+    """Device profile default < category < notification profile < call.
 
+    The notification profile layer is the device profile's own implementation of it (may be empty).
     Returns the values the device supports and the asked-for options it does not support.
     """
-    base = defaults(profile)
-    first = merge_params(base, category_overrides, call_params)
-    presets = [
-        profile["presets"].get(key, {})
-        for key in PRESET_KEYS
-        if first.get(key) and supports(profile, key)
-    ]
-    merged = merge_params(base, *presets, category_overrides, call_params)
+    implementation = profile.get("notification_profiles", {}).get(notification_profile_id, {}) if notification_profile_id else {}
+    merged = merge_params(defaults(profile), category_overrides, implementation, call_params)
     effective = {k: v for k, v in merged.items() if supports(profile, k)}
     asked = set(category_overrides) | set(call_params)
     ignored = sorted(

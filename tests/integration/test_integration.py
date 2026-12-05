@@ -289,3 +289,101 @@ async def test_websocket_test_reports_unknown_category(hass, hass_ws_client, has
     await client.send_json({"id": 1, "type": f"{DOMAIN}/test", "category_id": "nope", "message": "x"})
     msg = await client.receive_json()
     assert not msg["success"] and "Unknown notification category" in msg["error"]["message"]
+
+
+# ---- manager: send, clear, auto clear, re-send ------------------------------------------
+
+
+async def _subscribe_anna(manager):
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+
+
+async def test_auto_clear_fires_after_its_time(hass, setup):
+    from datetime import timedelta
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from homeassistant.util import dt as dt_util
+
+    manager, phone, _ = setup
+    await _subscribe_anna(manager)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "auto_clear": 30}, blocking=True)
+    tag = phone[-1].data["data"]["tag"]
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+    assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}
+    assert not manager.store.active
+
+
+async def test_auto_clear_timer_restored_after_reload(hass, setup):
+    from datetime import timedelta
+
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from homeassistant.util import dt as dt_util
+
+    manager, phone, _ = setup
+    await _subscribe_anna(manager)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "auto_clear": 30}, blocking=True)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+    assert phone[-1].data["message"] == "clear_notification"
+    assert not get_manager(hass).store.active
+
+
+async def test_same_tag_replaces_older_message(hass, setup):
+    manager, _, _ = setup
+    await _subscribe_anna(manager)
+    for text in ("first", "second"):
+        await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": text, "tag": "door", "persistent": True}, blocking=True)
+    assert len(manager.store.active) == 1
+    only = next(iter(manager.store.active.values()))
+    assert next(iter(only["devices"].values()))["payload"]["message"] == "second"
+
+
+async def test_clear_by_tag_keeps_other_messages(hass, setup):
+    manager, _, _ = setup
+    await _subscribe_anna(manager)
+    for tag in ("a", "b"):
+        await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": tag, "tag": tag, "persistent": True}, blocking=True)
+    await hass.services.async_call(DOMAIN, "clear", {"category": "door", "tag": "a"}, blocking=True)
+    assert [a["tag"] for a in manager.store.active.values()] == ["b"]
+
+
+async def test_failed_delivery_is_recorded(hass, setup):
+    from homeassistant.exceptions import HomeAssistantError
+
+    manager, _, _ = setup
+    await _subscribe_anna(manager)
+
+    async def broken(call):
+        raise HomeAssistantError("offline")
+
+    hass.services.async_register("notify", "mobile_app_pixel", broken)
+    record = await manager.async_send("door", "x", {"persistent": True})
+    assert record["deliveries"][0]["status"] == "failed" and record["deliveries"][0]["detail"] == "offline"
+    assert not manager.store.active  # nothing to clear or re-send
+    assert manager.store.history[-1]["id"] == record["id"]
+
+
+async def test_resend_goes_only_to_the_device_that_dismissed(hass, setup):
+    manager, phone, _ = setup
+    tablet = async_mock_service(hass, "notify", "mobile_app_tablet")
+    pixel = next(d for d in manager.store.devices.values() if d["name"] == "Pixel")
+    manager.store.upsert("device", {**pixel, "ha_device_id": "ha-pixel"})
+    manager.store.upsert("device", {"name": "Tablet", "notify_service": "mobile_app_tablet", "profile_id": "android", "person_id": "person.anna", "ha_device_id": "ha-tablet"})
+    manager.async_changed()
+    await _subscribe_anna(manager)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "persistent": True}, blocking=True)
+    tag = phone[-1].data["data"]["tag"]
+    assert len(phone) == 1 and len(tablet) == 1
+
+    hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag, "device_id": "ha-tablet"})
+    await hass.async_block_till_done()
+    assert len(phone) == 1 and len(tablet) == 2
+
+    # Unknown dismissing device with several recipients: no guessing, nothing re-sent.
+    hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
+    await hass.async_block_till_done()
+    assert len(phone) == 1 and len(tablet) == 2

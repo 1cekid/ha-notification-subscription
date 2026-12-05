@@ -20,6 +20,9 @@
 ## Supported Home Assistant versions
 - The current and the previous monthly release (`hacs.json`). No code for older versions.
 
+## Migrations
+- Keep only the storage migrations from the last released version; remove older steps and their tests.
+
 ## Admin panel
 - Mobile first. Follow Home Assistant's own settings UI: built-in controls (`ha-*` components), icon buttons, large touch targets.
 - Help texts sit behind a help icon, not inline.

@@ -10,6 +10,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 
 from custom_components.notification_subscription.const import DOMAIN, subscription_key
 from custom_components.notification_subscription.manager import get_manager
+from custom_components.notification_subscription.profiles import seed_profiles
 
 
 @pytest.fixture
@@ -142,21 +143,16 @@ async def test_notification_profile_of_call_replaces_category(hass, setup):
     assert "critical" not in manager.store.profiles["android"]["notification_profiles"]
 
 
-async def test_migrates_critical_option(hass, hass_storage):
-    hass_storage["notification_subscription"] = {"version": 1, "key": "notification_subscription", "data": {
-        "settings": {}, "devices": {}, "subscriptions": {}, "active": {},
-        "profiles": {"android": {"id": "android", "name": "Android", "type": "android"}},
-        "categories": {"door": {"id": "door", "name": "Door", "icon": "mdi:door", "overrides": {"critical": True, "ttl": 5}}},
+async def test_migrates_stored_data(hass, hass_storage):
+    hass_storage["notification_subscription"] = {"version": 4, "key": "notification_subscription", "data": {
+        "profiles": {"lg_tv": {**seed_profiles()["lg_tv"], "name": "LG TV"}},
     }}
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     store = get_manager(hass).store
-    assert store.categories["door"]["notification_profile_id"] == "critical"
-    assert store.categories["door"]["overrides"] == {"ttl": 5}
-    assert store.notification_profiles["critical"]["name"] == "Critical"
+    assert store.profiles["lg_tv"]["name"] == "Basic"
     await store.async_flush()
-    assert store.profiles["android"]["actions"] is True
     assert hass_storage[DOMAIN]["version"] == 5  # migrated once, stored as the current version
 
 

@@ -20,7 +20,7 @@ Category groups: plain Home Assistant groups of category entities (used by `clea
 
 The option catalog (`params.py`) holds all documented notification options of the Android companion app (action buttons are handled separately), grouped for the panel. Help texts carry no device compatibility; that is defined by the device profile. Seeds: "Android" (all options, default `priority: high`, implements *Critical* as alarm channel + `ttl: 0` + high priority/importance) "iOS" (title, tag, group, tap target as `data.url`, image, video, auto clear, action buttons; no persistent re-send as iOS reports no dismissals; *Critical* not implemented yet, as the catalog has no iOS interruption level) and "Basic" (generic: title as prefix, image as `data.icon`, e.g. for LG webOS TVs). Companion app suggestions get the iOS or Android profile by the app's OS.
 
-Migrations (`migrations.py`) run once through Home Assistant's Store when the storage version is older: version 1 (0.1–0.3) → 2 makes type-based profiles generic and turns the `critical` option and presets into the notification profile *Critical* (the `persistent` preset is dropped, so persistent no longer implies sticky). Version 3 → 4 adds the iOS profile. On every load, profiles are matched to the option catalog.
+Migrations (`migrations.py`) run once through Home Assistant's Store when the storage version is older. Only the steps from the last released version are kept. On every load, profiles are matched to the option catalog.
 
 The send action offers the configured notification profiles and actions as choices (`async_set_service_schema`, updated on every change).
 

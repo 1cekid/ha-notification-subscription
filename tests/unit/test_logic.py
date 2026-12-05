@@ -1,4 +1,3 @@
-import copy
 
 import pytest
 
@@ -85,53 +84,6 @@ def test_sanitize_profile_validates_fields_and_notification_profiles():
     lg = profiles.sanitize_profile({**LG, "notification_profiles": {"critical": {"channel": "x", "title": "Alarm"}, "gone": {"title": "x"}}}, {"critical"})
     assert lg["notification_profiles"] == {"critical": {"title": "Alarm"}}  # channel unsupported, unknown profile dropped
     assert profiles.sanitize_profile({**LG, "notification_profiles": {"critical": {"channel": "x"}}})["notification_profiles"] == {}
-
-
-def test_migrate_v1_type_profile_of_0_1():
-    data = migrations.migrate(1, {"profiles": {"android": {"id": "android", "name": "Android (phone/tablet)", "type": "android", "defaults": {}}}})
-    up = data["profiles"]["android"]
-    assert up["name"] == "Android" and "type" not in up and up["options"]["ttl"]["enabled"]
-    assert data["notification_profiles"]["critical"]["name"] == "Critical"
-
-
-def test_migrate_v1_presets_and_critical_of_0_2():
-    old = {**profiles.seed_profiles()["android"]}
-    old.pop("notification_profiles")
-    old["presets"] = {"critical": {"channel": "alarm_stream", "ttl": 0}, "persistent": {"sticky": True}}
-    old["options"] = {**old["options"], "critical": {"enabled": True, "field": None, "default": None}}
-    data = migrations.migrate(1, {
-        "profiles": {"android": old},
-        "categories": {"door": {"id": "door", "overrides": {"critical": "on", "ttl": 5}}, "info": {"id": "info", "overrides": {}}},
-    })
-    up = data["profiles"]["android"]
-    assert up["notification_profiles"] == {"critical": {"channel": "alarm_stream", "ttl": 0}}
-    assert "presets" not in up and "critical" not in up["options"]
-    assert data["categories"]["door"] == {"id": "door", "overrides": {"ttl": 5}, "notification_profile_id": "critical", "actions": []}
-    assert data["categories"]["info"]["notification_profile_id"] is None
-
-
-def test_migrate_v1_data_of_0_3_is_unchanged():
-    """0.3 stored its new format still as version 1."""
-    current = {
-        "profiles": profiles.seed_profiles(),
-        "notification_profiles": {"critical": {"id": "critical", "name": "Kritisch", "icon": "mdi:alert"}},
-        "categories": {"door": {"id": "door", "overrides": {"ttl": 5}, "notification_profile_id": "critical"}},
-    }
-    assert migrations.migrate(1, copy.deepcopy(current)) == migrations.migrate(2, copy.deepcopy(current))
-
-
-def test_migrate_v2_adds_action_buttons():
-    old = {"profiles": {"android": {"id": "android"}, "tv": {"id": "tv"}}, "categories": {"door": {"id": "door"}}}
-    data = migrations.migrate(2, old)
-    assert data["profiles"]["android"]["actions"] is True and data["profiles"]["tv"]["actions"] is False
-    assert data["categories"]["door"]["actions"] == [] and data["actions"] == {}
-
-
-def test_migrate_v3_adds_ios_profile_once():
-    data = migrations.migrate(3, {"profiles": {"android": {"id": "android"}}})
-    assert data["profiles"]["ios"]["name"] == "iOS" and data["profiles"]["ios"]["actions"] is True
-    own = {"id": "ios", "name": "My iPhone profile"}
-    assert migrations.migrate(3, {"profiles": {"ios": own}})["profiles"]["ios"] is own
 
 
 def test_ios_payload():

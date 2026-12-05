@@ -3,11 +3,13 @@
     "(copy)": "(copy)",
     "0 recipients": "0 recipients",
     "A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.": "A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.",
+    "Action buttons": "Action buttons",
     "Actions": "Actions",
     "Add": "Add",
     "Add option…": "Add option…",
     "All current subscribers": "All current subscribers",
     "Android Auto": "Android Auto",
+    "Android companion app format, at most 3 per notification.": "Android companion app format, at most 3 per notification.",
     "Appearance": "Appearance",
     "Behaviour": "Behaviour",
     "Button text": "Button text",
@@ -20,6 +22,7 @@
     "Content": "Content",
     "Create devices first (tab Devices).": "Create devices first (tab Devices).",
     "Default": "Default",
+    "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
     "Default for messages of this category; a call can choose another one.": "Default for messages of this category; a call can choose another one.",
     "Delete": "Delete",
     "Delete this item?": "Delete this item?",
@@ -31,6 +34,7 @@
     "Empty = device cannot clear messages.": "Empty = device cannot clear messages.",
     "Empty = everyone.": "Empty = everyone.",
     "Enabled": "Enabled",
+    "Event": "Event",
     "Everyone": "Everyone",
     "Field": "Field",
     "Field: title, message:prefix (put in front of the message) or data.<name>.": "Field: title, message:prefix (put in front of the message) or data.<name>.",
@@ -58,6 +62,7 @@
     "Notification profiles": "Notification profiles",
     "Notification targets of persons and standalone devices": "Notification targets of persons and standalone devices",
     "Notify action": "Notify action",
+    "Open URL": "Open URL",
     "Option sets like 'Critical', implemented per device profile": "Option sets like 'Critical', implemented per device profile",
     "Options": "Options",
     "Options this device type uses for this notification profile. Empty = not implemented.": "Options this device type uses for this notification profile. Empty = not implemented.",
@@ -84,6 +89,8 @@
     "Suggestions": "Suggestions",
     "Supported options, target fields and defaults per device type": "Supported options, target fields and defaults per device type",
     "TTS placeholder (message)": "TTS placeholder (message)",
+    "Text reply": "Text reply",
+    "The app opens the URL itself and does not report the tap, so nothing else can run.": "The app opens the URL itself and does not report the tap, so nothing else can run.",
     "Time": "Time",
     "Type": "Type",
     "URL": "URL",
@@ -92,10 +99,7 @@
     "Who receives which category": "Who receives which category",
     "off": "off",
     "on": "on",
-    "options": "options",
-    "Event": "Event",
-    "Open URL": "Open URL",
-    "Text reply": "Text reply"
+    "options": "options"
   },
   "options": {
     "persistent": {
@@ -261,6 +265,10 @@
       "notification_profile": {
         "name": "Notification profile",
         "description": "Named option set such as 'Critical', implemented per device profile (admin panel). Replaces the category's notification profile. ID or name."
+      },
+      "actions": {
+        "name": "Actions",
+        "description": "Buttons in the notification, in this order (admin panel). Replaces the category's actions; empty = none. Each device shows only the actions it may see, at most 3; the rest is noted in the history. ID or name."
       },
       "clear_category": {
         "name": "Category",

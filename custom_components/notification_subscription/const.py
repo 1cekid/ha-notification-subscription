@@ -4,7 +4,7 @@ DOMAIN = "notification_subscription"
 
 STORAGE_KEY = DOMAIN
 STORAGE_HISTORY_KEY = f"{DOMAIN}.history"
-STORAGE_VERSION = 2  # bump together with a step in migrations.py
+STORAGE_VERSION = 3  # bump together with a step in migrations.py
 STORAGE_HISTORY_VERSION = 1
 
 PANEL_URL_PATH = "notification-subscription"
@@ -24,12 +24,18 @@ STATUS_FAILED = "failed"
 
 EVENT_SENT = "sent"
 EVENT_CLEARED = "cleared"
+EVENT_ACTION = "action"
+
+# Fired by the Android companion app when a notification button is tapped.
+EVENT_MOBILE_ACTION = "mobile_app_notification_action"
+BUTTON_PREFIX = "NS_"  # action key of our buttons: NS_<token>
 
 LOG_LEVELS = ("error", "info", "debug")
 
 DEFAULT_SETTINGS = {"log_level": "info", "history_size": 200}
 
 MAX_ACTIVE = 200
+MAX_BUTTONS_TRACKED = 1000  # sent action buttons remembered for matching taps
 
 
 def category_event_uid(category_id: str) -> str:

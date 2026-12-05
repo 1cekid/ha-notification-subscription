@@ -7,6 +7,7 @@ A profile lists every option of the catalog with
 plus
   - clear_message: message that removes a notification by tag ("" = device cannot clear)
   - tts_message:   placeholder that replaces the message when the 'tts' option is used
+  - actions:       supports action buttons (Android companion app format, at most MAX_BUTTONS)
   - notification_profiles: {notification profile id: option values} = how this device type
                            implements a notification profile such as "Critical" (may be missing)
 """
@@ -20,6 +21,7 @@ from .params import INTEGRATION_KEYS, PARAM_BY_KEY, PARAMS, coerce, is_empty, sa
 
 CRITICAL = "critical"
 FIELD_PREFIX = "message:prefix"
+MAX_BUTTONS = 3  # Android companion app limit
 _FIELD_RE = re.compile(r"^(title|message:prefix|data(\.[A-Za-z_][A-Za-z0-9_]*)+)$")
 
 
@@ -39,6 +41,7 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
         "options": _options({p.key for p in PARAMS}),
         "clear_message": "clear_notification",
         "tts_message": "TTS",
+        "actions": True,
         "notification_profiles": {
             CRITICAL: {"channel": "alarm_stream", "importance": "high", "priority": "high", "ttl": 0},
         },
@@ -50,6 +53,7 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
         "options": _options({"title", "image"}, {"title": FIELD_PREFIX, "image": "data.icon"}),
         "clear_message": "",
         "tts_message": "",
+        "actions": False,
         "notification_profiles": {},
     }
     return {"android": android, "lg_tv": lg_tv}
@@ -86,6 +90,7 @@ def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | 
         "options": options,
         "clear_message": str(item.get("clear_message") or "").strip(),
         "tts_message": str(item.get("tts_message") or "").strip(),
+        "actions": bool(item.get("actions")),
         "notification_profiles": implementations,
     }
 
@@ -145,6 +150,19 @@ def build_payload(profile: dict[str, Any], values: dict[str, Any], message: str)
     return payload
 
 
+def build_buttons(buttons: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Android action buttons from (key, action) pairs. URL buttons use the app's fixed key 'URI'."""
+    result = []
+    for key, action in buttons:
+        if action["type"] == "uri":
+            result.append({"action": "URI", "title": action["name"], "uri": action["uri"]})
+        elif action["type"] == "reply":
+            result.append({"action": key, "title": action["name"], "behavior": "textInput"})
+        else:
+            result.append({"action": key, "title": action["name"]})
+    return result
+
+
 def build_clear(profile: dict[str, Any], tag: str) -> dict[str, Any] | None:
     if not can_clear(profile):
         return None
@@ -161,4 +179,5 @@ def normalize_profile(profile: dict[str, Any]) -> dict[str, Any]:
     profile["options"] = {k: v for k, v in profile["options"].items() if k in PARAM_BY_KEY}
     for param in PARAMS:
         profile["options"].setdefault(param.key, {"enabled": False, "field": param.field, "default": None})
+    profile.setdefault("actions", False)
     return profile

@@ -22,13 +22,14 @@ from .const import (
     EVENT_SENT,
     SIGNAL_CHANGED,
     SIGNAL_NOTIFICATION,
+    BUTTON_PREFIX,
     STATUS_FAILED,
     STATUS_SENT,
     category_id_from_uid,
 )
 from .params import sanitize
-from .profiles import build_clear, build_payload, can_clear, can_resend
-from .resolver import effective_params, resolve_recipients
+from .profiles import MAX_BUTTONS, build_buttons, build_clear, build_payload, can_clear, can_resend
+from .resolver import effective_params, resolve_recipients, select_buttons
 from .store import NotificationStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -131,6 +132,22 @@ class NotificationManager:
                 return np
         raise ServiceValidationError(f"Unknown notification profile: {ref}")
 
+    def resolve_actions(self, refs: list[str]) -> list[dict[str, Any]]:
+        """Accept action ids or names, keeping their order; duplicates are dropped."""
+        result: list[dict[str, Any]] = []
+        for ref in refs:
+            ref = str(ref).strip()
+            if not ref:
+                continue
+            action = self.store.actions.get(ref) or next(
+                (a for a in self.store.actions.values() if a["name"].casefold() == ref.casefold()), None
+            )
+            if action is None:
+                raise ServiceValidationError(f"Unknown action: {ref}")
+            if action not in result:
+                result.append(action)
+        return result
+
     def expand_categories(self, refs: list[str]) -> list[dict[str, Any]]:
         """Like resolve_category, additionally expanding Home Assistant group helpers."""
         result: dict[str, dict[str, Any]] = {}
@@ -151,17 +168,22 @@ class NotificationManager:
         params: dict[str, Any],
         only_device: str | None = None,
         notification_profile: str | None = None,
+        actions: list[str] | None = None,
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
-        The notification profile of the call replaces the category's default one; None = use the
-        category's, "" = none.
+        The notification profile and the actions of the call replace the category's defaults;
+        None = use the category's, "" / [] = none.
         """
         cat = self.resolve_category(category_ref)
         if notification_profile is None:
             notification_profile = cat.get("notification_profile_id")
         np = self.resolve_notification_profile(notification_profile)
         np_id = np["id"] if np else None
+        if actions is None:
+            chosen = [self.store.actions[a] for a in cat.get("actions", []) if a in self.store.actions]
+        else:
+            chosen = self.resolve_actions(actions)
         call_params = sanitize(params)
         nid = uuid.uuid4().hex[:12]
         generated_tag = f"ns-{cat['id']}-{nid}"
@@ -198,26 +220,57 @@ class NotificationManager:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
             effective, ignored = effective_params(profile, cat["overrides"], call_params, np_id)
+            shown, hidden, over = select_buttons(device, profile, chosen)
             clearable = can_clear(profile)
-            needs_tag = clearable and (effective.get("persistent") or effective.get("auto_clear"))
+            # 'Clear everywhere' needs the message tracked by tag, like persistent and auto clear.
+            needs_tag = clearable and (
+                effective.get("persistent") or effective.get("auto_clear") or any(a["clear"] for a in shown)
+            )
             tag = effective.get("tag") or (generated_tag if needs_tag else None)
             if tag and clearable:
                 effective["tag"] = tag
             payload = build_payload(profile, effective, message)
+            buttons = [(f"{BUTTON_PREFIX}{uuid.uuid4().hex[:16]}", a) for a in shown]
+            if buttons:
+                payload.setdefault("data", {})["actions"] = build_buttons(buttons)
+            notes = []
+            if ignored:
+                notes.append(f"ignored unsupported: {', '.join(ignored)}")
+                self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
+            if hidden:
+                notes.append(f"actions not shown: {', '.join(a['name'] for a in hidden)}")
+                self._log("info", "'%s' does not show actions (not allowed or unsupported): %s",
+                          device["name"], ", ".join(a["name"] for a in hidden))
+            if over:
+                notes.append(f"actions over the limit of {MAX_BUTTONS}: {', '.join(a['name'] for a in over)}")
+                self._log("info", "'%s' shows only %d actions; dropped: %s",
+                          device["name"], MAX_BUTTONS, ", ".join(a["name"] for a in over))
             delivery = {
                 "device_id": device["id"],
                 "device_name": device["name"],
                 "status": STATUS_SENT,
-                "detail": f"ignored unsupported: {', '.join(ignored)}" if ignored else "",
+                "detail": "; ".join(notes),
+                "actions": [a["name"] for a in shown],
             }
-            if ignored:
-                self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
+            for key, action in buttons:
+                if action["type"] != "uri":  # the app reports nothing back for URL buttons
+                    self.store.buttons[key.removeprefix(BUTTON_PREFIX)] = {
+                        "notification_id": nid,
+                        "device_id": device["id"],
+                        "action_id": action["id"],
+                        "category_id": cat["id"],
+                        "tag": tag if clearable else None,
+                        "message": message,
+                        "title": call_params.get("title"),
+                    }
             jobs.append((device, profile, effective, tag if clearable else None, payload, delivery))
 
         await asyncio.gather(*(self._async_deliver(device, payload, delivery) for device, _, _, _, payload, delivery in jobs))
 
         for device, profile, effective, tag, payload, delivery in jobs:
             record["deliveries"].append(delivery)
+            if delivery["status"] != STATUS_SENT:
+                self.store.drop_buttons(lambda b: b["notification_id"] == nid and b["device_id"] == device["id"])
             if delivery["status"] == STATUS_SENT and tag:
                 record["tag"] = active["tag"] = tag
                 active["devices"][device["id"]] = {
@@ -238,6 +291,7 @@ class NotificationManager:
             self.store.active[nid] = active
             self.store.trim_active()
             self._schedule_auto_clear(nid, active)
+        self.store.trim_buttons()
         self.store.add_history(record)
         self.store.schedule_save()
         async_dispatcher_send(self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_SENT, **record})
@@ -274,6 +328,7 @@ class NotificationManager:
             # Remove first: the app may report the clearing as a swipe-away; we must not re-send then.
             del self.store.active[nid]
             self._cancel_timer(nid)
+            self.store.drop_buttons(lambda b: b["notification_id"] == nid)
             for dev_id, info in act["devices"].items():
                 device = self.store.devices.get(dev_id)
                 profile = self.store.profiles.get(device["profile_id"]) if device else None

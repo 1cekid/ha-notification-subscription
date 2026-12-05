@@ -44,7 +44,17 @@ def migrate_1_to_2(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {1: migrate_1_to_2}
+def migrate_2_to_3(data: dict[str, Any]) -> dict[str, Any]:
+    """0.4 -> 0.5: action buttons. The shipped Android profile supports them; categories have none."""
+    for pid, profile in data.get("profiles", {}).items():
+        profile.setdefault("actions", pid == "android")
+    for cat in data.get("categories", {}).values():
+        cat.setdefault("actions", [])
+    data.setdefault("actions", {})
+    return data
+
+
+MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {1: migrate_1_to_2, 2: migrate_2_to_3}
 
 
 def migrate(version: int, data: dict[str, Any]) -> dict[str, Any]:

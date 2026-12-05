@@ -302,7 +302,8 @@ class NotificationSubscriptionPanel extends HTMLElement {
         icon: c.icon || "mdi:bell",
         primary: c.name,
         secondary: `${this.t("Subscribers")}: ${subs.join(", ") || "–"}`,
-        chips: (c.notification_profile_id ? `<span class="chip np">${esc(this.byId("notification_profiles", c.notification_profile_id)?.name)}</span>` : "") + this.chips(c.overrides),
+        chips: (c.notification_profile_id ? `<span class="chip np">${esc(this.byId("notification_profiles", c.notification_profile_id)?.name)}</span>` : "")
+          + (c.actions || []).map((a) => `<span class="chip">${this.icon("mdi:gesture-tap-button")} ${esc(this.byId("actions", a)?.name)}</span>`).join("") + this.chips(c.overrides),
         path: `categories/${c.id}`,
         actions: this.iconButton("mdi:send", "Send test message", `data-act="nav" data-path="categories/${esc(c.id)}/test"`)
           + this.iconButton("mdi:content-copy", "Duplicate", `data-act="dup" data-id="${esc(c.id)}"`),
@@ -331,12 +332,14 @@ class NotificationSubscriptionPanel extends HTMLElement {
       if (id !== "new") { const c = this.byId("categories", id); return { ...c, notification_profile_id: c.notification_profile_id || NONE }; }
       const copy = this._copy;
       this._copy = null;
-      return copy || { name: "", icon: "mdi:bell", overrides: {}, notification_profile_id: NONE };
+      return copy || { name: "", icon: "mdi:bell", overrides: {}, notification_profile_id: NONE, actions: [] };
     });
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "icon", label: "Icon", selector: { icon: {} } },
       { name: "notification_profile_id", label: "Notification profile", required: true, helper: "Default for messages of this category; a call can choose another one.", selector: this.npSelector() },
+      { name: "actions", label: "Actions", helper: "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
+        selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: this.s.actions.map((a) => ({ value: a.id, label: a.name })) } } },
     ];
     const body = `<ha-card><div class="form">${this.form(schema, c, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Overrides")}</div>
@@ -409,13 +412,13 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { name: "name", label: "Button text", required: true, selector: { text: {} } },
       { name: "type", label: "Type", required: true, selector: { select: { mode: "dropdown", options: Object.entries(this.actionTypes()).map(([value, label]) => ({ value, label })) } } },
       ...(a.type === "uri" ? [{ name: "uri", label: "URL", required: true, selector: { text: {} } }] : []),
-      { name: "clear", label: "Clear everywhere afterwards", selector: { boolean: {} } },
+      ...(a.type === "uri" ? [] : [{ name: "clear", label: "Clear everywhere afterwards", selector: { boolean: {} } }]),
       { name: "visible_to", label: "Visible to", helper: "Empty = everyone.", selector: { select: { multiple: true, mode: "dropdown", options: this.audienceOptions() } } },
     ];
     const help = this._help.has("ha_action") ? `<div class="intro" style="margin:0 16px 8px">${this.t("Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.")}</div>` : "";
     const body = `<ha-card><div class="form">${this.form(schema, a, 'data-form="main"')}</div></ha-card>
-      <ha-card><div class="opt-head" style="padding:0 4px 0 16px"><span class="name">${this.t("Home Assistant action")}</span>${this.helpButton("ha_action")}</div>${help}
-      <div class="form">${this.selector({ action: {} }, a.ha_action, 'data-field="ha_action"')}</div></ha-card>`;
+      ${a.type === "uri" ? `<div class="intro">${this.t("The app opens the URL itself and does not report the tap, so nothing else can run.")}</div>` : `<ha-card><div class="opt-head" style="padding:0 4px 0 16px"><span class="name">${this.t("Home Assistant action")}</span>${this.helpButton("ha_action")}</div>${help}
+      <div class="form">${this.selector({ action: {} }, a.ha_action, 'data-field="ha_action"')}</div></ha-card>`}`;
     return this.page(id === "new" ? this.t("New action") : a.name, body,
       { back: "actions", actions: this.editorActions("action", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="action"') });
   }
@@ -485,7 +488,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   blankProfile() {
     const options = Object.fromEntries(this.s.meta.params.map((p) => [p.key, { enabled: false, field: p.field, default: null }]));
-    return { name: "", options, clear_message: "", tts_message: "", notification_profiles: {} };
+    return { name: "", options, clear_message: "", tts_message: "", actions: false, notification_profiles: {} };
   }
 
   pageProfile(id) {
@@ -494,6 +497,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "clear_message", label: "Clear command (message)", helper: "Empty = device cannot clear messages.", selector: { text: {} } },
       { name: "tts_message", label: "TTS placeholder (message)", selector: { text: {} } },
+      { name: "actions", label: "Action buttons", helper: "Android companion app format, at most 3 per notification.", selector: { boolean: {} } },
     ];
     const enabledFields = Object.keys(p.options).filter((k) => p.options[k].enabled && !this.param(k).integration);
     const implementations = this.s.notification_profiles.map((np) =>
@@ -573,7 +577,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const rows = this.s.history.map((h) => `<div class="row"><div class="main">
       <div class="secondary">${esc(this.formatDateTime(h.time))} · ${esc(h.category_name)}${h.tag ? " · " + esc(h.tag) : ""}</div>
       <div class="primary">${h.title ? `<b>${esc(h.title)}</b> ` : ""}${esc(h.message)}</div>
-      <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc(d.detail)}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div></div></div>`).join("");
+      <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc([d.actions?.length ? `${this.t("Actions")}: ${d.actions.join(", ")}` : "", d.detail].filter(Boolean).join(" · "))}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div></div></div>`).join("");
     return this.page(this.t("History"), `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`, { back: "" });
   }
 
@@ -638,7 +642,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       case "nav": return this.navigate(d.path);
       case "dup": {
         const c = this.byId("categories", d.id);
-        this._copy = { name: `${c.name} ${this.t("(copy)")}`, icon: c.icon, overrides: { ...c.overrides }, notification_profile_id: c.notification_profile_id || NONE };
+        this._copy = { name: `${c.name} ${this.t("(copy)")}`, icon: c.icon, overrides: { ...c.overrides }, notification_profile_id: c.notification_profile_id || NONE, actions: [...(c.actions || [])] };
         this._draft = null;
         return this.navigate("categories/new");
       }

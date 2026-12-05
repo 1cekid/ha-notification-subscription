@@ -424,7 +424,7 @@ async def test_leftover_devices_removed_on_start_and_deletable(hass, setup):
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     registry = dr.async_get(hass)
     stale = registry.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "category:old")})
-    hub = registry.async_get_device(identifiers={(DOMAIN, "hub")})
+    hub = registry.async_get_device_by_identifier((DOMAIN, "hub"), entry.entry_id)
     assert await async_remove_config_entry_device(hass, entry, stale)  # may be deleted in the UI
     assert not await async_remove_config_entry_device(hass, entry, hub)
     assert await hass.config_entries.async_reload(entry.entry_id)
@@ -442,12 +442,11 @@ async def test_devices_grouped_in_subentries(hass, setup):
     registry = dr.async_get(hass)
 
     def subentry_of(identifier):
-        device = registry.async_get_device(identifiers={(DOMAIN, identifier)})
-        return device.config_entries_subentries[entry.entry_id]
+        return registry.async_get_device_by_identifier((DOMAIN, identifier), entry.entry_id).config_subentry_id
 
-    assert subentry_of("category:door") == {subentries["categories"]}
-    assert subentry_of("person:person.anna") == {subentries["subscribers"]}
-    assert subentry_of("hub") == {None}
+    assert subentry_of("category:door") == subentries["categories"]
+    assert subentry_of("person:person.anna") == subentries["subscribers"]
+    assert subentry_of("hub") is None
 
 
 async def test_existing_devices_moved_into_subentries(hass, setup):
@@ -456,18 +455,17 @@ async def test_existing_devices_moved_into_subentries(hass, setup):
 
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     dev_reg, ent_reg = dr.async_get(hass), er.async_get(hass)
-    old = dev_reg.async_get_device(identifiers={(DOMAIN, "category:general")})
+    old = dev_reg.async_get_device_by_identifier((DOMAIN, "category:general"), entry.entry_id)
     target = next(s.subentry_id for s in entry.subentries.values() if s.unique_id == "categories")
-    # Simulate 0.4: entity and device without subentry (entity first, or HA removes it with the subentry).
+    # Simulate 0.4: entity and device without subentry.
     event_id = ent_reg.async_get_entity_id("event", DOMAIN, "category_general_event")
-    dev_reg.async_update_device(old.id, add_config_entry_id=entry.entry_id, add_config_subentry_id=None)
     ent_reg.async_update_entity(event_id, config_subentry_id=None)
-    dev_reg.async_update_device(old.id, remove_config_entry_id=entry.entry_id, remove_config_subentry_id=target)
-    assert dev_reg.async_get(old.id).config_entries_subentries[entry.entry_id] == {None}
+    dev_reg.async_update_device(old.id, new_config_subentry_id=None)
+    assert dev_reg.async_get(old.id).config_subentry_id is None
     ent_reg.async_update_entity(event_id, name="My door event")  # user customization must survive
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert dev_reg.async_get(old.id).config_entries_subentries[entry.entry_id] == {target}
+    assert dev_reg.async_get(old.id).config_subentry_id == target
     moved = ent_reg.async_get(event_id)
     assert moved.config_subentry_id == target and moved.name == "My door event"
 

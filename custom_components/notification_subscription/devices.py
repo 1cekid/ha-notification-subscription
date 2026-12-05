@@ -39,16 +39,13 @@ def async_move_devices_to_subentries(hass: HomeAssistant, entry: ConfigEntry, su
         if key is None:
             continue
         target = subentry_ids[key]
-        if device.config_entries_subentries.get(entry.entry_id) == {target}:
+        if device.config_subentry_id == target:
             continue
-        # Order matters: removing a subentry from a device also removes its entities, so the
-        # entities move first (keeping their names, areas etc.), then the device drops "no subentry".
-        dev_reg.async_update_device(device.id, add_config_entry_id=entry.entry_id, add_config_subentry_id=target)
+        # Entities move first so they keep their names, areas etc.
         for entity in er.async_entries_for_device(ent_reg, device.id, include_disabled_entities=True):
             if entity.config_entry_id == entry.entry_id and entity.config_subentry_id != target:
                 ent_reg.async_update_entity(entity.entity_id, config_subentry_id=target)
-        dev_reg.async_update_device(device.id, remove_config_entry_id=entry.entry_id, remove_config_subentry_id=None)
-
+        dev_reg.async_update_device(device.id, new_config_subentry_id=target)
 
 def wanted_identifiers(manager: NotificationManager) -> set[str]:
     store = manager.store
@@ -71,7 +68,7 @@ def async_remove_obsolete_devices(hass: HomeAssistant, entry: ConfigEntry, manag
     wanted = wanted_identifiers(manager)
     for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
         if is_obsolete(device, wanted):
-            registry.async_update_device(device.id, remove_config_entry_id=entry.entry_id)
+            registry.async_remove_device(device.id)
 
 
 @callback

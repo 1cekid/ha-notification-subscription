@@ -304,10 +304,15 @@ class NotificationManager:
                 self._log("error", "Cannot tell which device dismissed tag %s; not re-sending", tag)
                 continue
             for dev_id, info in targets:
-                self._log("info", "Re-sending persistent message %s to '%s'", tag, self.store.devices[dev_id]["name"])
-                self.hass.async_create_task(
-                    self.hass.services.async_call("notify", info["service"], info["payload"], blocking=True)
-                )
+                name = self.store.devices[dev_id]["name"]
+                self._log("info", "Re-sending persistent message %s to '%s'", tag, name)
+                self.hass.async_create_task(self._async_resend(name, info), f"{DOMAIN} re-send {tag}")
+
+    async def _async_resend(self, name: str, info: dict[str, Any]) -> None:
+        try:
+            await self.hass.services.async_call("notify", info["service"], info["payload"], blocking=True)
+        except HomeAssistantError as err:
+            self._log("error", "Re-sending to '%s' failed: %s", name, err)
 
     # ---- subscriptions (used by switches and websocket API) ----------------------
 

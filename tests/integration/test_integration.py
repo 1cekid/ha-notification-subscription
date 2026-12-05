@@ -199,3 +199,20 @@ async def test_deleting_last_device_stops_auto_clear_timer(hass, setup):
     pixel = next(d["id"] for d in manager.store.devices.values() if d["name"] == "Pixel")
     await manager.async_delete("device", pixel)
     assert not manager.store.active and not manager._timers
+
+
+async def test_failing_resend_is_logged(hass, setup, caplog):
+    from homeassistant.exceptions import HomeAssistantError
+
+    manager, phone, _ = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Open", "persistent": True}, blocking=True)
+    tag = phone[0].data["data"]["tag"]
+
+    async def broken(call):
+        raise HomeAssistantError("phone offline")
+
+    hass.services.async_register("notify", "mobile_app_pixel", broken)
+    hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
+    await hass.async_block_till_done()
+    assert "Re-sending to 'Pixel' failed: phone offline" in caplog.text

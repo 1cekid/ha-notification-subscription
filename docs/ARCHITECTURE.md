@@ -5,36 +5,42 @@
 |---|---|
 | Person | Home Assistant `person` entity (not duplicated); a subscriber once it owns at least one device |
 | Device | `devices`: name, `notify_service`, device profile, optional owner (`person_id`), `ha_device_id`, optional icon (standalone devices show it in the subscription matrix, else a placeholder), `enabled`. No owner = standalone (TV, Alexa) |
-| Device profile | `profiles`: generic. For every option of the catalog: supported, target field (`title`, `message:prefix`, `data.<name>`), default. Plus clear command, TTS placeholder and its implementation of each notification profile (`notification_profiles: {id: values}`) |
+| Device profile | `profiles`: generic. For every option of the catalog: supported, target field (`title`, `message:prefix`, `data.<name>`), default. Plus clear command, TTS placeholder, action button support (`actions`) and its implementation of each notification profile (`notification_profiles: {id: values}`) |
 | Notification profile | `notification_profiles`: name, icon. The values live in the device profiles |
-| Category | `categories`: name, icon, overrides, default `notification_profile_id` |
+| Category | `categories`: name, icon, overrides, default `notification_profile_id`, default `actions` (ordered ids) |
+| Action | `actions`: name (button text), `type` (`event`, `uri`, `reply`), `uri`, `clear` (everywhere afterwards), `ha_action` (script sequence), `visible_to` (person entity ids / standalone device ids; empty = everyone) |
+| Sent button | `buttons`: token → message, device, action, category, tag (limited; dropped when the message is cleared) |
 | Subscription | `subscriptions`: exactly one row per category × subscriber (creates the switch) |
 | Override layers | device profile default < category overrides < notification profile (device profile's implementation) < call options. None per device |
 | Notification / delivery | History (`history`, limited) with delivery status per device |
 
+Devices: one hub device, one device per category and per subscriber. Category and subscriber devices live in the config subentries `categories` and `subscribers` (created on setup, recreated if deleted; existing devices are moved there with their entities). Devices without a matching category or subscriber are removed on every change and on start (`devices.py`).
+
 Category groups: plain Home Assistant groups of category entities (used by `clear`).
 
-The option catalog (`params.py`) holds all documented notification options of the Android companion app (without action buttons), grouped for the panel. Help texts carry no device compatibility; that is defined by the device profile. Seeds: "Android" (all options, default `priority: high`, implements *Critical* as alarm channel + `ttl: 0` + high priority/importance) and "LG TV" (title as prefix, image as `data.icon`).
+The option catalog (`params.py`) holds all documented notification options of the Android companion app (action buttons are handled separately), grouped for the panel. Help texts carry no device compatibility; that is defined by the device profile. Seeds: "Android" (all options, default `priority: high`, implements *Critical* as alarm channel + `ttl: 0` + high priority/importance) and "LG TV" (title as prefix, image as `data.icon`).
 
 Migrations (`migrations.py`) run once through Home Assistant's Store when the storage version is older: version 1 (0.1–0.3) → 2 makes type-based profiles generic and turns the `critical` option and presets into the notification profile *Critical* (the `persistent` preset is dropped, so persistent no longer implies sticky). On every load, profiles are matched to the option catalog.
 
-The send action offers the configured notification profiles as choices (`async_set_service_schema`, updated on every change).
+The send action offers the configured notification profiles and actions as choices (`async_set_service_schema`, updated on every change).
 
 ## `send` flow
 Resolve category and notification profile (call, else category default) → recipients (person ⇒ all their enabled devices, standalone device ⇒ itself; the panel test can target one device) → merge options per device → drop unsupported ones and note them in history/log → payload by the profile's target fields → `notify.<service>`. Messages with a tag are tracked as active (clear, auto clear, resend).
+
+Action buttons: per device, actions it may not see are dropped (or all, if its profile has no action support), then the first 3 are sent as `data.actions`; each button's key is `NS_<random token>`, remembered with message and device. A message with a "clear everywhere" button gets a tag. On `mobile_app_notification_action` with one of our keys: the token must be known, its device and action must still exist, a reported `device_id` must match the device and the device must still be allowed to see the action; otherwise the tap is rejected and logged. Then `action` is fired on the category's event entity, the action's Home Assistant action runs (parallel script, tap values as variables), and with `clear` the message is cleared everywhere. URL buttons use the app's fixed key `URI` and are not tracked.
 
 Persistent: Android reports dismissal as `mobile_app_notification_cleared`; the integration sends again (no time limit) until `clear` runs. Auto clear = timer + clear.
 
 ## Assumptions to verify on a real device
 - The cleared event contains `tag` (certain) and `device_id` (**uncertain**). Without `device_id` and with several recipients nothing is re-sent (logged).
 - Own clear commands may also trigger a cleared event; handled (entry is removed first).
+- The action event carries `reply_text` for text replies (documented); whether it also carries `device_id` is **uncertain** (the token alone identifies the device).
 - Companion suggestions: the person is found via their `device_trackers`.
 
 ## Open
-- Action buttons / action sets (intentionally left out).
+- Action buttons on iOS (action categories) and other platforms.
 - Delivering open persistent messages to new subscribers.
 - More shipped device profiles (Alexa, iOS …).
-- Entity cleanup: device registry entries of deleted categories/subscribers stay for now.
 - Panel: no live update (reloads after each action), basic validation only.
 
 ## Deferred technical debt (code review of 0.3.0)

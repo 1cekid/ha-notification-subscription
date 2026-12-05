@@ -1,7 +1,7 @@
 /* Notification Subscription admin panel.
  *
  * Plain web component without build step. It uses Home Assistant's own elements (ha-form, ha-selector,
- * ha-switch, ha-icon-button, ha-fab, ...) so it looks and behaves like the built-in settings pages.
+ * ha-switch, ha-icon-button, ha-button, ...) so it looks and behaves like the built-in settings pages.
  * Navigation: overview page -> sub pages -> full-page editors (mobile first, no dialogs).
  */
 
@@ -10,6 +10,7 @@ const I18N_BASE = new URL("./i18n/", import.meta.url);
 
 const SECTIONS = [
   { page: "categories", icon: "mdi:shape", color: "#2196f3", title: "Categories", text: "What can be notified, with option overrides" },
+  { page: "actions", icon: "mdi:gesture-tap-button", color: "#00bcd4", title: "Actions", text: "Buttons in notifications and what they do" },
   { page: "subscriptions", icon: "mdi:bell-check", color: "#4caf50", title: "Subscriptions", text: "Who receives which category" },
   { page: "devices", icon: "mdi:cellphone-message", color: "#ff9800", title: "Devices", text: "Notification targets of persons and standalone devices" },
   { page: "profiles", icon: "mdi:tune-variant", color: "#9c27b0", title: "Device profiles", text: "Supported options, target fields and defaults per device type" },
@@ -62,7 +63,8 @@ ha-expansion-panel .opt:first-child{border-top:none}
 table{border-collapse:collapse;width:100%}
 th,td{padding:8px;text-align:center;border-top:1px solid var(--divider-color);font-weight:normal}
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card-background-color,#fff);z-index:1}
-ha-fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:3}
+.fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;
+  --ha-button-box-shadow:var(--ha-box-shadow-l,0 4px 12px rgba(0,0,0,.3))}
 .empty{padding:16px;color:var(--secondary-text-color)}
 .avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
 .avatar.initials{background:var(--light-primary-color,#bbdefb);color:var(--text-light-primary-color,var(--primary-text-color));font-size:16px}
@@ -71,7 +73,7 @@ ha-alert{display:block;margin-bottom:16px}
 `;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const LISTS = { category: "categories", profile: "profiles", device: "devices", notification_profile: "nprofiles" };
+const LISTS = { category: "categories", profile: "profiles", device: "devices", notification_profile: "nprofiles", action: "actions" };
 const NONE = "_none"; // select value for "nothing chosen" (ha-select cannot show an empty value with a label)
 const GROUP_NAMES = {
   content: "Content", delivery: "Delivery", behaviour: "Behaviour", appearance: "Appearance",
@@ -243,8 +245,9 @@ class NotificationSubscriptionPanel extends HTMLElement {
     return `<div class="toolbar">${lead}<div class="title">${esc(title)}</div>${actions}</div>`;
   }
 
+  /** Primary button at the bottom right, like the settings pages. */
   fab(label, icon, attrs) {
-    return `<ha-fab label="${esc(this.t(label))}" extended ${attrs}><ha-icon slot="icon" icon="${icon}"></ha-icon></ha-fab>`;
+    return `<div class="fab"><ha-button size="l" ${attrs}><ha-icon slot="start" icon="${icon}"></ha-icon>${esc(this.t(label))}</ha-button></div>`;
   }
 
   // ---- render -------------------------------------------------------------------------
@@ -257,6 +260,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       const [page, id, sub] = this._path;
       const fn = {
         categories: () => (id ? (sub === "test" ? this.pageTest(id) : this.pageCategory(id)) : this.pageCategories()),
+        actions: () => (id ? this.pageAction(id) : this.pageActions()),
         subscriptions: () => this.pageSubscriptions(),
         devices: () => (id ? this.pageDevice(id) : this.pageDevices()),
         profiles: () => (id ? this.pageProfile(id) : this.pageProfiles()),
@@ -300,7 +304,8 @@ class NotificationSubscriptionPanel extends HTMLElement {
         icon: c.icon || "mdi:bell",
         primary: c.name,
         secondary: `${this.t("Subscribers")}: ${subs.join(", ") || "–"}`,
-        chips: (c.notification_profile_id ? `<span class="chip np">${esc(this.byId("notification_profiles", c.notification_profile_id)?.name)}</span>` : "") + this.chips(c.overrides),
+        chips: (c.notification_profile_id ? `<span class="chip np">${esc(this.byId("notification_profiles", c.notification_profile_id)?.name)}</span>` : "")
+          + (c.actions || []).map((a) => `<span class="chip">${this.icon("mdi:gesture-tap-button")} ${esc(this.byId("actions", a)?.name)}</span>`).join("") + this.chips(c.overrides),
         path: `categories/${c.id}`,
         actions: this.iconButton("mdi:send", "Send test message", `data-act="nav" data-path="categories/${esc(c.id)}/test"`)
           + this.iconButton("mdi:content-copy", "Duplicate", `data-act="dup" data-id="${esc(c.id)}"`),
@@ -329,12 +334,14 @@ class NotificationSubscriptionPanel extends HTMLElement {
       if (id !== "new") { const c = this.byId("categories", id); return { ...c, notification_profile_id: c.notification_profile_id || NONE }; }
       const copy = this._copy;
       this._copy = null;
-      return copy || { name: "", icon: "mdi:bell", overrides: {}, notification_profile_id: NONE };
+      return copy || { name: "", icon: "mdi:bell", overrides: {}, notification_profile_id: NONE, actions: [] };
     });
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "icon", label: "Icon", selector: { icon: {} } },
       { name: "notification_profile_id", label: "Notification profile", required: true, helper: "Default for messages of this category; a call can choose another one.", selector: this.npSelector() },
+      { name: "actions", label: "Actions", helper: "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
+        selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: this.s.actions.map((a) => ({ value: a.id, label: a.name })) } } },
     ];
     const body = `<ha-card><div class="form">${this.form(schema, c, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Overrides")}</div>
@@ -372,10 +379,56 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { back: "categories", fab: this.fab("Send", "mdi:send", `data-act="sendtest" data-id="${esc(id)}"`) });
   }
 
+  /** Persons and standalone devices an action can be limited to. */
+  audienceOptions() {
+    return [...this.s.meta.persons.map((p) => ({ value: p.id, label: p.name })),
+      ...this.s.devices.filter((d) => !d.person_id).map((d) => ({ value: d.id, label: d.name }))];
+  }
+
+  actionTypes() {
+    return { event: this.t("Event"), uri: this.t("Open URL"), reply: this.t("Text reply") };
+  }
+
+  audienceName(id) {
+    return this.audienceOptions().find((o) => o.value === id)?.label || id;
+  }
+
+  pageActions() {
+    const rows = this.s.actions.map((a) => this.listRow({
+      icon: a.type === "uri" ? "mdi:open-in-new" : a.type === "reply" ? "mdi:reply" : "mdi:gesture-tap-button",
+      primary: a.name,
+      secondary: [this.actionTypes()[a.type], a.clear ? this.t("Clears everywhere") : "",
+        `${this.t("Visible to")}: ${a.visible_to.length ? a.visible_to.map((x) => this.audienceName(x)).join(", ") : this.t("Everyone")}`].filter(Boolean).join(" · "),
+      path: `actions/${a.id}`,
+    })).join("");
+    return this.page(this.t("Actions"), `<div class="intro">${this.t("Buttons shown in notifications. Categories choose their default buttons; a call can choose others.")}</div>
+      <ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`,
+      { back: "", fab: this.fab("Add", "mdi:plus", 'data-act="nav" data-path="actions/new"') });
+  }
+
+  pageAction(id) {
+    const a = this.draft(() => (id === "new"
+      ? { name: "", type: "event", uri: "", clear: false, ha_action: [], visible_to: [] }
+      : { ...this.byId("actions", id), uri: this.byId("actions", id).uri || "", ha_action: this.byId("actions", id).ha_action || [] }));
+    const schema = [
+      { name: "name", label: "Button text", required: true, selector: { text: {} } },
+      { name: "type", label: "Type", required: true, selector: { select: { mode: "dropdown", options: Object.entries(this.actionTypes()).map(([value, label]) => ({ value, label })) } } },
+      ...(a.type === "uri" ? [{ name: "uri", label: "URL", required: true, selector: { text: {} } }] : []),
+      ...(a.type === "uri" ? [] : [{ name: "clear", label: "Clear everywhere afterwards", selector: { boolean: {} } }]),
+      { name: "visible_to", label: "Visible to", helper: "Empty = everyone.", selector: { select: { multiple: true, mode: "dropdown", options: this.audienceOptions() } } },
+    ];
+    const help = this._help.has("ha_action") ? `<div class="intro" style="margin:0 16px 8px">${this.t("Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.")}</div>` : "";
+    const body = `<ha-card><div class="form">${this.form(schema, a, 'data-form="main"')}</div></ha-card>
+      ${a.type === "uri" ? `<div class="intro">${this.t("The app opens the URL itself and does not report the tap, so nothing else can run.")}</div>` : `<ha-card><div class="opt-head" style="padding:0 4px 0 16px"><span class="name">${this.t("Home Assistant action")}</span>${this.helpButton("ha_action")}</div>${help}
+      <div class="form">${this.selector({ action: {} }, a.ha_action, 'data-field="ha_action"')}</div></ha-card>`}`;
+    return this.page(id === "new" ? this.t("New action") : a.name, body,
+      { back: "actions", actions: this.editorActions("action", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="action"') });
+  }
+
   /** Picture of a subscriber; persons without picture get their initials, standalone devices their icon. */
   avatar(s) {
     if (s.icon) return `<span class="avatar icon" aria-label="${esc(s.name)}">${this.icon(s.icon)}</span>`;
-    if (s.picture) return `<img class="avatar" src="${esc(this._hass.hassUrl ? this._hass.hassUrl(s.picture) : s.picture)}" alt="${esc(s.name)}">`;
+    if (s.picture) return `<img class="avatar" src="${esc(this._hass.hassUrl(s.picture))}" alt="${esc(s.name)}">`;
     if (s.type === "person") {
       const initials = s.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
       return `<span class="avatar initials" aria-label="${esc(s.name)}">${esc(initials)}</span>`;
@@ -437,7 +490,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   blankProfile() {
     const options = Object.fromEntries(this.s.meta.params.map((p) => [p.key, { enabled: false, field: p.field, default: null }]));
-    return { name: "", options, clear_message: "", tts_message: "", notification_profiles: {} };
+    return { name: "", options, clear_message: "", tts_message: "", actions: false, notification_profiles: {} };
   }
 
   pageProfile(id) {
@@ -446,6 +499,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "clear_message", label: "Clear command (message)", helper: "Empty = device cannot clear messages.", selector: { text: {} } },
       { name: "tts_message", label: "TTS placeholder (message)", selector: { text: {} } },
+      { name: "actions", label: "Action buttons", helper: "Android companion app format, at most 3 per notification.", selector: { boolean: {} } },
     ];
     const enabledFields = Object.keys(p.options).filter((k) => p.options[k].enabled && !this.param(k).integration);
     const implementations = this.s.notification_profiles.map((np) =>
@@ -525,7 +579,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const rows = this.s.history.map((h) => `<div class="row"><div class="main">
       <div class="secondary">${esc(this.formatDateTime(h.time))} · ${esc(h.category_name)}${h.tag ? " · " + esc(h.tag) : ""}</div>
       <div class="primary">${h.title ? `<b>${esc(h.title)}</b> ` : ""}${esc(h.message)}</div>
-      <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc(d.detail)}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div></div></div>`).join("");
+      <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc([d.actions?.length ? `${this.t("Actions")}: ${d.actions.join(", ")}` : "", d.detail].filter(Boolean).join(" · "))}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div></div></div>`).join("");
     return this.page(this.t("History"), `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`, { back: "" });
   }
 
@@ -549,7 +603,11 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const value = ev.detail?.value;
     const d = el.dataset || {};
     if (d.form === "main") {
+      const typeChanged = "type" in value && value.type !== this._draft.type;
       Object.assign(this._draft, value);
+      if (typeChanged) this._render();
+    } else if (d.field) {
+      this._draft[d.field] = value;
     } else if (d.add) {
       if (!value) return;
       const p = this.param(value);
@@ -586,7 +644,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       case "nav": return this.navigate(d.path);
       case "dup": {
         const c = this.byId("categories", d.id);
-        this._copy = { name: `${c.name} ${this.t("(copy)")}`, icon: c.icon, overrides: { ...c.overrides }, notification_profile_id: c.notification_profile_id || NONE };
+        this._copy = { name: `${c.name} ${this.t("(copy)")}`, icon: c.icon, overrides: { ...c.overrides }, notification_profile_id: c.notification_profile_id || NONE, actions: [...(c.actions || [])] };
         this._draft = null;
         return this.navigate("categories/new");
       }

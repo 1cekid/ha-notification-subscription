@@ -55,6 +55,12 @@ lines = [
     "    notification_profile:",
     "      selector:",
     "        text:",
+    "    actions:",
+    "      selector:",
+    "        select:",
+    "          multiple: true",
+    "          custom_value: true",
+    "          options: []",
 ]
 for p in sorted(params.PARAMS, key=lambda q: q.key):
     lines += [f"    {p.key}:", "      selector:"]
@@ -93,6 +99,7 @@ for lang in ("en", "de"):
                     "category": fields["category"],
                     "message": fields["message"],
                     "notification_profile": fields["notification_profile"],
+                    "actions": fields["actions"],
                     **{p.key: option_text(p) for p in sorted(params.PARAMS, key=lambda q: q.key)},
                 },
             },

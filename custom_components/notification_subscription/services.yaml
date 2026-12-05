@@ -15,6 +15,12 @@ send:
     notification_profile:
       selector:
         text:
+    actions:
+      selector:
+        select:
+          multiple: true
+          custom_value: true
+          options: []
     alert_once:
       selector:
         boolean:

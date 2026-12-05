@@ -6,7 +6,7 @@ from typing import Any
 
 from .const import SUBSCRIBER_DEVICE, SUBSCRIBER_PERSON
 from .params import PARAM_BY_KEY, is_empty
-from .profiles import defaults, supports
+from .profiles import MAX_BUTTONS, defaults, supports
 
 
 def resolve_recipients(
@@ -65,3 +65,23 @@ def effective_params(
         if key in PARAM_BY_KEY and key not in effective and not is_empty(merged.get(key)) and merged.get(key) is not False
     )
     return effective, ignored
+
+
+def may_see(device: dict[str, Any], action: dict[str, Any]) -> bool:
+    """An action limited to persons/standalone devices is shown only to their devices."""
+    audience = action.get("visible_to") or []
+    if not audience:
+        return True
+    owner = device.get("person_id")
+    return owner in audience if owner else device["id"] in audience
+
+
+def select_buttons(
+    device: dict[str, Any], profile: dict[str, Any], actions: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Buttons for one device, in the given order: (shown, not allowed or unsupported, over the limit)."""
+    if not profile.get("actions"):
+        return [], list(actions), []
+    allowed = [a for a in actions if may_see(device, a)]
+    hidden = [a for a in actions if a not in allowed]
+    return allowed[:MAX_BUTTONS], hidden, allowed[MAX_BUTTONS:]

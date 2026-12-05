@@ -6,7 +6,7 @@ from homeassistant.components.event import EventEntity
 from homeassistant.core import callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .const import EVENT_CLEARED, EVENT_SENT, SIGNAL_NOTIFICATION, category_event_uid
+from .const import EVENT_ACTION, EVENT_CLEARED, EVENT_SENT, SIGNAL_NOTIFICATION, category_event_uid, SUBENTRY_CATEGORIES
 from .entity import CategoryEntity, track_new
 
 
@@ -17,12 +17,13 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         lambda cid: CategoryEvent(manager, cid),
         lambda: manager.store.categories.keys(),
         async_add_entities,
+        SUBENTRY_CATEGORIES,
     )
 
 
 class CategoryEvent(CategoryEntity, EventEntity):
     _attr_name = "Notification"
-    _attr_event_types = [EVENT_SENT, EVENT_CLEARED]
+    _attr_event_types = [EVENT_SENT, EVENT_CLEARED, EVENT_ACTION]
 
     def __init__(self, manager, category_id: str) -> None:
         super().__init__(manager, category_id)
@@ -40,7 +41,10 @@ class CategoryEvent(CategoryEntity, EventEntity):
     def _on_notification(self, payload: dict) -> None:
         if payload["category_id"] != self._category_id:
             return
-        attrs = {k: payload[k] for k in ("id", "message", "title", "tag") if payload.get(k) is not None}
+        if payload["type"] == EVENT_ACTION:
+            attrs = {k: v for k, v in payload.items() if k not in ("type", "category_id") and v is not None}
+        else:
+            attrs = {k: payload[k] for k in ("id", "message", "title", "tag") if payload.get(k) is not None}
         if "deliveries" in payload:
             attrs["devices"] = [d["device_name"] for d in payload["deliveries"] if d["status"] == "sent"]
         self._trigger_event(payload["type"], attrs)

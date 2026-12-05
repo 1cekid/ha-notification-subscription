@@ -5,7 +5,10 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+import voluptuous as vol
+
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
 
@@ -13,6 +16,7 @@ from .const import (
     DEFAULT_SETTINGS,
     LOG_LEVELS,
     MAX_ACTIVE,
+    MAX_BUTTONS_TRACKED,
     STORAGE_HISTORY_KEY,
     STORAGE_HISTORY_VERSION,
     STORAGE_KEY,
@@ -25,7 +29,8 @@ from .params import sanitize
 from .migrations import migrate
 from .profiles import normalize_profile, sanitize_profile, seed_notification_profiles, seed_profiles
 
-KINDS = ("category", "profile", "device", "notification_profile")
+KINDS = ("category", "profile", "device", "notification_profile", "action")
+ACTION_TYPES = ("event", "uri", "reply")
 
 
 class _MigratingStore(Store):
@@ -46,8 +51,10 @@ class NotificationStore:
         self.notification_profiles: dict[str, dict[str, Any]] = {}
         self.categories: dict[str, dict[str, Any]] = {}
         self.devices: dict[str, dict[str, Any]] = {}
+        self.actions: dict[str, dict[str, Any]] = {}
         self.subscriptions: dict[str, dict[str, Any]] = {}
         self.active: dict[str, dict[str, Any]] = {}
+        self.buttons: dict[str, dict[str, Any]] = {}  # token -> what one device received
         self.history: list[dict[str, Any]] = []
 
     # ---- load / save -------------------------------------------------------------
@@ -63,9 +70,12 @@ class NotificationStore:
             self.categories = data.get("categories", {})
             for cat in self.categories.values():
                 cat["overrides"] = sanitize(cat.get("overrides"))  # options removed from the catalog
+                cat.setdefault("actions", [])
             self.devices = data.get("devices", {})
+            self.actions = data.get("actions", {})
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
+            self.buttons = data.get("buttons", {})
         history = await self._history_store.async_load()
         self.history = (history or {}).get("items", [])
 
@@ -78,6 +88,7 @@ class NotificationStore:
             "icon": "mdi:bell",
             "overrides": {},
             "notification_profile_id": None,
+            "actions": [],
         }
 
     def _data(self) -> dict[str, Any]:
@@ -87,8 +98,10 @@ class NotificationStore:
             "notification_profiles": self.notification_profiles,
             "categories": self.categories,
             "devices": self.devices,
+            "actions": self.actions,
             "subscriptions": self.subscriptions,
             "active": self.active,
+            "buttons": self.buttons,
         }
 
     def schedule_save(self) -> None:
@@ -112,6 +125,7 @@ class NotificationStore:
             "profile": self.profiles,
             "device": self.devices,
             "notification_profile": self.notification_profiles,
+            "action": self.actions,
         }[kind]
 
     def upsert(self, kind: str, item: dict[str, Any]) -> dict[str, Any]:
@@ -132,6 +146,7 @@ class NotificationStore:
             "profile": self._fill_profile,
             "device": self._fill_device,
             "notification_profile": self._fill_notification_profile,
+            "action": self._fill_action,
         }[kind]
         fill(record, item)
         collection[item_id] = record
@@ -155,12 +170,38 @@ class NotificationStore:
         if np_id is not None and np_id not in self.notification_profiles:
             raise ValueError("unknown notification profile")
         record["notification_profile_id"] = np_id
+        actions = [a for a in dict.fromkeys(item.get("actions") or []) if a]
+        if unknown := [a for a in actions if a not in self.actions]:
+            raise ValueError(f"unknown actions: {', '.join(unknown)}")
+        record["actions"] = actions
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record.update(sanitize_profile(item, set(self.notification_profiles)))
 
     def _fill_notification_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell-cog")
+
+    def _fill_action(self, record: dict[str, Any], item: dict[str, Any]) -> None:
+        action_type = item.get("type") or "event"
+        if action_type not in ACTION_TYPES:
+            raise ValueError("invalid action type")
+        uri = str(item.get("uri") or "").strip()
+        if action_type == "uri" and not uri:
+            raise ValueError("uri is required")
+        ha_action = item.get("ha_action") or None
+        if ha_action is not None:
+            try:
+                cv.SCRIPT_SCHEMA(ha_action)
+            except vol.Invalid as err:
+                raise ValueError(f"invalid action: {err}") from err
+        is_uri = action_type == "uri"  # the app opens the URL itself and reports nothing back
+        record.update(
+            type=action_type,
+            uri=uri if is_uri else None,
+            clear=bool(item.get("clear")) and not is_uri,
+            ha_action=None if is_uri else ha_action,
+            visible_to=[str(x) for x in item.get("visible_to") or [] if x],
+        )
 
     def _fill_device(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         service = str(item.get("notify_service", "")).strip().removeprefix("notify.")
@@ -191,7 +232,12 @@ class NotificationStore:
                     cat["notification_profile_id"] = None
             for profile in self.profiles.values():
                 profile["notification_profiles"].pop(item_id, None)
+        if kind == "action":
+            for cat in self.categories.values():
+                if item_id in cat.get("actions", []):
+                    cat["actions"].remove(item_id)
         if kind == "device":
+            self.drop_buttons(lambda b: b["device_id"] == item_id)
             for nid, act in list(self.active.items()):
                 act["devices"].pop(item_id, None)
                 if not act["devices"]:
@@ -263,6 +309,14 @@ class NotificationStore:
             self.history.append(record)
             self.history = self.history[-size:]
             self.schedule_history_save()
+
+    def drop_buttons(self, predicate) -> None:
+        for token in [t for t, b in self.buttons.items() if predicate(b)]:
+            del self.buttons[token]
+
+    def trim_buttons(self) -> None:
+        while len(self.buttons) > MAX_BUTTONS_TRACKED:
+            del self.buttons[next(iter(self.buttons))]
 
     def trim_active(self) -> None:
         while len(self.active) > MAX_ACTIVE:

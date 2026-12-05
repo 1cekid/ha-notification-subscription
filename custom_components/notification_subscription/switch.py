@@ -7,7 +7,8 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 
-from .const import DOMAIN, SUBSCRIBER_PERSON
+from .const import DOMAIN, SUBSCRIBER_PERSON, SUBENTRY_SUBSCRIBERS
+from .devices import subscriber_identifier
 from .entity import NSEntity, track_new
 
 
@@ -18,6 +19,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         lambda key: SubscriptionSwitch(manager, key),
         lambda: manager.store.subscriptions.keys(),
         async_add_entities,
+        SUBENTRY_SUBSCRIBERS,
     )
 
 
@@ -30,7 +32,7 @@ class SubscriptionSwitch(NSEntity, SwitchEntity):
         self._attr_unique_id = f"sub_{key}"
         sub = manager.store.subscriptions[key]
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{sub['subscriber_type']}:{sub['subscriber_id']}")},
+            identifiers={(DOMAIN, subscriber_identifier(sub["subscriber_type"], sub["subscriber_id"]))},
             name=self._subscriber_name(sub),
         )
 

@@ -39,6 +39,7 @@ SEND_SCHEMA = vol.Schema(
         vol.Required("category"): cv.string,
         vol.Required("message"): cv.string,
         vol.Optional("notification_profile"): cv.string,
+        vol.Optional("actions"): vol.All(cv.ensure_list, [cv.string]),
         **{vol.Optional(p.key): _validator(p) for p in PARAMS},
     }
 )
@@ -66,6 +67,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             data.pop("message"),
             data,
             notification_profile=data.pop("notification_profile", None),
+            actions=data.pop("actions", None),
         )
         if not call.return_response:
             return None
@@ -88,7 +90,7 @@ def async_register_services(hass: HomeAssistant) -> None:
 
 
 async def async_setup_send_schema(hass: HomeAssistant, manager: NotificationManager) -> Callable[[], None]:
-    """Offer the configured notification profiles as choices of the send action; kept up to date."""
+    """Offer the configured notification profiles and actions as choices of the send action; kept up to date."""
     services = await hass.async_add_executor_job(load_yaml_dict, str(Path(__file__).parent / "services.yaml"))
 
     @callback
@@ -97,6 +99,10 @@ async def async_setup_send_schema(hass: HomeAssistant, manager: NotificationMana
         options = [{"value": np["id"], "label": np["name"]} for np in manager.store.notification_profiles.values()]
         description["fields"]["notification_profile"]["selector"] = {
             "select": {"mode": "dropdown", "custom_value": True, "options": options}
+        }
+        actions = [{"value": a["id"], "label": a["name"]} for a in manager.store.actions.values()]
+        description["fields"]["actions"]["selector"] = {
+            "select": {"mode": "dropdown", "multiple": True, "reorder": True, "custom_value": True, "options": actions}
         }
         async_set_service_schema(hass, DOMAIN, "send", description)
 

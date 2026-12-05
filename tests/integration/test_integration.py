@@ -3,7 +3,10 @@
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
+from homeassistant.core import callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 
 from custom_components.notification_subscription.const import DOMAIN, subscription_key
 from custom_components.notification_subscription.manager import get_manager
@@ -153,7 +156,8 @@ async def test_migrates_critical_option(hass, hass_storage):
     assert store.categories["door"]["overrides"] == {"ttl": 5}
     assert store.notification_profiles["critical"]["name"] == "Critical"
     await store.async_flush()
-    assert hass_storage[DOMAIN]["version"] == 2  # migrated once, stored as the current version
+    assert store.profiles["android"]["actions"] is True
+    assert hass_storage[DOMAIN]["version"] == 3  # migrated once, stored as the current version
 
 
 async def test_send_action_offers_notification_profiles(hass, setup):
@@ -387,3 +391,208 @@ async def test_resend_goes_only_to_the_device_that_dismissed(hass, setup):
     hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
     await hass.async_block_till_done()
     assert len(phone) == 1 and len(tablet) == 2
+
+
+# ---- device registry ---------------------------------------------------------------------
+
+
+def _our_devices(hass):
+    from homeassistant.helpers import device_registry as dr
+
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    return {ident for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id) for _, ident in d.identifiers}
+
+
+async def test_devices_of_deleted_category_and_subscriber_are_removed(hass, setup):
+    """Issue #5: deleting a category (or the last device of a subscriber) removes its HA device."""
+    manager, _, _ = setup
+    assert {"category:door", "device:" + next(d["id"] for d in manager.store.devices.values() if d["name"] == "TV")} <= _our_devices(hass)
+    await manager.async_delete("category", "door")
+    await hass.async_block_till_done()
+    assert "category:door" not in _our_devices(hass)
+    tv = next(d["id"] for d in manager.store.devices.values() if d["name"] == "TV")
+    await manager.async_delete("device", tv)
+    await hass.async_block_till_done()
+    assert f"device:{tv}" not in _our_devices(hass)
+    assert {"hub", "category:general", "person:person.anna"} <= _our_devices(hass)
+
+
+async def test_leftover_devices_removed_on_start_and_deletable(hass, setup):
+    from homeassistant.helpers import device_registry as dr
+    from custom_components.notification_subscription import async_remove_config_entry_device
+
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    registry = dr.async_get(hass)
+    stale = registry.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "category:old")})
+    hub = registry.async_get_device_by_identifier((DOMAIN, "hub"), entry.entry_id)
+    assert await async_remove_config_entry_device(hass, entry, stale)  # may be deleted in the UI
+    assert not await async_remove_config_entry_device(hass, entry, hub)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(stale.id) is None  # removed when loading
+
+
+async def test_devices_grouped_in_subentries(hass, setup):
+    """Issue #6: categories and subscribers are separate subentries on the integration page."""
+    from homeassistant.helpers import device_registry as dr
+
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    subentries = {s.unique_id: s.subentry_id for s in entry.subentries.values()}
+    assert set(subentries) == {"categories", "subscribers"}
+    registry = dr.async_get(hass)
+
+    def subentry_of(identifier):
+        return registry.async_get_device_by_identifier((DOMAIN, identifier), entry.entry_id).config_subentry_id
+
+    assert subentry_of("category:door") == subentries["categories"]
+    assert subentry_of("person:person.anna") == subentries["subscribers"]
+    assert subentry_of("hub") is None
+
+
+async def test_existing_devices_moved_into_subentries(hass, setup):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    dev_reg, ent_reg = dr.async_get(hass), er.async_get(hass)
+    old = dev_reg.async_get_device_by_identifier((DOMAIN, "category:general"), entry.entry_id)
+    target = next(s.subentry_id for s in entry.subentries.values() if s.unique_id == "categories")
+    # Simulate 0.4: entity and device without subentry.
+    event_id = ent_reg.async_get_entity_id("event", DOMAIN, "category_general_event")
+    ent_reg.async_update_entity(event_id, config_subentry_id=None)
+    dev_reg.async_update_device(old.id, new_config_subentry_id=None)
+    assert dev_reg.async_get(old.id).config_subentry_id is None
+    ent_reg.async_update_entity(event_id, name="My door event")  # user customization must survive
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert dev_reg.async_get(old.id).config_subentry_id == target
+    moved = ent_reg.async_get(event_id)
+    assert moved.config_subentry_id == target and moved.name == "My door event"
+
+
+async def test_deleted_subentry_is_recreated(hass, setup):
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    categories = next(s for s in entry.subentries.values() if s.unique_id == "categories")
+    hass.config_entries.async_remove_subentry(entry, categories.subentry_id)
+    await hass.async_block_till_done()
+    assert {s.unique_id for s in entry.subentries.values()} == {"categories", "subscribers"}
+    assert er.async_get(hass).async_get_entity_id("event", DOMAIN, "category_door_event")
+
+
+async def test_action_crud_and_validation(hass, setup):
+    manager, _, _ = setup
+    store = manager.store
+    action = store.upsert("action", {"name": "Open door", "type": "event", "clear": True,
+                                     "ha_action": [{"action": "light.turn_on"}], "visible_to": ["person.anna"]})
+    assert action["id"] == "open_door" and action["uri"] is None and action["clear"] is True
+    with pytest.raises(ValueError, match="uri"):
+        store.upsert("action", {"name": "Camera", "type": "uri"})
+    with pytest.raises(ValueError, match="invalid action"):
+        store.upsert("action", {"name": "Broken", "ha_action": [{"no_such_key": 1}]})
+    with pytest.raises(ValueError, match="type"):
+        store.upsert("action", {"name": "Odd", "type": "sms"})
+    store.categories["door"]["actions"] = ["open_door"]
+    store.delete("action", "open_door")
+    assert store.categories["door"]["actions"] == []
+
+
+def _actions(store, *specs):
+    return [store.upsert("action", spec)["id"] for spec in specs]
+
+
+async def test_send_with_category_actions_filtered_and_limited(hass, setup):
+    manager, phone, tv = setup
+    store = manager.store
+    tv_id = next(d["id"] for d in store.devices.values() if d["name"] == "TV")
+    ids = _actions(
+        store,
+        {"name": "Open", "clear": True},
+        {"name": "Admin only", "visible_to": ["person.bob"]},
+        {"name": "Camera", "type": "uri", "uri": "/lovelace/cam"},
+        {"name": "Answer", "type": "reply"},
+        {"name": "Snooze"},
+    )
+    store.categories["door"]["actions"] = ids
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    manager.async_set_subscription(subscription_key("door", "device", tv_id), True)
+    result = await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Bell"}, blocking=True, return_response=True)
+    buttons = phone[0].data["data"]["actions"]
+    assert [b["title"] for b in buttons] == ["Open", "Camera", "Answer"]
+    assert buttons[1] == {"action": "URI", "title": "Camera", "uri": "/lovelace/cam"}
+    assert buttons[2]["behavior"] == "textInput" and buttons[0]["action"].startswith("NS_")
+    assert phone[0].data["data"]["tag"].startswith("ns-door-")  # 'clear everywhere' needs the tag
+    pixel, tv_delivery = sorted(result["deliveries"], key=lambda d: d["device_name"])
+    assert "Admin only" in pixel["detail"] and "limit of 3: Snooze" in pixel["detail"]
+    assert "actions" not in tv[0].data.get("data", {}) and "actions not shown" in tv_delivery["detail"]
+    # URL buttons report nothing back, so only the other two are tracked
+    assert len(store.buttons) == 2
+
+
+async def test_actions_of_call_replace_category(hass, setup):
+    manager, phone, _ = setup
+    store = manager.store
+    store.categories["door"]["actions"] = _actions(store, {"name": "Open"}, {"name": "Snooze"})
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": ["snooze", "Open"]}, blocking=True)
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": []}, blocking=True)
+    assert "actions" not in phone[-1].data["data"]
+    with pytest.raises(ServiceValidationError, match="Unknown action"):
+        await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": ["nope"]}, blocking=True)
+
+
+async def test_send_action_offers_actions_in_order(hass, setup):
+    manager, _, _ = setup
+    _actions(manager.store, {"name": "Open"})
+    manager.async_changed()
+    from homeassistant.helpers.service import SERVICE_DESCRIPTION_CACHE
+
+    selector = hass.data[SERVICE_DESCRIPTION_CACHE][(DOMAIN, "send")]["fields"]["actions"]["selector"]["select"]
+    assert selector["reorder"] and selector["multiple"] and selector["options"] == [{"value": "open", "label": "Open"}]
+
+
+async def _send_with_button(hass, manager, phone, **action):
+    store = manager.store
+    store.devices[next(iter(store.devices))]["ha_device_id"] = "ha-pixel"
+    action_id = store.upsert("action", {"name": "Open", **action})["id"]
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Bell", "actions": [action_id]}, blocking=True)
+    return phone[-1].data["data"]["actions"][0]["action"]
+
+
+async def test_tapping_a_button_fires_event_runs_action_and_clears(hass, setup):
+    manager, phone, _ = setup
+    calls = async_mock_service(hass, "test", "opened")
+    key = await _send_with_button(hass, manager, phone, type="reply", clear=True, ha_action=[
+        {"action": "test.opened", "data": {"who": "{{ person }}", "text": "{{ reply_text }}", "msg": "{{ message }}"}}])
+    tag = phone[-1].data["data"]["tag"]
+    event_id = er.async_get(hass).async_get_entity_id("event", DOMAIN, "category_door_event")
+    fired = []
+    async_track_state_change_event(hass, event_id, callback(lambda ev: fired.append(ev.data["new_state"])))
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "tag": tag, "reply_text": "on my way", "device_id": "ha-pixel"})
+    await hass.async_block_till_done()
+    assert [x.attributes["event_type"] for x in fired] == ["action", "cleared"]
+    state = fired[0]
+    assert state.attributes["action"] == "open" and state.attributes["person"] == "person.anna"
+    assert state.attributes["reply_text"] == "on my way" and state.attributes["device"] == "Pixel"
+    assert calls[0].data == {"who": "person.anna", "text": "on my way", "msg": "Bell"}
+    assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}
+    assert not manager.store.active and not manager.store.buttons
+
+
+async def test_foreign_or_unknown_buttons_are_rejected(hass, setup, caplog):
+    manager, phone, _ = setup
+    calls = async_mock_service(hass, "test", "opened")
+    key = await _send_with_button(hass, manager, phone, ha_action=[{"action": "test.opened"}])
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "someone-else"})
+    hass.bus.async_fire("mobile_app_notification_action", {"action": "NS_guessed"})
+    hass.bus.async_fire("mobile_app_notification_action", {"action": "OTHER_INTEGRATION"})
+    await hass.async_block_till_done()
+    assert not calls
+    assert "reported by another device" in caplog.text and "unknown or expired action button NS_guessed" in caplog.text
+    assert "OTHER_INTEGRATION" not in caplog.text
+    # permission withdrawn after sending
+    manager.store.actions["open"]["visible_to"] = ["person.bob"]
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "ha-pixel"})
+    await hass.async_block_till_done()
+    assert not calls and "may no longer use it" in caplog.text

@@ -106,7 +106,7 @@ def test_migrate_v1_presets_and_critical_of_0_2():
     up = data["profiles"]["android"]
     assert up["notification_profiles"] == {"critical": {"channel": "alarm_stream", "ttl": 0}}
     assert "presets" not in up and "critical" not in up["options"]
-    assert data["categories"]["door"] == {"id": "door", "overrides": {"ttl": 5}, "notification_profile_id": "critical"}
+    assert data["categories"]["door"] == {"id": "door", "overrides": {"ttl": 5}, "notification_profile_id": "critical", "actions": []}
     assert data["categories"]["info"]["notification_profile_id"] is None
 
 
@@ -117,12 +117,19 @@ def test_migrate_v1_data_of_0_3_is_unchanged():
         "notification_profiles": {"critical": {"id": "critical", "name": "Kritisch", "icon": "mdi:alert"}},
         "categories": {"door": {"id": "door", "overrides": {"ttl": 5}, "notification_profile_id": "critical"}},
     }
-    assert migrations.migrate(1, copy.deepcopy(current)) == current
+    assert migrations.migrate(1, copy.deepcopy(current)) == migrations.migrate(2, copy.deepcopy(current))
+
+
+def test_migrate_v2_adds_action_buttons():
+    old = {"profiles": {"android": {"id": "android"}, "tv": {"id": "tv"}}, "categories": {"door": {"id": "door"}}}
+    data = migrations.migrate(2, old)
+    assert data["profiles"]["android"]["actions"] is True and data["profiles"]["tv"]["actions"] is False
+    assert data["categories"]["door"]["actions"] == [] and data["actions"] == {}
 
 
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
-    assert migrations.migrate(2, data) is data
+    assert migrations.migrate(3, data) is data
 
 
 def test_normalize_profile_follows_the_catalog():
@@ -155,3 +162,15 @@ def test_every_option_in_exactly_one_group():
     grouped = [key for _, keys in params.GROUPS for key in keys]
     assert sorted(grouped) == sorted(p.key for p in params.PARAMS)
     assert len(grouped) == len(set(grouped))
+
+
+def test_select_buttons_visibility_order_and_limit():
+    anna_phone = {"id": "p1", "person_id": "person.anna"}
+    tv = {"id": "tv", "person_id": None}
+    actions = [{"name": n, "visible_to": v} for n, v in
+               (("a", []), ("parents", ["person.bob"]), ("tv only", ["tv"]), ("b", []), ("c", []), ("d", []))]
+    shown, hidden, over = resolver.select_buttons(anna_phone, {"actions": True}, actions)
+    assert [a["name"] for a in shown] == ["a", "b", "c"] and [a["name"] for a in over] == ["d"]
+    assert [a["name"] for a in hidden] == ["parents", "tv only"]
+    assert [a["name"] for a in resolver.select_buttons(tv, {"actions": True}, actions)[0]] == ["a", "tv only", "b"]
+    assert resolver.select_buttons(tv, {"actions": False}, actions) == ([], actions, [])

@@ -9,11 +9,12 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN, SIGNAL_CHANGED
+from .devices import HUB, category_identifier
 from .manager import NotificationManager
 
 
 def hub_device() -> DeviceInfo:
-    return DeviceInfo(identifiers={(DOMAIN, "hub")}, name="Notification Subscription")
+    return DeviceInfo(identifiers={(DOMAIN, HUB)}, name="Notification Subscription")
 
 
 class NSEntity(Entity):
@@ -46,7 +47,7 @@ class CategoryEntity(NSEntity):
         super().__init__(manager)
         self._category_id = category_id
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"category:{category_id}")},
+            identifiers={(DOMAIN, category_identifier(category_id))},
             name=f"Category {manager.store.categories[category_id]['name']}",
         )
 
@@ -59,8 +60,11 @@ class CategoryEntity(NSEntity):
 
 
 @callback
-def track_new(hass, entry, manager, factory, keys, async_add_entities) -> None:
-    """Add entities for new keys now and whenever the configuration changes."""
+def track_new(hass, entry, manager, factory, keys, async_add_entities, subentry: str) -> None:
+    """Add entities for new keys now and whenever the configuration changes.
+
+    The entities (and so their devices) belong to the given config subentry.
+    """
     known: set[str] = set()
 
     @callback
@@ -70,7 +74,7 @@ def track_new(hass, entry, manager, factory, keys, async_add_entities) -> None:
         new = sorted(current - known)
         known.update(new)
         if new:
-            async_add_entities([factory(key) for key in new])
+            async_add_entities([factory(key) for key in new], config_subentry_id=manager.subentry_ids[subentry])
 
     _add()
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CHANGED, _add))

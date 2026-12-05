@@ -78,7 +78,28 @@
     "Time": "Zeit",
     "TTS placeholder (message)": "TTS-Platzhalter (Nachricht)",
     "What can be notified, with option overrides": "Worüber benachrichtigt wird, mit Überschreibungen",
-    "Who receives which category": "Wer welche Kategorie erhält"
+    "Who receives which category": "Wer welche Kategorie erhält",
+    "Actions": "Aktionen",
+    "Button text": "Button-Text",
+    "Buttons in notifications and what they do": "Buttons in Benachrichtigungen und was sie auslösen",
+    "Buttons shown in notifications. Categories choose their default buttons; a call can choose others.": "Buttons in Benachrichtigungen. Kategorien legen ihre Standard-Buttons fest; ein Aufruf kann andere wählen.",
+    "Clear everywhere afterwards": "Danach überall entfernen",
+    "Clears everywhere": "Entfernt überall",
+    "Empty = everyone.": "Leer = alle.",
+    "Everyone": "Alle",
+    "Home Assistant action": "Home-Assistant-Aktion",
+    "New action": "Neue Aktion",
+    "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.": "Läuft, nachdem der Button getippt wurde. Variablen: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.",
+    "Type": "Typ",
+    "URL": "URL",
+    "Visible to": "Sichtbar für",
+    "Event": "Ereignis",
+    "Open URL": "URL öffnen",
+    "Text reply": "Textantwort",
+    "Action buttons": "Action-Buttons",
+    "Android companion app format, at most 3 per notification.": "Format der Android-Companion-App, höchstens 3 je Benachrichtigung.",
+    "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Standard-Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf.",
+    "The app opens the URL itself and does not report the tap, so nothing else can run.": "Die App öffnet die URL selbst und meldet das Tippen nicht; deshalb kann nichts weiter ausgeführt werden."
   },
   "options": {
     "persistent": {
@@ -245,6 +266,10 @@
         "name": "Benachrichtigungsprofil",
         "description": "Benannter Satz von Optionen wie „Kritisch“, je Geräteprofil umgesetzt (Admin-Panel). Ersetzt das Benachrichtigungsprofil der Kategorie. ID oder Name."
       },
+      "actions": {
+        "name": "Aktionen",
+        "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen der Kategorie; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
+      },
       "clear_category": {
         "name": "Kategorie",
         "description": "Kategorien, die auf allen Geräten gelöscht werden. Erlaubt Kategorie-Entitäten, eine Home-Assistant-Gruppe davon oder IDs/Namen."
@@ -253,6 +278,10 @@
         "name": "Tag",
         "description": "Nur Nachrichten mit diesem Tag löschen."
       }
+    },
+    "subentries": {
+      "categories": "Kategorien",
+      "subscribers": "Abonnenten"
     }
   }
 }

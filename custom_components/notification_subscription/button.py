@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
 
+from .const import SUBENTRY_CATEGORIES
 from .entity import CategoryEntity, track_new
 
 
@@ -14,6 +15,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         lambda cid: CategoryClearButton(manager, cid),
         lambda: manager.store.categories.keys(),
         async_add_entities,
+        SUBENTRY_CATEGORIES,
     )
 
 

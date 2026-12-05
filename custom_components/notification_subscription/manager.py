@@ -7,28 +7,35 @@ import logging
 import uuid
 from typing import Any
 
+import voluptuous as vol
+
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.script import SCRIPT_MODE_PARALLEL, Script, async_validate_actions_config
 from homeassistant.util import dt as dt_util
 
 from .const import (
     DOMAIN,
+    EVENT_ACTION,
     EVENT_CLEARED,
+    EVENT_MOBILE_ACTION,
     EVENT_MOBILE_CLEARED,
     EVENT_SENT,
     SIGNAL_CHANGED,
     SIGNAL_NOTIFICATION,
+    BUTTON_PREFIX,
     STATUS_FAILED,
     STATUS_SENT,
     category_id_from_uid,
 )
 from .params import sanitize
-from .profiles import build_clear, build_payload, can_clear, can_resend
-from .resolver import effective_params, resolve_recipients
+from .profiles import MAX_BUTTONS, build_buttons, build_clear, build_payload, can_clear, can_resend
+from .resolver import effective_params, may_see, resolve_recipients, select_buttons
 from .store import NotificationStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,6 +60,7 @@ class NotificationManager:
         self.store = store
         self._unsub: list[CALLBACK_TYPE] = []
         self._timers: dict[str, CALLBACK_TYPE] = {}
+        self.subentry_ids: dict[str, str] = {}  # SUBENTRY_* -> config subentry id
 
     # ---- lifecycle ---------------------------------------------------------------
 
@@ -60,6 +68,7 @@ class NotificationManager:
         self.apply_log_level()
         self.store.sync_subscriptions()
         self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_CLEARED, self._handle_cleared))
+        self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_ACTION, self._handle_action))
         for nid, act in self.store.active.items():
             self._schedule_auto_clear(nid, act)
 
@@ -130,6 +139,22 @@ class NotificationManager:
                 return np
         raise ServiceValidationError(f"Unknown notification profile: {ref}")
 
+    def resolve_actions(self, refs: list[str]) -> list[dict[str, Any]]:
+        """Accept action ids or names, keeping their order; duplicates are dropped."""
+        result: list[dict[str, Any]] = []
+        for ref in refs:
+            ref = str(ref).strip()
+            if not ref:
+                continue
+            action = self.store.actions.get(ref) or next(
+                (a for a in self.store.actions.values() if a["name"].casefold() == ref.casefold()), None
+            )
+            if action is None:
+                raise ServiceValidationError(f"Unknown action: {ref}")
+            if action not in result:
+                result.append(action)
+        return result
+
     def expand_categories(self, refs: list[str]) -> list[dict[str, Any]]:
         """Like resolve_category, additionally expanding Home Assistant group helpers."""
         result: dict[str, dict[str, Any]] = {}
@@ -150,17 +175,22 @@ class NotificationManager:
         params: dict[str, Any],
         only_device: str | None = None,
         notification_profile: str | None = None,
+        actions: list[str] | None = None,
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
-        The notification profile of the call replaces the category's default one; None = use the
-        category's, "" = none.
+        The notification profile and the actions of the call replace the category's defaults;
+        None = use the category's, "" / [] = none.
         """
         cat = self.resolve_category(category_ref)
         if notification_profile is None:
             notification_profile = cat.get("notification_profile_id")
         np = self.resolve_notification_profile(notification_profile)
         np_id = np["id"] if np else None
+        if actions is None:
+            chosen = [self.store.actions[a] for a in cat.get("actions", []) if a in self.store.actions]
+        else:
+            chosen = self.resolve_actions(actions)
         call_params = sanitize(params)
         nid = uuid.uuid4().hex[:12]
         generated_tag = f"ns-{cat['id']}-{nid}"
@@ -197,26 +227,57 @@ class NotificationManager:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
             effective, ignored = effective_params(profile, cat["overrides"], call_params, np_id)
+            shown, hidden, over = select_buttons(device, profile, chosen)
             clearable = can_clear(profile)
-            needs_tag = clearable and (effective.get("persistent") or effective.get("auto_clear"))
+            # 'Clear everywhere' needs the message tracked by tag, like persistent and auto clear.
+            needs_tag = clearable and (
+                effective.get("persistent") or effective.get("auto_clear") or any(a["clear"] for a in shown)
+            )
             tag = effective.get("tag") or (generated_tag if needs_tag else None)
             if tag and clearable:
                 effective["tag"] = tag
             payload = build_payload(profile, effective, message)
+            buttons = [(f"{BUTTON_PREFIX}{uuid.uuid4().hex[:16]}", a) for a in shown]
+            if buttons:
+                payload.setdefault("data", {})["actions"] = build_buttons(buttons)
+            notes = []
+            if ignored:
+                notes.append(f"ignored unsupported: {', '.join(ignored)}")
+                self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
+            if hidden:
+                notes.append(f"actions not shown: {', '.join(a['name'] for a in hidden)}")
+                self._log("info", "'%s' does not show actions (not allowed or unsupported): %s",
+                          device["name"], ", ".join(a["name"] for a in hidden))
+            if over:
+                notes.append(f"actions over the limit of {MAX_BUTTONS}: {', '.join(a['name'] for a in over)}")
+                self._log("info", "'%s' shows only %d actions; dropped: %s",
+                          device["name"], MAX_BUTTONS, ", ".join(a["name"] for a in over))
             delivery = {
                 "device_id": device["id"],
                 "device_name": device["name"],
                 "status": STATUS_SENT,
-                "detail": f"ignored unsupported: {', '.join(ignored)}" if ignored else "",
+                "detail": "; ".join(notes),
+                "actions": [a["name"] for a in shown],
             }
-            if ignored:
-                self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
+            for key, action in buttons:
+                if action["type"] != "uri":  # the app reports nothing back for URL buttons
+                    self.store.buttons[key.removeprefix(BUTTON_PREFIX)] = {
+                        "notification_id": nid,
+                        "device_id": device["id"],
+                        "action_id": action["id"],
+                        "category_id": cat["id"],
+                        "tag": tag if clearable else None,
+                        "message": message,
+                        "title": call_params.get("title"),
+                    }
             jobs.append((device, profile, effective, tag if clearable else None, payload, delivery))
 
         await asyncio.gather(*(self._async_deliver(device, payload, delivery) for device, _, _, _, payload, delivery in jobs))
 
         for device, profile, effective, tag, payload, delivery in jobs:
             record["deliveries"].append(delivery)
+            if delivery["status"] != STATUS_SENT:
+                self.store.drop_buttons(lambda b: b["notification_id"] == nid and b["device_id"] == device["id"])
             if delivery["status"] == STATUS_SENT and tag:
                 record["tag"] = active["tag"] = tag
                 active["devices"][device["id"]] = {
@@ -237,6 +298,7 @@ class NotificationManager:
             self.store.active[nid] = active
             self.store.trim_active()
             self._schedule_auto_clear(nid, active)
+        self.store.trim_buttons()
         self.store.add_history(record)
         self.store.schedule_save()
         async_dispatcher_send(self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_SENT, **record})
@@ -273,6 +335,7 @@ class NotificationManager:
             # Remove first: the app may report the clearing as a swipe-away; we must not re-send then.
             del self.store.active[nid]
             self._cancel_timer(nid)
+            self.store.drop_buttons(lambda b: b["notification_id"] == nid)
             for dev_id, info in act["devices"].items():
                 device = self.store.devices.get(dev_id)
                 profile = self.store.profiles.get(device["profile_id"]) if device else None
@@ -342,6 +405,67 @@ class NotificationManager:
             await self.hass.services.async_call("notify", info["service"], info["payload"], blocking=True)
         except HomeAssistantError as err:
             self._log("error", "Re-sending to '%s' failed: %s", name, err)
+
+    # ---- action buttons ------------------------------------------------------------
+
+    @callback
+    def _handle_action(self, event: Event) -> None:
+        """A button was tapped. Only buttons this very device received for this message are accepted."""
+        key = str(event.data.get("action") or "")
+        if not key.startswith(BUTTON_PREFIX):
+            return  # not one of ours
+        button = self.store.buttons.get(key.removeprefix(BUTTON_PREFIX))
+        if button is None:
+            self._log("error", "Rejected unknown or expired action button %s", key)
+            return
+        device = self.store.devices.get(button["device_id"])
+        action = self.store.actions.get(button["action_id"])
+        if device is None or action is None:
+            self._log("error", "Rejected action button %s: its device or action no longer exists", key)
+            return
+        reporter = event.data.get("device_id")
+        if reporter and device.get("ha_device_id") and reporter != device["ha_device_id"]:
+            self._log("error", "Rejected action '%s': reported by another device than '%s'", action["name"], device["name"])
+            return
+        if not may_see(device, action):
+            self._log("error", "Rejected action '%s': '%s' may no longer use it", action["name"], device["name"])
+            return
+        variables = {
+            "action": action["id"],
+            "action_name": action["name"],
+            "notification_id": button["notification_id"],
+            "category": button["category_id"],
+            "person": device.get("person_id"),
+            "device": device["name"],
+            "device_id": device["id"],
+            "tag": button["tag"],
+            "reply_text": event.data.get("reply_text"),
+            "message": button["message"],
+            "title": button["title"],
+        }
+        self._log("info", "Action '%s' tapped on '%s'", action["name"], device["name"])
+        async_dispatcher_send(
+            self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_ACTION, "category_id": button["category_id"], **variables}
+        )
+        if action.get("ha_action"):
+            self.hass.async_create_task(
+                self._async_run_action(action, variables, event.context), f"{DOMAIN} action {action['id']}"
+            )
+        if action.get("clear"):
+            self.hass.async_create_task(
+                self.async_clear(notification_id=button["notification_id"]), f"{DOMAIN} clear after action"
+            )
+
+    async def _async_run_action(self, action: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
+        try:
+            sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(action["ha_action"]))
+            script = Script(
+                self.hass, sequence, f"Notification action {action['name']}", DOMAIN,
+                script_mode=SCRIPT_MODE_PARALLEL, logger=_LOGGER,
+            )
+            await script.async_run(variables, context)
+        except (vol.Invalid, HomeAssistantError) as err:
+            self._log("error", "Action '%s' failed: %s", action["name"], err)
 
     # ---- subscriptions (used by switches and websocket API) ----------------------
 

@@ -1,6 +1,6 @@
 # Notification Subscription (Home Assistant)
 
-Category-based notifications with subscriptions per person or standalone device. **Draft v0.4** – a new build; Ticker only served as inspiration.
+Category-based notifications with subscriptions per person or standalone device. **Draft v0.5** – a new build; Ticker only served as inspiration.
 
 ## Installation
 Copy `custom_components/notification_subscription` to `config/custom_components/` (or add this repository to HACS as a custom repository), restart Home Assistant and add the integration. The sidebar then shows **Notifications** (admins only).
@@ -9,9 +9,10 @@ Copy `custom_components/notification_subscription` to `config/custom_components/
 1. **Device profiles** describe a device type: per option whether it is supported, the field it is sent in and its default. Shipped: Android, LG TV.
 2. **Notification profiles** are named option sets such as *Critical*. Each device profile decides what a notification profile means for its devices (e.g. Android: alarm channel, high priority, TTL 0) or leaves it out.
 3. **Devices**: notify action, device profile and optionally an owner (person). Companion app devices are suggested.
-4. **Categories**, optionally with option overrides and a default notification profile.
-5. **Subscriptions**: one switch (`switch.*`) per person/standalone device and category.
-6. Automations send to **one** category:
+4. **Actions**: buttons in notifications (event, open URL, text reply), optionally limited to some persons/standalone devices, with an optional Home Assistant action and "clear everywhere afterwards".
+5. **Categories**, optionally with option overrides, a default notification profile and default actions.
+6. **Subscriptions**: one switch (`switch.*`) per person/standalone device and category.
+7. Automations send to **one** category:
 
 ```yaml
 action: notification_subscription.send
@@ -22,9 +23,12 @@ data:
   notification_profile: "{{ 'critical' if is_state('alarm_control_panel.home', 'armed_away') else '' }}"
   persistent: true
   tag: door
+  actions: [open_door, camera]   # replaces the category's actions; [] = none
 ```
 
 Order of option values: device profile default < category < notification profile < call. Leaving out `notification_profile` uses the category's default; an empty value sends without one.
+
+Action buttons: each device gets the actions it may see, in the given order, at most 3 (Android); the rest is noted in the history. A tap fires `action` on the category's notification entity (with `action`, `person`, `device`, `tag`, `reply_text` …), then runs the action's Home Assistant action with the same values as variables. URL buttons only open the URL (the app reports nothing back).
 
 `notification_subscription.clear` removes the messages of one or more categories (also as a Home Assistant group) from all devices; every category also has a **Clear** button.
 
@@ -32,9 +36,11 @@ Order of option values: device profile default < category < notification profile
 | Entity | Purpose |
 |---|---|
 | `switch` per subscriber × category | Subscription toggle |
-| `event` per category ("Notification") | Category choice in actions; fires `sent`/`cleared` (automation trigger) |
+| `event` per category ("Notification") | Category choice in actions; fires `sent`/`cleared`/`action` (automation trigger) |
 | `button` per category ("Clear") | Remove the category's messages everywhere |
 | `sensor` Last notification / Active notifications | Status |
+
+On the integration page, category devices are grouped under *Categories* and subscriber devices under *Subscribers* (config subentries, named in the server language). Devices of deleted categories or subscribers are removed.
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

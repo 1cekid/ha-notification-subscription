@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from types import MappingProxyType
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from .const import DOMAIN, PANEL_URL_PATH, STATIC_URL
+from .const import DOMAIN, PANEL_URL_PATH, STATIC_URL, SUBENTRY_CATEGORIES, SUBENTRY_SUBSCRIBERS
+from .devices import async_move_devices_to_subentries, async_setup_device_cleanup, is_obsolete, wanted_identifiers
 from .manager import NotificationManager
 from .services import async_register_services, async_setup_send_schema
 from .store import NotificationStore
@@ -34,6 +38,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager = NotificationManager(hass, store)
     await manager.async_start()
     entry.runtime_data = manager
+    manager.subentry_ids = await _async_ensure_subentries(hass, entry)
+    async_move_devices_to_subentries(hass, entry, manager.subentry_ids)
+    entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
     entry.async_on_unload(await async_setup_send_schema(hass, manager))
 
     await hass.http.async_register_static_paths(
@@ -50,7 +57,43 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         require_admin=True,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_setup_device_cleanup(hass, entry, manager)
     return True
+
+
+def _subentry_titles(language: str) -> dict[str, str]:
+    folder = Path(__file__).parent / "frontend" / "i18n"
+    path = folder / f"{language.split('-')[0]}.json"
+    if not path.exists():
+        path = folder / "en.json"
+    return json.loads(path.read_text(encoding="utf-8"))["integration"]["subentries"]
+
+
+async def _async_entry_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """A grouping subentry was deleted in the UI: reload, which creates it again."""
+    present = {s.unique_id for s in entry.subentries.values()}
+    if not {SUBENTRY_CATEGORIES, SUBENTRY_SUBSCRIBERS} <= present:
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+async def _async_ensure_subentries(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, str]:
+    """Create the subentries that group the devices (categories, subscribers) if missing."""
+    titles = await hass.async_add_executor_job(_subentry_titles, hass.config.language)
+    ids = {}
+    for key in (SUBENTRY_CATEGORIES, SUBENTRY_SUBSCRIBERS):
+        subentry = next((s for s in entry.subentries.values() if s.unique_id == key), None)
+        if subentry is None:
+            subentry = ConfigSubentry(data=MappingProxyType({}), subentry_type=key, title=titles[key], unique_id=key)
+            hass.config_entries.async_add_subentry(entry, subentry)
+        elif subentry.title != titles[key]:  # Home Assistant's language changed
+            hass.config_entries.async_update_subentry(entry, subentry, title=titles[key])
+        ids[key] = subentry.subentry_id
+    return ids
+
+
+async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEntry, device: DeviceEntry) -> bool:
+    """Allow deleting a device in the UI only when its category or subscriber no longer exists."""
+    return is_obsolete(device, wanted_identifiers(entry.runtime_data))
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

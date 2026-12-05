@@ -605,9 +605,11 @@ class NotificationSubscriptionPanel extends HTMLElement {
     if (d.form === "main") {
       const typeChanged = "type" in value && value.type !== this._draft.type;
       Object.assign(this._draft, value);
+      el.data = { ...this._draft }; // controlled element: keep it on the new value when hass updates
       if (typeChanged) this._render();
     } else if (d.field) {
       this._draft[d.field] = value;
+      el.value = value;
     } else if (d.add) {
       if (!value) return;
       const p = this.param(value);
@@ -615,11 +617,13 @@ class NotificationSubscriptionPanel extends HTMLElement {
       this._render();
     } else if (d.bag) {
       this._bag(d.bag)[d.key] = value;
+      el.value = value;
     } else if (d.opt) {
       const p = this.param(d.opt);
       let v = value;
       if (d.part === "default") v = v === "" || v === undefined ? null : p.type === "bool" ? v === "true" : v;
       this._draft.options[d.opt][d.part] = v;
+      el.value = value;
     }
     ev.stopPropagation();
   }

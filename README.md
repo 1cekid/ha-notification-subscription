@@ -1,6 +1,6 @@
 # Notification Subscription (Home Assistant)
 
-Category-based notifications with subscriptions per person or standalone device. **Draft v0.5** – a new build; Ticker only served as inspiration.
+Category-based notifications with subscriptions per person or standalone device.
 
 ## Installation
 Copy `custom_components/notification_subscription` to `config/custom_components/` (or add this repository to HACS as a custom repository), restart Home Assistant and add the integration. The sidebar then shows **Notifications** (admins only).

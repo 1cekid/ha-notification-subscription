@@ -8,6 +8,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 
 from .const import DOMAIN, SUBSCRIBER_PERSON
+from .devices import subscriber_identifier
 from .entity import NSEntity, track_new
 
 
@@ -30,7 +31,7 @@ class SubscriptionSwitch(NSEntity, SwitchEntity):
         self._attr_unique_id = f"sub_{key}"
         sub = manager.store.subscriptions[key]
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{sub['subscriber_type']}:{sub['subscriber_id']}")},
+            identifiers={(DOMAIN, subscriber_identifier(sub["subscriber_type"], sub["subscriber_id"]))},
             name=self._subscriber_name(sub),
         )
 

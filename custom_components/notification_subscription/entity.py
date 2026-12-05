@@ -9,11 +9,12 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN, SIGNAL_CHANGED
+from .devices import HUB, category_identifier
 from .manager import NotificationManager
 
 
 def hub_device() -> DeviceInfo:
-    return DeviceInfo(identifiers={(DOMAIN, "hub")}, name="Notification Subscription")
+    return DeviceInfo(identifiers={(DOMAIN, HUB)}, name="Notification Subscription")
 
 
 class NSEntity(Entity):
@@ -46,7 +47,7 @@ class CategoryEntity(NSEntity):
         super().__init__(manager)
         self._category_id = category_id
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"category:{category_id}")},
+            identifiers={(DOMAIN, category_identifier(category_id))},
             name=f"Category {manager.store.categories[category_id]['name']}",
         )
 

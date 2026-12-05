@@ -387,3 +387,42 @@ async def test_resend_goes_only_to_the_device_that_dismissed(hass, setup):
     hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
     await hass.async_block_till_done()
     assert len(phone) == 1 and len(tablet) == 2
+
+
+# ---- device registry ---------------------------------------------------------------------
+
+
+def _our_devices(hass):
+    from homeassistant.helpers import device_registry as dr
+
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    return {ident for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id) for _, ident in d.identifiers}
+
+
+async def test_devices_of_deleted_category_and_subscriber_are_removed(hass, setup):
+    """Issue #5: deleting a category (or the last device of a subscriber) removes its HA device."""
+    manager, _, _ = setup
+    assert {"category:door", "device:" + next(d["id"] for d in manager.store.devices.values() if d["name"] == "TV")} <= _our_devices(hass)
+    await manager.async_delete("category", "door")
+    await hass.async_block_till_done()
+    assert "category:door" not in _our_devices(hass)
+    tv = next(d["id"] for d in manager.store.devices.values() if d["name"] == "TV")
+    await manager.async_delete("device", tv)
+    await hass.async_block_till_done()
+    assert f"device:{tv}" not in _our_devices(hass)
+    assert {"hub", "category:general", "person:person.anna"} <= _our_devices(hass)
+
+
+async def test_leftover_devices_removed_on_start_and_deletable(hass, setup):
+    from homeassistant.helpers import device_registry as dr
+    from custom_components.notification_subscription import async_remove_config_entry_device
+
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    registry = dr.async_get(hass)
+    stale = registry.async_get_or_create(config_entry_id=entry.entry_id, identifiers={(DOMAIN, "category:old")})
+    hub = registry.async_get_device(identifiers={(DOMAIN, "hub")})
+    assert await async_remove_config_entry_device(hass, entry, stale)  # may be deleted in the UI
+    assert not await async_remove_config_entry_device(hass, entry, hub)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(stale.id) is None  # removed when loading

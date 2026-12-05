@@ -9,10 +9,12 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN, PANEL_URL_PATH, STATIC_URL
+from .devices import async_setup_device_cleanup, is_obsolete, wanted_identifiers
 from .manager import NotificationManager
 from .services import async_register_services, async_setup_send_schema
 from .store import NotificationStore
@@ -50,7 +52,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         require_admin=True,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_setup_device_cleanup(hass, entry, manager)
     return True
+
+
+async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEntry, device: DeviceEntry) -> bool:
+    """Allow deleting a device in the UI only when its category or subscriber no longer exists."""
+    return is_obsolete(device, wanted_identifiers(entry.runtime_data))
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

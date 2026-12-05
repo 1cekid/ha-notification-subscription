@@ -34,7 +34,6 @@ Persistent: Android reports dismissal as `mobile_app_notification_cleared`; the 
 - Action buttons / action sets (intentionally left out).
 - Delivering open persistent messages to new subscribers.
 - More shipped device profiles (Alexa, iOS …).
-- Entity cleanup: device registry entries of deleted categories/subscribers stay for now.
 - Panel: no live update (reloads after each action), basic validation only.
 
 ## Deferred technical debt (code review of 0.3.0)

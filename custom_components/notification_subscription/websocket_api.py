@@ -86,6 +86,7 @@ def _suggestions(hass: HomeAssistant, manager: NotificationManager) -> list[dict
                 "notify_service": service,
                 "ha_device_id": devices[0].id if devices else None,
                 "person_id": person_id,
+                "os_name": entry.data.get("os_name") or "",
                 "service_exists": hass.services.has_service("notify", service),
                 "added": service in known,
             }

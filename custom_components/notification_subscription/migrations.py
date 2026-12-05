@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .params import sanitize
-from .profiles import CRITICAL, seed_notification_profiles, seed_profiles
+from .profiles import CRITICAL, seed_ios, seed_notification_profiles, seed_profiles
 
 
 def _is_on(value: Any) -> bool:
@@ -54,7 +54,17 @@ def migrate_2_to_3(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {1: migrate_1_to_2, 2: migrate_2_to_3}
+def migrate_3_to_4(data: dict[str, Any]) -> dict[str, Any]:
+    """0.5: ship an iOS device profile (unless one with that id exists)."""
+    data.setdefault("profiles", {}).setdefault("ios", seed_ios())
+    return data
+
+
+MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    1: migrate_1_to_2,
+    2: migrate_2_to_3,
+    3: migrate_3_to_4,
+}
 
 
 def migrate(version: int, data: dict[str, Any]) -> dict[str, Any]:

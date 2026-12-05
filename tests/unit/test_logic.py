@@ -127,9 +127,23 @@ def test_migrate_v2_adds_action_buttons():
     assert data["categories"]["door"]["actions"] == [] and data["actions"] == {}
 
 
+def test_migrate_v3_adds_ios_profile_once():
+    data = migrations.migrate(3, {"profiles": {"android": {"id": "android"}}})
+    assert data["profiles"]["ios"]["name"] == "iOS" and data["profiles"]["ios"]["actions"] is True
+    own = {"id": "ios", "name": "My iPhone profile"}
+    assert migrations.migrate(3, {"profiles": {"ios": own}})["profiles"]["ios"] is own
+
+
+def test_ios_payload():
+    ios = SEED["ios"]
+    eff, ignored = resolver.effective_params(ios, {}, {"title": "T", "url": "/lovelace/x", "tag": "door", "priority": "high", "persistent": True})
+    assert profiles.build_payload(ios, eff, "Hi") == {"message": "Hi", "title": "T", "data": {"url": "/lovelace/x", "tag": "door"}}
+    assert ignored == ["persistent", "priority"] and not profiles.can_resend(ios) and profiles.can_clear(ios)
+
+
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
-    assert migrations.migrate(3, data) is data
+    assert migrations.migrate(4, data) is data
 
 
 def test_normalize_profile_follows_the_catalog():

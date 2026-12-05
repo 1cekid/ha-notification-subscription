@@ -209,25 +209,30 @@ class NotificationStore:
         return result
 
     def sync_subscriptions(self) -> None:
-        """Ensure one row per category x subscriber (so each has a toggle entity); drop stale rows."""
+        """Ensure one row per category x subscriber (so each has a toggle entity); drop stale rows.
+
+        Saves only when rows were added or removed.
+        """
+        subscribers = self.subscribers()
         wanted = {
             subscription_key(cid, s["type"], s["id"]): (cid, s)
             for cid in self.categories
-            for s in self.subscribers()
+            for s in subscribers
         }
-        for key, (cid, sub) in wanted.items():
-            self.subscriptions.setdefault(
-                key,
-                {
-                    "category_id": cid,
-                    "subscriber_type": sub["type"],
-                    "subscriber_id": sub["id"],
-                    "enabled": False,
-                },
-            )
-        for key in [k for k in self.subscriptions if k not in wanted]:
+        missing = [key for key in wanted if key not in self.subscriptions]
+        stale = [key for key in self.subscriptions if key not in wanted]
+        for key in missing:
+            cid, sub = wanted[key]
+            self.subscriptions[key] = {
+                "category_id": cid,
+                "subscriber_type": sub["type"],
+                "subscriber_id": sub["id"],
+                "enabled": False,
+            }
+        for key in stale:
             del self.subscriptions[key]
-        self.schedule_save()
+        if missing or stale:
+            self.schedule_save()
 
     def set_subscription(self, key: str, enabled: bool) -> None:
         if key not in self.subscriptions:

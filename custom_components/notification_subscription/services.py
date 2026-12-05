@@ -9,6 +9,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.const import ATTR_DOMAIN, ATTR_SERVICE, EVENT_SERVICE_REGISTERED
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -93,6 +94,8 @@ async def async_setup_send_schema(hass: HomeAssistant, manager: NotificationMana
     """Offer the configured notification profiles and actions as choices of the send action; kept up to date."""
     services = await hass.async_add_executor_job(load_yaml_dict, str(Path(__file__).parent / "services.yaml"))
 
+    last: list[Any] = []
+
     @callback
     def update() -> None:
         description = copy.deepcopy(services["send"])
@@ -104,7 +107,14 @@ async def async_setup_send_schema(hass: HomeAssistant, manager: NotificationMana
         description["fields"]["actions"]["selector"] = {
             "select": {"mode": "dropdown", "multiple": True, "reorder": True, "custom_value": True, "options": actions}
         }
+        if description == (last[0] if last else None):
+            return
+        first = not last
+        last[:] = [description]
         async_set_service_schema(hass, DOMAIN, "send", description)
+        if not first:
+            # The frontend reloads service descriptions only when a service is (re)registered.
+            hass.bus.async_fire(EVENT_SERVICE_REGISTERED, {ATTR_DOMAIN: DOMAIN, ATTR_SERVICE: "send"})
 
     update()
     return async_dispatcher_connect(hass, SIGNAL_CHANGED, update)

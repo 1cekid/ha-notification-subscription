@@ -605,3 +605,17 @@ async def test_foreign_or_unknown_buttons_are_rejected(hass, setup, caplog):
     hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "app-pixel"})
     await hass.async_block_till_done()
     assert not calls and "may no longer use it" in caplog.text
+
+
+async def test_frontend_told_when_send_choices_change(hass, setup):
+    from pytest_homeassistant_custom_component.common import async_capture_events
+
+    manager, _, _ = setup
+    events = async_capture_events(hass, "service_registered")
+    manager.async_changed()  # nothing changed for the send action
+    await hass.async_block_till_done()
+    assert not events
+    manager.store.upsert("action", {"name": "Open"})
+    manager.async_changed()
+    await hass.async_block_till_done()
+    assert [e.data for e in events] == [{"domain": DOMAIN, "service": "send"}]

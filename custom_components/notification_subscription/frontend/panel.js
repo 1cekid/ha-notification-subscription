@@ -705,7 +705,8 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   async _addSuggestion(i) {
     const x = this.s.meta.suggestions.filter((q) => !q.added)[i];
-    const profile = this.s.profiles.find((p) => p.id === "android") || this.s.profiles[0];
+    const apple = /^(ios|ipados|macos|watchos)/i.test(x.os_name || "");
+    const profile = this.s.profiles.find((p) => p.id === (apple ? "ios" : "android")) || this.s.profiles[0];
     return this._run(() => this.ws("upsert", { kind: "device", item: {
       name: x.name, notify_service: x.notify_service, profile_id: profile.id,
       person_id: x.person_id || "", ha_device_id: x.ha_device_id || "", enabled: true } }));

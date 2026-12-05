@@ -157,7 +157,7 @@ async def test_migrates_critical_option(hass, hass_storage):
     assert store.notification_profiles["critical"]["name"] == "Critical"
     await store.async_flush()
     assert store.profiles["android"]["actions"] is True
-    assert hass_storage[DOMAIN]["version"] == 3  # migrated once, stored as the current version
+    assert hass_storage[DOMAIN]["version"] == 4  # migrated once, stored as the current version
 
 
 async def test_send_action_offers_notification_profiles(hass, setup):

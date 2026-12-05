@@ -56,7 +56,20 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
         "actions": False,
         "notification_profiles": {},
     }
-    return {"android": android, "lg_tv": lg_tv}
+    return {"android": android, "lg_tv": lg_tv, "ios": seed_ios()}
+
+
+def seed_ios() -> dict[str, Any]:
+    """iOS companion app: no channels, priorities or TTS, and no dismiss events (so no persistent)."""
+    return {
+        "id": "ios",
+        "name": "iOS",
+        "options": _options({"title", "tag", "group", "url", "image", "video", "auto_clear"}, {"url": "data.url"}),
+        "clear_message": "clear_notification",
+        "tts_message": "",
+        "actions": True,
+        "notification_profiles": {},
+    }
 
 
 def seed_notification_profiles() -> dict[str, dict[str, Any]]:

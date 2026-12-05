@@ -183,6 +183,7 @@ async def ws_test(hass, manager, msg):
 @_command({vol.Required("type"): T + "update_settings", vol.Required("settings"): dict})
 async def ws_update_settings(hass, manager, msg):
     manager.store.update_settings(msg["settings"])
+    manager.apply_log_level()
     return manager.store.settings
 
 

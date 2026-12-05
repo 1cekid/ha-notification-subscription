@@ -20,7 +20,6 @@ from .const import (
     EVENT_CLEARED,
     EVENT_MOBILE_CLEARED,
     EVENT_SENT,
-    LOG_LEVELS,
     SIGNAL_CHANGED,
     SIGNAL_NOTIFICATION,
     STATUS_FAILED,
@@ -33,6 +32,9 @@ from .resolver import effective_params, resolve_recipients
 from .store import NotificationStore
 
 _LOGGER = logging.getLogger(__name__)
+# The panel's log level applies to the whole integration (all its modules log below this one).
+_PACKAGE_LOGGER = logging.getLogger(__package__)
+_LEVELS = {"error": logging.ERROR, "info": logging.INFO, "debug": logging.DEBUG}
 
 
 def get_manager(hass: HomeAssistant) -> NotificationManager | None:
@@ -55,6 +57,7 @@ class NotificationManager:
     # ---- lifecycle ---------------------------------------------------------------
 
     async def async_start(self) -> None:
+        self.apply_log_level()
         self.store.sync_subscriptions()
         self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_CLEARED, self._handle_cleared))
         for nid, act in self.store.active.items():
@@ -68,12 +71,18 @@ class NotificationManager:
         for cancel in self._timers.values():
             cancel()
         self._timers.clear()
+        _PACKAGE_LOGGER.setLevel(logging.NOTSET)
+
+    def apply_log_level(self) -> None:
+        """Set the integration's logger to the configured level.
+
+        Home Assistant logs only warnings and above by default; without this, 'info' and
+        'debug' from the settings would show nothing unless 'logger:' is configured as well.
+        """
+        _PACKAGE_LOGGER.setLevel(_LEVELS[self.store.settings["log_level"]])
 
     def _log(self, level: str, msg: str, *args: Any) -> None:
-        """Log respecting the configured log level (error < info < debug)."""
-        configured = LOG_LEVELS.index(self.store.settings["log_level"])
-        if LOG_LEVELS.index(level) <= configured:
-            getattr(_LOGGER, "error" if level == "error" else level)(msg, *args)
+        _LOGGER.log(_LEVELS[level], msg, *args)
 
     @callback
     def async_changed(self) -> None:

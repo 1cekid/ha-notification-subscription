@@ -261,3 +261,20 @@ async def test_actions_report_when_not_loaded(hass, setup):
     assert get_manager(hass) is None
     with pytest.raises(ServiceValidationError, match="not set up"):
         await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x"}, blocking=True)
+
+
+async def test_log_level_setting_controls_the_integration_logger(hass, setup, caplog):
+    import logging
+
+    manager, _, _ = setup
+    package_logger = logging.getLogger("custom_components.notification_subscription")
+    for level, expected in (("error", logging.ERROR), ("debug", logging.DEBUG), ("info", logging.INFO)):
+        manager.store.update_settings({"log_level": level})
+        manager.apply_log_level()
+        assert package_logger.level == expected
+    caplog.clear()
+    await manager.async_send("door", "x", {})
+    assert any(r.levelno == logging.INFO and "Notification" in r.getMessage() for r in caplog.records)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert package_logger.level == logging.NOTSET  # no leftover after unloading

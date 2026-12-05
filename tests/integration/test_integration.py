@@ -83,8 +83,10 @@ async def test_unknown_category_and_validation(hass, setup):
 
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "send", {"category": "nope", "message": "x"}, blocking=True)
-    with pytest.raises(vol.Invalid):
-        await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "importance": "loud"}, blocking=True)
+    # The action validates with the catalog's rules (params.coerce), like the panel does.
+    for bad in ({"importance": "loud"}, {"auto_clear": "0"}, {"persistent": "maybe"}):
+        with pytest.raises(vol.Invalid):
+            await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", **bad}, blocking=True)
 
 
 async def test_websocket_state(hass, hass_ws_client, hass_admin_user, setup):

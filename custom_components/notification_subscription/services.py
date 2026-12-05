@@ -18,18 +18,20 @@ from homeassistant.util.yaml import load_yaml_dict
 
 from .const import DOMAIN, SIGNAL_CHANGED
 from .manager import NotificationManager, get_manager
-from .params import PARAMS, Param
+from .params import PARAMS, Param, coerce
 
 
-def _validator(param: Param) -> Any:
-    """Lenient validators: values arrive as rendered template output, i.e. often as strings."""
-    if param.type == "bool":
-        return cv.boolean
-    if param.type == "number":
-        return vol.All(vol.Coerce(float), vol.Range(min=param.minimum, max=param.maximum))
-    if param.type == "select":
-        return vol.All(cv.string, vol.Lower, vol.In(param.options))
-    return cv.string
+def _validator(param: Param) -> Callable[[Any], Any]:
+    """Validate with the catalog's own rules (params.coerce). Values often arrive as rendered
+    template output, i.e. as strings."""
+
+    def validate(value: Any) -> Any:
+        try:
+            return coerce(param, value)
+        except (TypeError, ValueError) as err:
+            raise vol.Invalid(str(err)) from err
+
+    return validate
 
 
 SEND_SCHEMA = vol.Schema(

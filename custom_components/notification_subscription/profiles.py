@@ -50,7 +50,7 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
     lg_tv = {
         "id": "lg_tv",
         "name": "Basic",
-        "options": _options({"title", "image"}, {"title": FIELD_PREFIX, "image": "data.icon"}),
+        "options": _options({"title"}, {"title": FIELD_PREFIX}),
         "clear_message": "",
         "tts_message": "",
         "actions": False,

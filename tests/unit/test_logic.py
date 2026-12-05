@@ -69,9 +69,9 @@ def test_persistent_and_clear():
     assert profiles.can_resend(ANDROID) and not profiles.can_clear(LG)
 
 
-def test_lg_tv_prefix_and_icon_field():
-    eff, _ = resolver.effective_params(LG, {}, {"title": "T", "image": "http://x/i.png"})
-    assert profiles.build_payload(LG, eff, "m") == {"message": "T: m", "data": {"icon": "http://x/i.png"}}
+def test_basic_title_prefix_and_no_image():
+    eff, ignored = resolver.effective_params(LG, {}, {"title": "T", "image": "http://x/i.png"})
+    assert profiles.build_payload(LG, eff, "m") == {"message": "T: m"} and ignored == ["image"]
 
 
 def test_sanitize_profile_validates_fields_and_notification_profiles():
@@ -94,7 +94,9 @@ def test_ios_payload():
 
 
 def test_migrate_v4_renames_lg_tv_to_basic():
-    assert migrations.migrate(4, {"profiles": {"lg_tv": {"name": "LG TV"}}})["profiles"]["lg_tv"]["name"] == "Basic"
+    old = {"name": "LG TV", "options": {"image": {"enabled": True, "field": "data.icon", "default": None}}}
+    up = migrations.migrate(4, {"profiles": {"lg_tv": old}})["profiles"]["lg_tv"]
+    assert up["name"] == "Basic" and not up["options"]["image"]["enabled"]
     assert migrations.migrate(4, {"profiles": {"lg_tv": {"name": "Wohnzimmer"}}})["profiles"]["lg_tv"]["name"] == "Wohnzimmer"
 
 

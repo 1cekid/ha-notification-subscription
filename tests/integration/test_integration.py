@@ -58,7 +58,7 @@ async def test_send_reaches_only_subscribers_with_overrides(hass, setup):
     data = phone[0].data["data"]
     # category default notification profile 'Critical' (Android implementation), call ttl wins
     assert data["channel"] == "alarm_stream" and data["priority"] == "high" and data["ttl"] == 30 and data["tag"].startswith("ns-door-")
-    assert tv[0].data == {"message": "Door: Open", "data": {"icon": "/local/x.png"}}
+    assert tv[0].data == {"message": "Door: Open"}
     assert {d["status"] for d in result["deliveries"]} == {"sent"}
     assert any("ttl" in d["detail"] for d in result["deliveries"])  # TV ignores ttl, logged
     # persistent + clearable: tracked

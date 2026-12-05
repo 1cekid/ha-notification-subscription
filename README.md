@@ -6,7 +6,7 @@ Category-based notifications with subscriptions per person or standalone device.
 Copy `custom_components/notification_subscription` to `config/custom_components/` (or add this repository to HACS as a custom repository), restart Home Assistant and add the integration. The sidebar then shows **Notifications** (admins only).
 
 ## How it works
-1. **Device profiles** describe a device type: per option whether it is supported, the field it is sent in and its default. Shipped: Android, iOS, Basic (title and message only, e.g. for TVs).
+1. **Device profiles** describe a device type: per option whether it is supported, the field it is sent in and its default. Shipped: Android, iOS, Basic (title and message only).
 2. **Notification profiles** are named option sets such as *Critical*. Each device profile decides what a notification profile means for its devices (e.g. Android: alarm channel, high priority, TTL 0) or leaves it out.
 3. **Devices**: notify action, device profile and optionally an owner (person). Companion app devices are suggested.
 4. **Actions**: buttons in notifications (event, open URL, text reply), optionally limited to some persons/standalone devices, with an optional Home Assistant action and "clear everywhere afterwards".

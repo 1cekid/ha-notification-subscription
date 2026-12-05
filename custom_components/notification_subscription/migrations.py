@@ -11,10 +11,13 @@ from typing import Any
 
 
 def migrate_4_to_5(data: dict[str, Any]) -> dict[str, Any]:
-    """The shipped "LG TV" profile is now the generic "Basic" (unless renamed)."""
+    """The shipped "LG TV" profile is now the generic "Basic" without images (unless renamed)."""
     profile = data.get("profiles", {}).get("lg_tv")
     if isinstance(profile, dict) and profile.get("name") == "LG TV":
         profile["name"] = "Basic"
+        image = profile.get("options", {}).get("image")
+        if isinstance(image, dict):
+            image.update(enabled=False, field="data.image", default=None)
     return data
 
 

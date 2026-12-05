@@ -3,8 +3,10 @@
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
+from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 
 from custom_components.notification_subscription.const import DOMAIN, subscription_key
 from custom_components.notification_subscription.manager import get_manager
@@ -549,3 +551,50 @@ async def test_send_action_offers_actions_in_order(hass, setup):
 
     selector = hass.data[SERVICE_DESCRIPTION_CACHE][(DOMAIN, "send")]["fields"]["actions"]["selector"]["select"]
     assert selector["reorder"] and selector["multiple"] and selector["options"] == [{"value": "open", "label": "Open"}]
+
+
+async def _send_with_button(hass, manager, phone, **action):
+    store = manager.store
+    store.devices[next(iter(store.devices))]["ha_device_id"] = "ha-pixel"
+    action_id = store.upsert("action", {"name": "Open", **action})["id"]
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Bell", "actions": [action_id]}, blocking=True)
+    return phone[-1].data["data"]["actions"][0]["action"]
+
+
+async def test_tapping_a_button_fires_event_runs_action_and_clears(hass, setup):
+    manager, phone, _ = setup
+    calls = async_mock_service(hass, "test", "opened")
+    key = await _send_with_button(hass, manager, phone, type="reply", clear=True, ha_action=[
+        {"action": "test.opened", "data": {"who": "{{ person }}", "text": "{{ reply_text }}", "msg": "{{ message }}"}}])
+    tag = phone[-1].data["data"]["tag"]
+    event_id = er.async_get(hass).async_get_entity_id("event", DOMAIN, "category_door_event")
+    fired = []
+    async_track_state_change_event(hass, event_id, callback(lambda ev: fired.append(ev.data["new_state"])))
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "tag": tag, "reply_text": "on my way", "device_id": "ha-pixel"})
+    await hass.async_block_till_done()
+    assert [x.attributes["event_type"] for x in fired] == ["action", "cleared"]
+    state = fired[0]
+    assert state.attributes["action"] == "open" and state.attributes["person"] == "person.anna"
+    assert state.attributes["reply_text"] == "on my way" and state.attributes["device"] == "Pixel"
+    assert calls[0].data == {"who": "person.anna", "text": "on my way", "msg": "Bell"}
+    assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}
+    assert not manager.store.active and not manager.store.buttons
+
+
+async def test_foreign_or_unknown_buttons_are_rejected(hass, setup, caplog):
+    manager, phone, _ = setup
+    calls = async_mock_service(hass, "test", "opened")
+    key = await _send_with_button(hass, manager, phone, ha_action=[{"action": "test.opened"}])
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "someone-else"})
+    hass.bus.async_fire("mobile_app_notification_action", {"action": "NS_guessed"})
+    hass.bus.async_fire("mobile_app_notification_action", {"action": "OTHER_INTEGRATION"})
+    await hass.async_block_till_done()
+    assert not calls
+    assert "reported by another device" in caplog.text and "unknown or expired action button NS_guessed" in caplog.text
+    assert "OTHER_INTEGRATION" not in caplog.text
+    # permission withdrawn after sending
+    manager.store.actions["open"]["visible_to"] = ["person.bob"]
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "ha-pixel"})
+    await hass.async_block_till_done()
+    assert not calls and "may no longer use it" in caplog.text

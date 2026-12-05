@@ -7,17 +7,23 @@ import logging
 import uuid
 from typing import Any
 
+import voluptuous as vol
+
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.script import SCRIPT_MODE_PARALLEL, Script, async_validate_actions_config
 from homeassistant.util import dt as dt_util
 
 from .const import (
     DOMAIN,
+    EVENT_ACTION,
     EVENT_CLEARED,
+    EVENT_MOBILE_ACTION,
     EVENT_MOBILE_CLEARED,
     EVENT_SENT,
     SIGNAL_CHANGED,
@@ -29,7 +35,7 @@ from .const import (
 )
 from .params import sanitize
 from .profiles import MAX_BUTTONS, build_buttons, build_clear, build_payload, can_clear, can_resend
-from .resolver import effective_params, resolve_recipients, select_buttons
+from .resolver import effective_params, may_see, resolve_recipients, select_buttons
 from .store import NotificationStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,6 +68,7 @@ class NotificationManager:
         self.apply_log_level()
         self.store.sync_subscriptions()
         self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_CLEARED, self._handle_cleared))
+        self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_ACTION, self._handle_action))
         for nid, act in self.store.active.items():
             self._schedule_auto_clear(nid, act)
 
@@ -398,6 +405,67 @@ class NotificationManager:
             await self.hass.services.async_call("notify", info["service"], info["payload"], blocking=True)
         except HomeAssistantError as err:
             self._log("error", "Re-sending to '%s' failed: %s", name, err)
+
+    # ---- action buttons ------------------------------------------------------------
+
+    @callback
+    def _handle_action(self, event: Event) -> None:
+        """A button was tapped. Only buttons this very device received for this message are accepted."""
+        key = str(event.data.get("action") or "")
+        if not key.startswith(BUTTON_PREFIX):
+            return  # not one of ours
+        button = self.store.buttons.get(key.removeprefix(BUTTON_PREFIX))
+        if button is None:
+            self._log("error", "Rejected unknown or expired action button %s", key)
+            return
+        device = self.store.devices.get(button["device_id"])
+        action = self.store.actions.get(button["action_id"])
+        if device is None or action is None:
+            self._log("error", "Rejected action button %s: its device or action no longer exists", key)
+            return
+        reporter = event.data.get("device_id")
+        if reporter and device.get("ha_device_id") and reporter != device["ha_device_id"]:
+            self._log("error", "Rejected action '%s': reported by another device than '%s'", action["name"], device["name"])
+            return
+        if not may_see(device, action):
+            self._log("error", "Rejected action '%s': '%s' may no longer use it", action["name"], device["name"])
+            return
+        variables = {
+            "action": action["id"],
+            "action_name": action["name"],
+            "notification_id": button["notification_id"],
+            "category": button["category_id"],
+            "person": device.get("person_id"),
+            "device": device["name"],
+            "device_id": device["id"],
+            "tag": button["tag"],
+            "reply_text": event.data.get("reply_text"),
+            "message": button["message"],
+            "title": button["title"],
+        }
+        self._log("info", "Action '%s' tapped on '%s'", action["name"], device["name"])
+        async_dispatcher_send(
+            self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_ACTION, "category_id": button["category_id"], **variables}
+        )
+        if action.get("ha_action"):
+            self.hass.async_create_task(
+                self._async_run_action(action, variables, event.context), f"{DOMAIN} action {action['id']}"
+            )
+        if action.get("clear"):
+            self.hass.async_create_task(
+                self.async_clear(notification_id=button["notification_id"]), f"{DOMAIN} clear after action"
+            )
+
+    async def _async_run_action(self, action: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
+        try:
+            sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(action["ha_action"]))
+            script = Script(
+                self.hass, sequence, f"Notification action {action['name']}", DOMAIN,
+                script_mode=SCRIPT_MODE_PARALLEL, logger=_LOGGER,
+            )
+            await script.async_run(variables, context)
+        except (vol.Invalid, HomeAssistantError) as err:
+            self._log("error", "Action '%s' failed: %s", action["name"], err)
 
     # ---- subscriptions (used by switches and websocket API) ----------------------
 

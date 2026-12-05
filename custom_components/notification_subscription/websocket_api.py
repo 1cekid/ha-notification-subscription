@@ -15,7 +15,7 @@ from homeassistant.util import slugify
 
 from . import params
 from .const import DOMAIN, SUBSCRIBER_PERSON
-from .manager import NotificationManager
+from .manager import NotificationManager, get_manager
 from .store import KINDS
 
 T = f"{DOMAIN}/"
@@ -23,7 +23,7 @@ DEFAULT_DEVICE_ICON = "mdi:devices"  # placeholder for standalone devices withou
 
 
 def _manager(hass: HomeAssistant) -> NotificationManager:
-    manager = hass.data.get(DOMAIN)
+    manager = get_manager(hass)
     if manager is None:
         raise ValueError("Notification Subscription is not set up")
     return manager

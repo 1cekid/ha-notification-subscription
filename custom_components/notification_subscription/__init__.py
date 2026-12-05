@@ -33,7 +33,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await store.async_load()
     manager = NotificationManager(hass, store)
     await manager.async_start()
-    hass.data[DOMAIN] = manager
     entry.runtime_data = manager
     entry.async_on_unload(await async_setup_send_schema(hass, manager))
 
@@ -60,5 +59,4 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     frontend.async_remove_panel(hass, PANEL_URL_PATH)
     entry.runtime_data.async_stop()
     await entry.runtime_data.store.async_flush()
-    hass.data.pop(DOMAIN, None)
     return True

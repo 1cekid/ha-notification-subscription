@@ -6,6 +6,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.notification_subscription.const import DOMAIN, subscription_key
+from custom_components.notification_subscription.manager import get_manager
 
 
 @pytest.fixture
@@ -17,7 +18,7 @@ async def setup(hass):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    manager = hass.data[DOMAIN]
+    manager = get_manager(hass)
     store = manager.store
     store.upsert("device", {"name": "Pixel", "notify_service": "notify.mobile_app_pixel", "profile_id": "android", "person_id": "person.anna"})
     store.upsert("device", {"name": "TV", "notify_service": "lg_tv", "profile_id": "lg_tv"})
@@ -145,7 +146,7 @@ async def test_migrates_critical_option(hass, hass_storage):
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    store = hass.data[DOMAIN].store
+    store = get_manager(hass).store
     assert store.categories["door"]["notification_profile_id"] == "critical"
     assert store.categories["door"]["overrides"] == {"ttl": 5}
     assert store.notification_profiles["critical"]["name"] == "Critical"
@@ -180,7 +181,7 @@ async def test_changes_survive_immediate_reload(hass, hass_storage, setup):
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert "garage" in hass_storage[DOMAIN]["data"]["categories"]
-    assert hass.data[DOMAIN].store.history[-1]["id"] == "x"
+    assert get_manager(hass).store.history[-1]["id"] == "x"
 
 
 async def test_deleting_category_clears_its_messages_and_timers(hass, setup):
@@ -250,3 +251,13 @@ async def test_panel_url_carries_manifest_version(hass, setup):
     version = (await async_get_integration(hass, DOMAIN)).version
     panel = hass.data[DATA_PANELS]["notification-subscription"]
     assert panel.config["_panel_custom"]["module_url"].endswith(f"panel.js?v={version}")
+
+
+async def test_actions_report_when_not_loaded(hass, setup):
+    from homeassistant.exceptions import ServiceValidationError
+
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert get_manager(hass) is None
+    with pytest.raises(ServiceValidationError, match="not set up"):
+        await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x"}, blocking=True)

@@ -17,7 +17,7 @@ from homeassistant.helpers.service import async_set_service_schema
 from homeassistant.util.yaml import load_yaml_dict
 
 from .const import DOMAIN, SIGNAL_CHANGED
-from .manager import NotificationManager
+from .manager import NotificationManager, get_manager
 from .params import PARAMS, Param
 
 
@@ -50,7 +50,7 @@ CLEAR_SCHEMA = vol.Schema(
 
 
 def _manager(hass: HomeAssistant) -> NotificationManager:
-    manager = hass.data.get(DOMAIN)
+    manager = get_manager(hass)
     if manager is None:
         raise ServiceValidationError("Notification Subscription is not set up")
     return manager

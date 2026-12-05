@@ -7,6 +7,7 @@ import logging
 import uuid
 from typing import Any
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -32,6 +33,14 @@ from .resolver import effective_params, resolve_recipients
 from .store import NotificationStore
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def get_manager(hass: HomeAssistant) -> NotificationManager | None:
+    """The manager of the loaded config entry (there is at most one), or None."""
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is ConfigEntryState.LOADED:
+            return entry.runtime_data
+    return None
 
 
 class NotificationManager:

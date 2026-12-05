@@ -100,6 +100,11 @@ class NotificationStore:
     def schedule_history_save(self) -> None:
         self._history_store.async_delay_save(lambda: {"items": self.history}, 5)
 
+    async def async_flush(self) -> None:
+        """Write both stores now (replaces pending delayed saves), e.g. before unloading."""
+        await self._store.async_save(self._data())
+        await self._history_store.async_save({"items": self.history})
+
     # ---- generic CRUD ------------------------------------------------------------
 
     def _collection(self, kind: str) -> dict[str, dict[str, Any]]:

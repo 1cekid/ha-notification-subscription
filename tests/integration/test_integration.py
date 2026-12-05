@@ -167,3 +167,15 @@ async def test_empty_notification_profile_means_none(hass, setup):
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": ""}, blocking=True)
     assert "channel" not in phone[-1].data["data"]  # category default 'Critical' not applied
+
+
+async def test_changes_survive_immediate_reload(hass, hass_storage, setup):
+    """Pending delayed saves are written when the entry is unloaded."""
+    manager, _, _ = setup
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    manager.store.upsert("category", {"name": "Garage"})
+    manager.store.add_history({"id": "x", "message": "m"})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert "garage" in hass_storage[DOMAIN]["data"]["categories"]
+    assert hass.data[DOMAIN].store.history[-1]["id"] == "x"

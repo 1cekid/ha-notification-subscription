@@ -58,5 +58,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return False
     frontend.async_remove_panel(hass, PANEL_URL_PATH)
     entry.runtime_data.async_stop()
+    await entry.runtime_data.store.async_flush()
     hass.data.pop(DOMAIN, None)
     return True

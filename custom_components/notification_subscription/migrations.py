@@ -60,10 +60,19 @@ def migrate_3_to_4(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def migrate_4_to_5(data: dict[str, Any]) -> dict[str, Any]:
+    """0.5: the shipped "LG TV" profile is now the generic "Basic" (unless renamed)."""
+    profile = data.get("profiles", {}).get("lg_tv")
+    if isinstance(profile, dict) and profile.get("name") == "LG TV":
+        profile["name"] = "Basic"
+    return data
+
+
 MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
     1: migrate_1_to_2,
     2: migrate_2_to_3,
     3: migrate_3_to_4,
+    4: migrate_4_to_5,
 }
 
 

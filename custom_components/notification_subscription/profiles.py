@@ -49,7 +49,7 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
     android["options"]["priority"]["default"] = "high"
     lg_tv = {
         "id": "lg_tv",
-        "name": "LG TV",
+        "name": "Basic",
         "options": _options({"title", "image"}, {"title": FIELD_PREFIX, "image": "data.icon"}),
         "clear_message": "",
         "tts_message": "",

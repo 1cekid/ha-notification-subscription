@@ -141,9 +141,14 @@ def test_ios_payload():
     assert ignored == ["persistent", "priority"] and not profiles.can_resend(ios) and profiles.can_clear(ios)
 
 
+def test_migrate_v4_renames_lg_tv_to_basic():
+    assert migrations.migrate(4, {"profiles": {"lg_tv": {"name": "LG TV"}}})["profiles"]["lg_tv"]["name"] == "Basic"
+    assert migrations.migrate(4, {"profiles": {"lg_tv": {"name": "Wohnzimmer"}}})["profiles"]["lg_tv"]["name"] == "Wohnzimmer"
+
+
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
-    assert migrations.migrate(4, data) is data
+    assert migrations.migrate(5, data) is data
 
 
 def test_normalize_profile_follows_the_catalog():

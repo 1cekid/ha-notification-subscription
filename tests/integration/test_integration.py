@@ -152,13 +152,15 @@ async def test_migrates_critical_option(hass, hass_storage):
 
 
 async def test_send_action_offers_notification_profiles(hass, setup):
-    from homeassistant.helpers.service import async_get_all_descriptions
+    # Read the registered description directly: async_get_all_descriptions would load the
+    # descriptions of every loaded integration and depend on their optional libraries.
+    from homeassistant.helpers.service import SERVICE_DESCRIPTION_CACHE
 
     manager, _, _ = setup
     manager.store.upsert("notification_profile", {"name": "Quiet"})
     manager.async_changed()
-    descriptions = await async_get_all_descriptions(hass)
-    selector = descriptions[DOMAIN]["send"]["fields"]["notification_profile"]["selector"]["select"]
+    description = hass.data[SERVICE_DESCRIPTION_CACHE][(DOMAIN, "send")]
+    selector = description["fields"]["notification_profile"]["selector"]["select"]
     assert [o["label"] for o in selector["options"]] == ["Critical", "Quiet"]
 
 

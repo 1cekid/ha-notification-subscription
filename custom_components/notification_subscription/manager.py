@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from typing import Any
@@ -172,6 +173,8 @@ class NotificationManager:
         }
         self._log("info", "Notification %s in '%s' -> %d device(s)", nid, cat["name"], len(recipients))
 
+        # Prepare every delivery, send them concurrently, then record results in recipient order.
+        jobs = []
         for device in recipients:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
@@ -190,15 +193,13 @@ class NotificationManager:
             }
             if ignored:
                 self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
-            self._log("debug", "-> notify.%s %s", device["notify_service"], payload)
-            try:
-                await self.hass.services.async_call("notify", device["notify_service"], payload, blocking=True)
-            except HomeAssistantError as err:
-                delivery["status"] = STATUS_FAILED
-                delivery["detail"] = str(err)
-                self._log("error", "Delivery to '%s' failed: %s", device["name"], err)
+            jobs.append((device, profile, effective, tag if clearable else None, payload, delivery))
+
+        await asyncio.gather(*(self._async_deliver(device, payload, delivery) for device, _, _, _, payload, delivery in jobs))
+
+        for device, profile, effective, tag, payload, delivery in jobs:
             record["deliveries"].append(delivery)
-            if delivery["status"] == STATUS_SENT and tag and clearable:
+            if delivery["status"] == STATUS_SENT and tag:
                 record["tag"] = active["tag"] = tag
                 active["devices"][device["id"]] = {
                     "service": device["notify_service"],
@@ -222,6 +223,16 @@ class NotificationManager:
         self.store.schedule_save()
         async_dispatcher_send(self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_SENT, **record})
         return record
+
+    async def _async_deliver(self, device: dict[str, Any], payload: dict[str, Any], delivery: dict[str, Any]) -> None:
+        """Call the device's notify action; a failure is recorded in the delivery."""
+        self._log("debug", "-> notify.%s %s", device["notify_service"], payload)
+        try:
+            await self.hass.services.async_call("notify", device["notify_service"], payload, blocking=True)
+        except HomeAssistantError as err:
+            delivery["status"] = STATUS_FAILED
+            delivery["detail"] = str(err)
+            self._log("error", "Delivery to '%s' failed: %s", device["name"], err)
 
     # ---- clear -------------------------------------------------------------------
 

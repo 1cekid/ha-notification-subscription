@@ -218,3 +218,26 @@ async def test_failing_resend_is_logged(hass, setup, caplog):
     hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
     await hass.async_block_till_done()
     assert "Re-sending to 'Pixel' failed: phone offline" in caplog.text
+
+
+async def test_devices_are_notified_concurrently(hass, setup):
+    """A slow device does not delay the others; deliveries keep the recipient order."""
+    import asyncio
+
+    manager, _, _ = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    manager.async_set_subscription(subscription_key("door", "device", next(d["id"] for d in manager.store.devices.values() if d["name"] == "TV")), True)
+    started, release = [], asyncio.Event()
+
+    async def slow(call):
+        started.append(call.service)
+        await release.wait()
+
+    hass.services.async_register("notify", "mobile_app_pixel", slow)
+    hass.services.async_register("notify", "lg_tv", slow)
+    task = hass.async_create_task(manager.async_send("door", "x", {}))
+    await asyncio.sleep(0.05)
+    assert sorted(started) == ["lg_tv", "mobile_app_pixel"]  # both started before either finished
+    release.set()
+    record = await task
+    assert [d["device_name"] for d in record["deliveries"]] == [d["name"] for d in manager.store.devices.values()]

@@ -27,14 +27,15 @@ The send action offers the configured notification profiles and actions as choic
 ## `send` flow
 Resolve category and notification profile (call, else category default) → recipients (person ⇒ all their enabled devices, standalone device ⇒ itself; the panel test can target one device) → merge options per device → drop unsupported ones and note them in history/log → payload by the profile's target fields → `notify.<service>`. Messages with a tag are tracked as active (clear, auto clear, resend).
 
-Action buttons: per device, actions it may not see are dropped (or all, if its profile has no action support), then the first 3 are sent as `data.actions`; each button's key is `NS_<random token>`, remembered with message and device. A message with a "clear everywhere" button gets a tag. On `mobile_app_notification_action` with one of our keys: the token must be known, its device and action must still exist, a reported `device_id` must match the device and the device must still be allowed to see the action; otherwise the tap is rejected and logged. Then `action` is fired on the category's event entity, the action's Home Assistant action runs (parallel script, tap values as variables), and with `clear` the message is cleared everywhere. URL buttons use the app's fixed key `URI` and are not tracked.
+Action buttons: per device, actions it may not see are dropped (or all, if its profile has no action support), then the first 3 are sent as `data.actions`; each button's key is `NS_<random token>`, remembered with message and device. A message with a "clear everywhere" button gets a tag. On `mobile_app_notification_action` with one of our keys: the token must be known, its device and action must still exist, a reported `device_id` must belong to the device (see below) and the device must still be allowed to see the action; otherwise the tap is rejected and logged. Then `action` is fired on the category's event entity, the action's Home Assistant action runs (parallel script, tap values as variables), and with `clear` the message is cleared everywhere. URL buttons use the app's fixed key `URI` and are not tracked.
 
 Persistent: Android reports dismissal as `mobile_app_notification_cleared`; the integration sends again (no time limit) until `clear` runs. Auto clear = timer + clear.
 
 ## Assumptions to verify on a real device
-- The cleared event contains `tag` (certain) and `device_id` (**uncertain**). Without `device_id` and with several recipients nothing is re-sent (logged).
+- Companion app events carry `device_id` = the app's registration id (seen on a real device), which is the `mobile_app` identifier of the Home Assistant device, not its registry id. Both are accepted.
+- The cleared event contains `tag` and `device_id`. Without `device_id` and with several recipients nothing is re-sent (logged).
 - Own clear commands may also trigger a cleared event; handled (entry is removed first).
-- The action event carries `reply_text` for text replies (documented); whether it also carries `device_id` is **uncertain** (the token alone identifies the device).
+- The action event carries `reply_text` for text replies (documented).
 - Companion suggestions: the person is found via their `device_trackers`.
 
 ## Open

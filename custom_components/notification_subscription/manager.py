@@ -13,6 +13,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
@@ -381,7 +382,7 @@ class NotificationManager:
         tag = event.data.get("tag")
         if not tag:
             return
-        ha_device_id = event.data.get("device_id")
+        reported = event.data.get("device_id")
         for act in self.store.active.values():
             if act["tag"] != tag:
                 continue
@@ -390,8 +391,8 @@ class NotificationManager:
                 for dev_id, info in act["devices"].items()
                 if info["persistent"] and dev_id in self.store.devices
             ]
-            if ha_device_id:
-                targets = [t for t in targets if self.store.devices[t[0]].get("ha_device_id") == ha_device_id]
+            if reported:
+                targets = [t for t in targets if self.is_reported_device(self.store.devices[t[0]], reported)]
             elif len(targets) > 1:
                 self._log("error", "Cannot tell which device dismissed tag %s; not re-sending", tag)
                 continue
@@ -405,6 +406,20 @@ class NotificationManager:
             await self.hass.services.async_call("notify", info["service"], info["payload"], blocking=True)
         except HomeAssistantError as err:
             self._log("error", "Re-sending to '%s' failed: %s", name, err)
+
+    def is_reported_device(self, device: dict[str, Any], reported: str) -> bool:
+        """Whether a device id from a companion app event belongs to this device.
+
+        The app reports its own registration id, which is the mobile_app identifier of the
+        Home Assistant device; the Home Assistant device id is accepted as well.
+        """
+        ha_device_id = device.get("ha_device_id")
+        if not ha_device_id:
+            return False
+        if reported == ha_device_id:
+            return True
+        ha_device = dr.async_get(self.hass).async_get(ha_device_id)
+        return bool(ha_device) and ("mobile_app", reported) in ha_device.identifiers
 
     # ---- action buttons ------------------------------------------------------------
 
@@ -423,9 +438,10 @@ class NotificationManager:
         if device is None or action is None:
             self._log("error", "Rejected action button %s: its device or action no longer exists", key)
             return
-        reporter = event.data.get("device_id")
-        if reporter and device.get("ha_device_id") and reporter != device["ha_device_id"]:
-            self._log("error", "Rejected action '%s': reported by another device than '%s'", action["name"], device["name"])
+        reported = event.data.get("device_id")
+        if reported and device.get("ha_device_id") and not self.is_reported_device(device, reported):
+            self._log("error", "Rejected action '%s': reported by another device (%s) than '%s'",
+                      action["name"], reported, device["name"])
             return
         if not may_see(device, action):
             self._log("error", "Rejected action '%s': '%s' may no longer use it", action["name"], device["name"])

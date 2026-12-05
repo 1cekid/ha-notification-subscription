@@ -371,19 +371,28 @@ async def test_failed_delivery_is_recorded(hass, setup):
     assert manager.store.history[-1]["id"] == record["id"]
 
 
+def _app_device(hass, app_id):
+    """A companion app device: the app reports app_id, its mobile_app registry identifier."""
+    from homeassistant.helpers import device_registry as dr
+
+    entry = MockConfigEntry(domain="mobile_app", data={"device_id": app_id})
+    entry.add_to_hass(hass)
+    return dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("mobile_app", app_id)}).id
+
+
 async def test_resend_goes_only_to_the_device_that_dismissed(hass, setup):
     manager, phone, _ = setup
     tablet = async_mock_service(hass, "notify", "mobile_app_tablet")
     pixel = next(d for d in manager.store.devices.values() if d["name"] == "Pixel")
-    manager.store.upsert("device", {**pixel, "ha_device_id": "ha-pixel"})
-    manager.store.upsert("device", {"name": "Tablet", "notify_service": "mobile_app_tablet", "profile_id": "android", "person_id": "person.anna", "ha_device_id": "ha-tablet"})
+    manager.store.upsert("device", {**pixel, "ha_device_id": _app_device(hass, "app-pixel")})
+    manager.store.upsert("device", {"name": "Tablet", "notify_service": "mobile_app_tablet", "profile_id": "android", "person_id": "person.anna", "ha_device_id": _app_device(hass, "app-tablet")})
     manager.async_changed()
     await _subscribe_anna(manager)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "persistent": True}, blocking=True)
     tag = phone[-1].data["data"]["tag"]
     assert len(phone) == 1 and len(tablet) == 1
 
-    hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag, "device_id": "ha-tablet"})
+    hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag, "device_id": "app-tablet"})
     await hass.async_block_till_done()
     assert len(phone) == 1 and len(tablet) == 2
 
@@ -553,7 +562,7 @@ async def test_send_action_offers_actions_in_order(hass, setup):
 
 async def _send_with_button(hass, manager, phone, **action):
     store = manager.store
-    store.devices[next(iter(store.devices))]["ha_device_id"] = "ha-pixel"
+    store.devices[next(iter(store.devices))]["ha_device_id"] = _app_device(hass, "app-pixel")
     action_id = store.upsert("action", {"name": "Open", **action})["id"]
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Bell", "actions": [action_id]}, blocking=True)
@@ -569,7 +578,7 @@ async def test_tapping_a_button_fires_event_runs_action_and_clears(hass, setup):
     event_id = er.async_get(hass).async_get_entity_id("event", DOMAIN, "category_door_event")
     fired = []
     async_track_state_change_event(hass, event_id, callback(lambda ev: fired.append(ev.data["new_state"])))
-    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "tag": tag, "reply_text": "on my way", "device_id": "ha-pixel"})
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "tag": tag, "reply_text": "on my way", "device_id": "app-pixel"})
     await hass.async_block_till_done()
     assert [x.attributes["event_type"] for x in fired] == ["action", "cleared"]
     state = fired[0]
@@ -593,6 +602,6 @@ async def test_foreign_or_unknown_buttons_are_rejected(hass, setup, caplog):
     assert "OTHER_INTEGRATION" not in caplog.text
     # permission withdrawn after sending
     manager.store.actions["open"]["visible_to"] = ["person.bob"]
-    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "ha-pixel"})
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "app-pixel"})
     await hass.async_block_till_done()
     assert not calls and "may no longer use it" in caplog.text

@@ -426,3 +426,52 @@ async def test_leftover_devices_removed_on_start_and_deletable(hass, setup):
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert registry.async_get(stale.id) is None  # removed when loading
+
+
+async def test_devices_grouped_in_subentries(hass, setup):
+    """Issue #6: categories and subscribers are separate subentries on the integration page."""
+    from homeassistant.helpers import device_registry as dr
+
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    subentries = {s.unique_id: s.subentry_id for s in entry.subentries.values()}
+    assert set(subentries) == {"categories", "subscribers"}
+    registry = dr.async_get(hass)
+
+    def subentry_of(identifier):
+        device = registry.async_get_device(identifiers={(DOMAIN, identifier)})
+        return device.config_entries_subentries[entry.entry_id]
+
+    assert subentry_of("category:door") == {subentries["categories"]}
+    assert subentry_of("person:person.anna") == {subentries["subscribers"]}
+    assert subentry_of("hub") == {None}
+
+
+async def test_existing_devices_moved_into_subentries(hass, setup):
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    dev_reg, ent_reg = dr.async_get(hass), er.async_get(hass)
+    old = dev_reg.async_get_device(identifiers={(DOMAIN, "category:general")})
+    target = next(s.subentry_id for s in entry.subentries.values() if s.unique_id == "categories")
+    # Simulate 0.4: entity and device without subentry (entity first, or HA removes it with the subentry).
+    event_id = ent_reg.async_get_entity_id("event", DOMAIN, "category_general_event")
+    dev_reg.async_update_device(old.id, add_config_entry_id=entry.entry_id, add_config_subentry_id=None)
+    ent_reg.async_update_entity(event_id, config_subentry_id=None)
+    dev_reg.async_update_device(old.id, remove_config_entry_id=entry.entry_id, remove_config_subentry_id=target)
+    assert dev_reg.async_get(old.id).config_entries_subentries[entry.entry_id] == {None}
+    ent_reg.async_update_entity(event_id, name="My door event")  # user customization must survive
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert dev_reg.async_get(old.id).config_entries_subentries[entry.entry_id] == {target}
+    moved = ent_reg.async_get(event_id)
+    assert moved.config_subentry_id == target and moved.name == "My door event"
+
+
+async def test_deleted_subentry_is_recreated(hass, setup):
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    categories = next(s for s in entry.subentries.values() if s.unique_id == "categories")
+    hass.config_entries.async_remove_subentry(entry, categories.subentry_id)
+    await hass.async_block_till_done()
+    assert {s.unique_id for s in entry.subentries.values()} == {"categories", "subscribers"}
+    assert er.async_get(hass).async_get_entity_id("event", DOMAIN, "category_door_event")

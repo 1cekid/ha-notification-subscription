@@ -60,8 +60,11 @@ class CategoryEntity(NSEntity):
 
 
 @callback
-def track_new(hass, entry, manager, factory, keys, async_add_entities) -> None:
-    """Add entities for new keys now and whenever the configuration changes."""
+def track_new(hass, entry, manager, factory, keys, async_add_entities, subentry: str) -> None:
+    """Add entities for new keys now and whenever the configuration changes.
+
+    The entities (and so their devices) belong to the given config subentry.
+    """
     known: set[str] = set()
 
     @callback
@@ -71,7 +74,7 @@ def track_new(hass, entry, manager, factory, keys, async_add_entities) -> None:
         new = sorted(current - known)
         known.update(new)
         if new:
-            async_add_entities([factory(key) for key in new])
+            async_add_entities([factory(key) for key in new], config_subentry_id=manager.subentry_ids[subentry])
 
     _add()
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CHANGED, _add))

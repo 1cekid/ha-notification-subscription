@@ -47,3 +47,7 @@ def category_id_from_uid(unique_id: str) -> str | None:
 def subscription_key(category_id: str, subscriber_type: str, subscriber_id: str) -> str:
     """Key of a subscription."""
     return f"{category_id}:{subscriber_type}:{subscriber_id}"
+
+# Config subentries that group the devices on the integration page (issue #6).
+SUBENTRY_CATEGORIES = "categories"
+SUBENTRY_SUBSCRIBERS = "subscribers"

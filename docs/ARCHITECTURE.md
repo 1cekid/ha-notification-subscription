@@ -12,6 +12,8 @@
 | Override layers | device profile default < category overrides < notification profile (device profile's implementation) < call options. None per device |
 | Notification / delivery | History (`history`, limited) with delivery status per device |
 
+Devices: one hub device, one device per category and per subscriber. Category and subscriber devices live in the config subentries `categories` and `subscribers` (created on setup, recreated if deleted; existing devices are moved there with their entities). Devices without a matching category or subscriber are removed on every change and on start (`devices.py`).
+
 Category groups: plain Home Assistant groups of category entities (used by `clear`).
 
 The option catalog (`params.py`) holds all documented notification options of the Android companion app (without action buttons), grouped for the panel. Help texts carry no device compatibility; that is defined by the device profile. Seeds: "Android" (all options, default `priority: high`, implements *Critical* as alarm channel + `ttl: 0` + high priority/importance) and "LG TV" (title as prefix, image as `data.icon`).

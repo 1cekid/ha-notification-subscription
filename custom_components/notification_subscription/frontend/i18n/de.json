@@ -253,6 +253,10 @@
         "name": "Tag",
         "description": "Nur Nachrichten mit diesem Tag löschen."
       }
+    },
+    "subentries": {
+      "categories": "Kategorien",
+      "subscribers": "Abonnenten"
     }
   }
 }

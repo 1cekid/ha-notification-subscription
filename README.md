@@ -36,6 +36,8 @@ Order of option values: device profile default < category < notification profile
 | `button` per category ("Clear") | Remove the category's messages everywhere |
 | `sensor` Last notification / Active notifications | Status |
 
+On the integration page, category devices are grouped under *Categories* and subscriber devices under *Subscribers* (config subentries, named in the server language). Devices of deleted categories or subscribers are removed.
+
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Development

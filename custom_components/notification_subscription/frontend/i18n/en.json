@@ -253,6 +253,10 @@
         "name": "Tag",
         "description": "Only clear messages with this tag."
       }
+    },
+    "subentries": {
+      "categories": "Categories",
+      "subscribers": "Subscribers"
     }
   }
 }

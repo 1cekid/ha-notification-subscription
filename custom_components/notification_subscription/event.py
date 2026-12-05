@@ -6,7 +6,7 @@ from homeassistant.components.event import EventEntity
 from homeassistant.core import callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .const import EVENT_CLEARED, EVENT_SENT, SIGNAL_NOTIFICATION, category_event_uid
+from .const import EVENT_CLEARED, EVENT_SENT, SIGNAL_NOTIFICATION, category_event_uid, SUBENTRY_CATEGORIES
 from .entity import CategoryEntity, track_new
 
 
@@ -17,6 +17,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         lambda cid: CategoryEvent(manager, cid),
         lambda: manager.store.categories.keys(),
         async_add_entities,
+        SUBENTRY_CATEGORIES,
     )
 
 

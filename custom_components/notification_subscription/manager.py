@@ -53,6 +53,7 @@ class NotificationManager:
         self.store = store
         self._unsub: list[CALLBACK_TYPE] = []
         self._timers: dict[str, CALLBACK_TYPE] = {}
+        self.subentry_ids: dict[str, str] = {}  # SUBENTRY_* -> config subentry id
 
     # ---- lifecycle ---------------------------------------------------------------
 

@@ -318,6 +318,15 @@ class NotificationStore:
         while len(self.buttons) > MAX_BUTTONS_TRACKED:
             del self.buttons[next(iter(self.buttons))]
 
+    def add_tap(self, notification_id: str, tap: dict[str, Any]) -> dict[str, Any] | None:
+        """Note a button tap on its message in the history (if the message is still there)."""
+        record = next((r for r in reversed(self.history) if r["id"] == notification_id), None)
+        if record is None:
+            return None
+        record.setdefault("taps", []).append(tap)
+        self.schedule_history_save()
+        return tap
+
     def trim_active(self) -> None:
         while len(self.active) > MAX_ACTIVE:
             del self.active[next(iter(self.active))]

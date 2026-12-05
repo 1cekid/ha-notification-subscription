@@ -99,7 +99,12 @@
     "Action buttons": "Action-Buttons",
     "Android companion app format, at most 3 per notification.": "Format der Android-Companion-App, höchstens 3 je Benachrichtigung.",
     "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Standard-Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf.",
-    "The app opens the URL itself and does not report the tap, so nothing else can run.": "Die App öffnet die URL selbst und meldet das Tippen nicht; deshalb kann nichts weiter ausgeführt werden."
+    "The app opens the URL itself and does not report the tap, so nothing else can run.": "Die App öffnet die URL selbst und meldet das Tippen nicht; deshalb kann nichts weiter ausgeführt werden.",
+    "Action failed": "Aktion fehlgeschlagen",
+    "Cleared everywhere": "Überall entfernt",
+    "Done": "Erledigt",
+    "Rejected": "Abgelehnt",
+    "Running": "Läuft"
   },
   "options": {
     "persistent": {

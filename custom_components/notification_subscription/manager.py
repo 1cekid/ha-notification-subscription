@@ -31,6 +31,9 @@ from .const import (
     SIGNAL_NOTIFICATION,
     BUTTON_PREFIX,
     STATUS_FAILED,
+    STATUS_OK,
+    STATUS_REJECTED,
+    STATUS_RUNNING,
     STATUS_SENT,
     category_id_from_uid,
 )
@@ -438,14 +441,27 @@ class NotificationManager:
         if device is None or action is None:
             self._log("error", "Rejected action button %s: its device or action no longer exists", key)
             return
+        tap = {
+            "time": dt_util.utcnow().isoformat(),
+            "action_name": action["name"],
+            "device_name": device["name"],
+            "person": device.get("person_id"),
+            "reply_text": event.data.get("reply_text"),
+            "status": STATUS_OK,
+            "detail": "",
+            "cleared": False,
+        }
         reported = event.data.get("device_id")
+        reason = None
         if reported and device.get("ha_device_id") and not self.is_reported_device(device, reported):
-            self._log("error", "Rejected action '%s': reported by another device (%s) than '%s'",
-                      action["name"], reported, device["name"])
+            reason = f"reported by another device ({reported})"
+        elif not may_see(device, action):
+            reason = f"'{device['name']}' may no longer use it"
+        if reason:
+            self._log("error", "Rejected action '%s' on '%s': %s", action["name"], device["name"], reason)
+            self.store.add_tap(button["notification_id"], {**tap, "status": STATUS_REJECTED, "detail": reason})
             return
-        if not may_see(device, action):
-            self._log("error", "Rejected action '%s': '%s' may no longer use it", action["name"], device["name"])
-            return
+        tap = self.store.add_tap(button["notification_id"], tap) or tap
         variables = {
             "action": action["id"],
             "action_name": action["name"],
@@ -464,15 +480,19 @@ class NotificationManager:
             self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_ACTION, "category_id": button["category_id"], **variables}
         )
         if action.get("ha_action"):
+            tap["status"] = STATUS_RUNNING
             self.hass.async_create_task(
-                self._async_run_action(action, variables, event.context), f"{DOMAIN} action {action['id']}"
+                self._async_run_action(action, variables, event.context, tap), f"{DOMAIN} action {action['id']}"
             )
         if action.get("clear"):
+            tap["cleared"] = True
             self.hass.async_create_task(
                 self.async_clear(notification_id=button["notification_id"]), f"{DOMAIN} clear after action"
             )
 
-    async def _async_run_action(self, action: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
+    async def _async_run_action(
+        self, action: dict[str, Any], variables: dict[str, Any], context: Any, tap: dict[str, Any]
+    ) -> None:
         try:
             sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(action["ha_action"]))
             script = Script(
@@ -482,6 +502,10 @@ class NotificationManager:
             await script.async_run(variables, context)
         except (vol.Invalid, HomeAssistantError) as err:
             self._log("error", "Action '%s' failed: %s", action["name"], err)
+            tap.update(status=STATUS_FAILED, detail=str(err))
+        else:
+            tap["status"] = STATUS_OK
+        self.store.schedule_history_save()
 
     # ---- subscriptions (used by switches and websocket API) ----------------------
 

@@ -46,6 +46,9 @@ ha-card{display:block;margin-bottom:16px;overflow:hidden}
 .chip.np{background:var(--warning-color,#ffa600);color:#fff}
 .card-head ha-icon{--mdc-icon-size:20px;vertical-align:-3px;margin-right:4px;color:var(--secondary-text-color)}
 .chip.sent{background:var(--success-color,#43a047);color:#fff}.chip.failed{background:var(--error-color,#db4437);color:#fff}
+.tap{display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-size:14px;color:var(--secondary-text-color)}
+.tap ha-icon{--mdc-icon-size:18px;flex:none}
+.tap.failed ha-icon,.tap.rejected ha-icon{color:var(--error-color,#db4437)}.tap.ok ha-icon{color:var(--success-color,#43a047)}
 .form{padding:8px 16px 16px}
 .opt{border-top:1px solid var(--divider-color);padding:8px 4px 8px 16px}
 .opt-head{display:flex;align-items:center;gap:8px;min-height:48px}
@@ -579,8 +582,17 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const rows = this.s.history.map((h) => `<div class="row"><div class="main">
       <div class="secondary">${esc(this.formatDateTime(h.time))} · ${esc(h.category_name)}${h.tag ? " · " + esc(h.tag) : ""}</div>
       <div class="primary">${h.title ? `<b>${esc(h.title)}</b> ` : ""}${esc(h.message)}</div>
-      <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc([d.actions?.length ? `${this.t("Actions")}: ${d.actions.join(", ")}` : "", d.detail].filter(Boolean).join(" · "))}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div></div></div>`).join("");
+      <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc([d.actions?.length ? `${this.t("Actions")}: ${d.actions.join(", ")}` : "", d.detail].filter(Boolean).join(" · "))}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div>${(h.taps || []).map((x) => this.tapRow(x)).join("")}</div></div>`).join("");
     return this.page(this.t("History"), `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`, { back: "" });
+  }
+
+  /** A button tap on a message: who, which button, what happened. */
+  tapRow(x) {
+    const status = { ok: this.t("Done"), running: this.t("Running"), failed: this.t("Action failed"), rejected: this.t("Rejected") }[x.status] || x.status;
+    const who = [x.device_name, x.person ? this.personName(x.person) : ""].filter(Boolean).join(", ");
+    const parts = [this.formatDateTime(x.time), `${x.action_name} (${who})`, status, x.cleared ? this.t("Cleared everywhere") : "",
+      x.reply_text ? `"${x.reply_text}"` : "", x.detail].filter(Boolean);
+    return `<div class="tap ${esc(x.status)}">${this.icon("mdi:gesture-tap")}<span>${esc(parts.join(" · "))}</span></div>`;
   }
 
   pageSettings() {

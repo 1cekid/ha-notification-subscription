@@ -587,6 +587,9 @@ async def test_tapping_a_button_fires_event_runs_action_and_clears(hass, setup):
     assert calls[0].data == {"who": "person.anna", "text": "on my way", "msg": "Bell"}
     assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}
     assert not manager.store.active and not manager.store.buttons
+    tap = manager.store.history[-1]["taps"][0]
+    assert tap["action_name"] == "Open" and tap["device_name"] == "Pixel" and tap["person"] == "person.anna"
+    assert tap["status"] == "ok" and tap["cleared"] is True and tap["reply_text"] == "on my way"
 
 
 async def test_foreign_or_unknown_buttons_are_rejected(hass, setup, caplog):
@@ -605,6 +608,18 @@ async def test_foreign_or_unknown_buttons_are_rejected(hass, setup, caplog):
     hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "app-pixel"})
     await hass.async_block_till_done()
     assert not calls and "may no longer use it" in caplog.text
+    taps = manager.store.history[-1]["taps"]
+    assert [t["status"] for t in taps] == ["rejected", "rejected"]  # unknown tokens have no message
+    assert "someone-else" in taps[0]["detail"]
+
+
+async def test_failing_ha_action_is_noted_on_the_tap(hass, setup):
+    manager, phone, _ = setup
+    key = await _send_with_button(hass, manager, phone, ha_action=[{"action": "test.missing"}])
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "app-pixel"})
+    await hass.async_block_till_done()
+    tap = manager.store.history[-1]["taps"][0]
+    assert tap["status"] == "failed" and "test.missing" in tap["detail"]
 
 
 async def test_frontend_told_when_send_choices_change(hass, setup):

@@ -21,6 +21,9 @@ SUBSCRIBER_DEVICE = "device"
 
 STATUS_SENT = "sent"
 STATUS_FAILED = "failed"
+STATUS_OK = "ok"  # button tap handled
+STATUS_REJECTED = "rejected"  # button tap that did not pass the checks
+STATUS_RUNNING = "running"  # button tap whose Home Assistant action is still running
 
 EVENT_SENT = "sent"
 EVENT_CLEARED = "cleared"

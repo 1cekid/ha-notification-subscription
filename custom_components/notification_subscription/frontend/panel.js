@@ -10,6 +10,7 @@ const I18N_BASE = new URL("./i18n/", import.meta.url);
 
 const SECTIONS = [
   { page: "categories", icon: "mdi:shape", color: "#2196f3", title: "Categories", text: "What can be notified, with option overrides" },
+  { page: "actions", icon: "mdi:gesture-tap-button", color: "#00bcd4", title: "Actions", text: "Buttons in notifications and what they do" },
   { page: "subscriptions", icon: "mdi:bell-check", color: "#4caf50", title: "Subscriptions", text: "Who receives which category" },
   { page: "devices", icon: "mdi:cellphone-message", color: "#ff9800", title: "Devices", text: "Notification targets of persons and standalone devices" },
   { page: "profiles", icon: "mdi:tune-variant", color: "#9c27b0", title: "Device profiles", text: "Supported options, target fields and defaults per device type" },
@@ -71,7 +72,7 @@ ha-alert{display:block;margin-bottom:16px}
 `;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const LISTS = { category: "categories", profile: "profiles", device: "devices", notification_profile: "nprofiles" };
+const LISTS = { category: "categories", profile: "profiles", device: "devices", notification_profile: "nprofiles", action: "actions" };
 const NONE = "_none"; // select value for "nothing chosen" (ha-select cannot show an empty value with a label)
 const GROUP_NAMES = {
   content: "Content", delivery: "Delivery", behaviour: "Behaviour", appearance: "Appearance",
@@ -257,6 +258,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       const [page, id, sub] = this._path;
       const fn = {
         categories: () => (id ? (sub === "test" ? this.pageTest(id) : this.pageCategory(id)) : this.pageCategories()),
+        actions: () => (id ? this.pageAction(id) : this.pageActions()),
         subscriptions: () => this.pageSubscriptions(),
         devices: () => (id ? this.pageDevice(id) : this.pageDevices()),
         profiles: () => (id ? this.pageProfile(id) : this.pageProfiles()),
@@ -370,6 +372,52 @@ class NotificationSubscriptionPanel extends HTMLElement {
     ];
     return this.page(`${this.t("Send test message")}: ${c?.name || id}`, `<ha-card><div class="form">${this.form(schema, d, 'data-form="main"')}</div></ha-card>`,
       { back: "categories", fab: this.fab("Send", "mdi:send", `data-act="sendtest" data-id="${esc(id)}"`) });
+  }
+
+  /** Persons and standalone devices an action can be limited to. */
+  audienceOptions() {
+    return [...this.s.meta.persons.map((p) => ({ value: p.id, label: p.name })),
+      ...this.s.devices.filter((d) => !d.person_id).map((d) => ({ value: d.id, label: d.name }))];
+  }
+
+  actionTypes() {
+    return { event: this.t("Event"), uri: this.t("Open URL"), reply: this.t("Text reply") };
+  }
+
+  audienceName(id) {
+    return this.audienceOptions().find((o) => o.value === id)?.label || id;
+  }
+
+  pageActions() {
+    const rows = this.s.actions.map((a) => this.listRow({
+      icon: a.type === "uri" ? "mdi:open-in-new" : a.type === "reply" ? "mdi:reply" : "mdi:gesture-tap-button",
+      primary: a.name,
+      secondary: [this.actionTypes()[a.type], a.clear ? this.t("Clears everywhere") : "",
+        `${this.t("Visible to")}: ${a.visible_to.length ? a.visible_to.map((x) => this.audienceName(x)).join(", ") : this.t("Everyone")}`].filter(Boolean).join(" · "),
+      path: `actions/${a.id}`,
+    })).join("");
+    return this.page(this.t("Actions"), `<div class="intro">${this.t("Buttons shown in notifications. Categories choose their default buttons; a call can choose others.")}</div>
+      <ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`,
+      { back: "", fab: this.fab("Add", "mdi:plus", 'data-act="nav" data-path="actions/new"') });
+  }
+
+  pageAction(id) {
+    const a = this.draft(() => (id === "new"
+      ? { name: "", type: "event", uri: "", clear: false, ha_action: [], visible_to: [] }
+      : { ...this.byId("actions", id), uri: this.byId("actions", id).uri || "", ha_action: this.byId("actions", id).ha_action || [] }));
+    const schema = [
+      { name: "name", label: "Button text", required: true, selector: { text: {} } },
+      { name: "type", label: "Type", required: true, selector: { select: { mode: "dropdown", options: Object.entries(this.actionTypes()).map(([value, label]) => ({ value, label })) } } },
+      ...(a.type === "uri" ? [{ name: "uri", label: "URL", required: true, selector: { text: {} } }] : []),
+      { name: "clear", label: "Clear everywhere afterwards", selector: { boolean: {} } },
+      { name: "visible_to", label: "Visible to", helper: "Empty = everyone.", selector: { select: { multiple: true, mode: "dropdown", options: this.audienceOptions() } } },
+    ];
+    const help = this._help.has("ha_action") ? `<div class="intro" style="margin:0 16px 8px">${this.t("Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.")}</div>` : "";
+    const body = `<ha-card><div class="form">${this.form(schema, a, 'data-form="main"')}</div></ha-card>
+      <ha-card><div class="opt-head" style="padding:0 4px 0 16px"><span class="name">${this.t("Home Assistant action")}</span>${this.helpButton("ha_action")}</div>${help}
+      <div class="form">${this.selector({ action: {} }, a.ha_action, 'data-field="ha_action"')}</div></ha-card>`;
+    return this.page(id === "new" ? this.t("New action") : a.name, body,
+      { back: "actions", actions: this.editorActions("action", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="action"') });
   }
 
   /** Picture of a subscriber; persons without picture get their initials, standalone devices their icon. */
@@ -549,7 +597,11 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const value = ev.detail?.value;
     const d = el.dataset || {};
     if (d.form === "main") {
+      const typeChanged = "type" in value && value.type !== this._draft.type;
       Object.assign(this._draft, value);
+      if (typeChanged) this._render();
+    } else if (d.field) {
+      this._draft[d.field] = value;
     } else if (d.add) {
       if (!value) return;
       const p = this.param(value);

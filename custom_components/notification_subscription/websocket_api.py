@@ -117,6 +117,7 @@ def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
         "notification_profiles": list(store.notification_profiles.values()),
         "categories": list(store.categories.values()),
         "devices": list(store.devices.values()),
+        "actions": list(store.actions.values()),
         "subscribers": [_subscriber(hass, store, s, person_names) for s in store.subscribers()],
         "subscriptions": [{"key": key, **sub} for key, sub in store.subscriptions.items()],
         "history": list(reversed(store.history[-100:])),

@@ -5,7 +5,10 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+import voluptuous as vol
+
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.storage import Store
 from homeassistant.util import slugify
 
@@ -25,7 +28,8 @@ from .params import sanitize
 from .migrations import migrate
 from .profiles import normalize_profile, sanitize_profile, seed_notification_profiles, seed_profiles
 
-KINDS = ("category", "profile", "device", "notification_profile")
+KINDS = ("category", "profile", "device", "notification_profile", "action")
+ACTION_TYPES = ("event", "uri", "reply")
 
 
 class _MigratingStore(Store):
@@ -46,6 +50,7 @@ class NotificationStore:
         self.notification_profiles: dict[str, dict[str, Any]] = {}
         self.categories: dict[str, dict[str, Any]] = {}
         self.devices: dict[str, dict[str, Any]] = {}
+        self.actions: dict[str, dict[str, Any]] = {}
         self.subscriptions: dict[str, dict[str, Any]] = {}
         self.active: dict[str, dict[str, Any]] = {}
         self.history: list[dict[str, Any]] = []
@@ -64,6 +69,7 @@ class NotificationStore:
             for cat in self.categories.values():
                 cat["overrides"] = sanitize(cat.get("overrides"))  # options removed from the catalog
             self.devices = data.get("devices", {})
+            self.actions = data.get("actions", {})
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
         history = await self._history_store.async_load()
@@ -87,6 +93,7 @@ class NotificationStore:
             "notification_profiles": self.notification_profiles,
             "categories": self.categories,
             "devices": self.devices,
+            "actions": self.actions,
             "subscriptions": self.subscriptions,
             "active": self.active,
         }
@@ -112,6 +119,7 @@ class NotificationStore:
             "profile": self.profiles,
             "device": self.devices,
             "notification_profile": self.notification_profiles,
+            "action": self.actions,
         }[kind]
 
     def upsert(self, kind: str, item: dict[str, Any]) -> dict[str, Any]:
@@ -132,6 +140,7 @@ class NotificationStore:
             "profile": self._fill_profile,
             "device": self._fill_device,
             "notification_profile": self._fill_notification_profile,
+            "action": self._fill_action,
         }[kind]
         fill(record, item)
         collection[item_id] = record
@@ -162,6 +171,27 @@ class NotificationStore:
     def _fill_notification_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell-cog")
 
+    def _fill_action(self, record: dict[str, Any], item: dict[str, Any]) -> None:
+        action_type = item.get("type") or "event"
+        if action_type not in ACTION_TYPES:
+            raise ValueError("invalid action type")
+        uri = str(item.get("uri") or "").strip()
+        if action_type == "uri" and not uri:
+            raise ValueError("uri is required")
+        ha_action = item.get("ha_action") or None
+        if ha_action is not None:
+            try:
+                cv.SCRIPT_SCHEMA(ha_action)
+            except vol.Invalid as err:
+                raise ValueError(f"invalid action: {err}") from err
+        record.update(
+            type=action_type,
+            uri=uri if action_type == "uri" else None,
+            clear=bool(item.get("clear")),
+            ha_action=ha_action,
+            visible_to=[str(x) for x in item.get("visible_to") or [] if x],
+        )
+
     def _fill_device(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         service = str(item.get("notify_service", "")).strip().removeprefix("notify.")
         if not service:
@@ -191,6 +221,10 @@ class NotificationStore:
                     cat["notification_profile_id"] = None
             for profile in self.profiles.values():
                 profile["notification_profiles"].pop(item_id, None)
+        if kind == "action":
+            for cat in self.categories.values():
+                if item_id in cat.get("actions", []):
+                    cat["actions"].remove(item_id)
         if kind == "device":
             for nid, act in list(self.active.items()):
                 act["devices"].pop(item_id, None)

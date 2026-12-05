@@ -78,7 +78,24 @@
     "Time": "Zeit",
     "TTS placeholder (message)": "TTS-Platzhalter (Nachricht)",
     "What can be notified, with option overrides": "Worüber benachrichtigt wird, mit Überschreibungen",
-    "Who receives which category": "Wer welche Kategorie erhält"
+    "Who receives which category": "Wer welche Kategorie erhält",
+    "Actions": "Aktionen",
+    "Button text": "Button-Text",
+    "Buttons in notifications and what they do": "Buttons in Benachrichtigungen und was sie auslösen",
+    "Buttons shown in notifications. Categories choose their default buttons; a call can choose others.": "Buttons in Benachrichtigungen. Kategorien legen ihre Standard-Buttons fest; ein Aufruf kann andere wählen.",
+    "Clear everywhere afterwards": "Danach überall entfernen",
+    "Clears everywhere": "Entfernt überall",
+    "Empty = everyone.": "Leer = alle.",
+    "Everyone": "Alle",
+    "Home Assistant action": "Home-Assistant-Aktion",
+    "New action": "Neue Aktion",
+    "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.": "Läuft, nachdem der Button getippt wurde. Variablen: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.",
+    "Type": "Typ",
+    "URL": "URL",
+    "Visible to": "Sichtbar für",
+    "Event": "Ereignis",
+    "Open URL": "URL öffnen",
+    "Text reply": "Textantwort"
   },
   "options": {
     "persistent": {

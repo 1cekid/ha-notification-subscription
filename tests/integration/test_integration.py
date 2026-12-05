@@ -475,3 +475,20 @@ async def test_deleted_subentry_is_recreated(hass, setup):
     await hass.async_block_till_done()
     assert {s.unique_id for s in entry.subentries.values()} == {"categories", "subscribers"}
     assert er.async_get(hass).async_get_entity_id("event", DOMAIN, "category_door_event")
+
+
+async def test_action_crud_and_validation(hass, setup):
+    manager, _, _ = setup
+    store = manager.store
+    action = store.upsert("action", {"name": "Open door", "type": "event", "clear": True,
+                                     "ha_action": [{"action": "light.turn_on"}], "visible_to": ["person.anna"]})
+    assert action["id"] == "open_door" and action["uri"] is None and action["clear"] is True
+    with pytest.raises(ValueError, match="uri"):
+        store.upsert("action", {"name": "Camera", "type": "uri"})
+    with pytest.raises(ValueError, match="invalid action"):
+        store.upsert("action", {"name": "Broken", "ha_action": [{"no_such_key": 1}]})
+    with pytest.raises(ValueError, match="type"):
+        store.upsert("action", {"name": "Odd", "type": "sms"})
+    store.categories["door"]["actions"] = ["open_door"]
+    store.delete("action", "open_door")
+    assert store.categories["door"]["actions"] == []

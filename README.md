@@ -44,6 +44,6 @@ See [CLAUDE.md](CLAUDE.md) for conventions.
 python3 scripts/generate_services.py      # services.yaml + translations from params.py
 python3 scripts/check_i18n.py             # panel translation keys
 python3 -m pytest tests/unit              # pure logic
-pip install pytest-homeassistant-custom-component home-assistant-frontend
+pip install -r requirements_test.txt
 python3 -m pytest tests/integration       # against a real Home Assistant core
 ```

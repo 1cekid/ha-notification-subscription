@@ -36,3 +36,7 @@ Persistent: Android reports dismissal as `mobile_app_notification_cleared`; the 
 - More shipped device profiles (Alexa, iOS …).
 - Entity cleanup: device registry entries of deleted categories/subscribers stay for now.
 - Panel: no live update (reloads after each action), basic validation only.
+
+## Deferred technical debt (code review of 0.3.0)
+- Typed data model (`TypedDict` or dataclasses instead of `dict[str, Any]`) and complete type annotations in the platform files.
+- Panel: split `panel.js` into modules, re-render only what changed instead of the whole page and state, and add tests for its logic (e.g. date formatting) once it is modular.

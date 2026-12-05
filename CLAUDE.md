@@ -14,7 +14,7 @@
 ## Checks before pushing
 - `python3 scripts/generate_services.py` after changing options or service texts.
 - `python3 -m pytest tests/unit` (pure logic, no Home Assistant needed).
-- `python3 -m pytest tests/integration` (needs `pytest-homeassistant-custom-component` and `home-assistant-frontend`).
+- `python3 -m pytest tests/integration` (dependencies: `pip install -r requirements_test.txt`). CI runs all checks on pull requests.
 - `node --check custom_components/notification_subscription/frontend/panel.js`.
 
 ## Admin panel

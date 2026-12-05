@@ -9,6 +9,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
@@ -175,7 +176,7 @@ async def ws_test(hass, manager, msg):
             only_device=msg.get("device_id"),
             notification_profile=msg.get("notification_profile"),
         )
-    except Exception as err:  # surface service validation errors to the panel
+    except HomeAssistantError as err:  # e.g. unknown category: show it in the panel
         raise ValueError(str(err)) from err
     return {"deliveries": record["deliveries"]}
 

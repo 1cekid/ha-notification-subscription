@@ -130,7 +130,13 @@ class NotificationStore:
         if existing is None:
             item_id = self._new_id(kind, name, collection)
         record = {**(existing or {}), "id": item_id, "name": name}
-        getattr(self, f"_fill_{kind}")(record, item)
+        fill = {
+            "category": self._fill_category,
+            "profile": self._fill_profile,
+            "device": self._fill_device,
+            "notification_profile": self._fill_notification_profile,
+        }[kind]
+        fill(record, item)
         collection[item_id] = record
         self.schedule_save()
         return record

@@ -278,3 +278,10 @@ async def test_log_level_setting_controls_the_integration_logger(hass, setup, ca
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert package_logger.level == logging.NOTSET  # no leftover after unloading
+
+
+async def test_websocket_test_reports_unknown_category(hass, hass_ws_client, hass_admin_user, setup):
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/test", "category_id": "nope", "message": "x"})
+    msg = await client.receive_json()
+    assert not msg["success"] and "Unknown notification category" in msg["error"]["message"]

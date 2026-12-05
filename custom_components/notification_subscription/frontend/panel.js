@@ -287,9 +287,10 @@ class NotificationSubscriptionPanel extends HTMLElement {
     return this.page("Notification Subscription", `<ha-card>${rows}</ha-card>`);
   }
 
-  listRow({ icon, primary, secondary = "", path, actions = "" }) {
+  /** A navigation row. primary/secondary are plain text (escaped here); chips/actions are HTML built by helpers. */
+  listRow({ icon, primary, secondary = "", chips = "", path, actions = "" }) {
     return `<div class="row link" data-act="nav" data-path="${esc(path)}">${this.icon(icon)}
-      <div class="main"><div class="primary">${esc(primary)}</div><div class="secondary">${secondary}</div></div>${actions}</div>`;
+      <div class="main"><div class="primary">${esc(primary)}</div><div class="secondary">${esc(secondary)}${chips ? `<div>${chips}</div>` : ""}</div></div>${actions}</div>`;
   }
 
   pageCategories() {
@@ -298,7 +299,8 @@ class NotificationSubscriptionPanel extends HTMLElement {
       return this.listRow({
         icon: c.icon || "mdi:bell",
         primary: c.name,
-        secondary: `${esc(this.t("Subscribers"))}: ${esc(subs.join(", ") || "–")}<div>${c.notification_profile_id ? `<span class="chip np">${esc(this.byId("notification_profiles", c.notification_profile_id)?.name)}</span>` : ""}${this.chips(c.overrides)}</div>`,
+        secondary: `${this.t("Subscribers")}: ${subs.join(", ") || "–"}`,
+        chips: (c.notification_profile_id ? `<span class="chip np">${esc(this.byId("notification_profiles", c.notification_profile_id)?.name)}</span>` : "") + this.chips(c.overrides),
         path: `categories/${c.id}`,
         actions: this.iconButton("mdi:send", "Send test message", `data-act="nav" data-path="categories/${esc(c.id)}/test"`)
           + this.iconButton("mdi:content-copy", "Duplicate", `data-act="dup" data-id="${esc(c.id)}"`),
@@ -395,7 +397,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const rows = this.s.devices.map((d) => this.listRow({
       icon: d.icon || (d.person_id ? "mdi:cellphone" : "mdi:devices"),
       primary: d.name + (d.enabled ? "" : ` (${this.t("off")})`),
-      secondary: `notify.${esc(d.notify_service)} · ${esc(this.byId("profiles", d.profile_id)?.name)} · ${esc(d.person_id ? this.personName(d.person_id) : this.t("Standalone device"))}`,
+      secondary: `notify.${d.notify_service} · ${this.byId("profiles", d.profile_id)?.name} · ${d.person_id ? this.personName(d.person_id) : this.t("Standalone device")}`,
       path: `devices/${d.id}`,
     })).join("");
     const sug = this.s.meta.suggestions.filter((x) => !x.added);
@@ -427,7 +429,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
   pageProfiles() {
     const rows = this.s.profiles.map((p) => {
       const n = Object.values(p.options).filter((o) => o.enabled).length;
-      return this.listRow({ icon: "mdi:tune-variant", primary: p.name, secondary: `${n} ${esc(this.t("options"))}`, path: `profiles/${p.id}` });
+      return this.listRow({ icon: "mdi:tune-variant", primary: p.name, secondary: `${n} ${this.t("options")}`, path: `profiles/${p.id}` });
     }).join("");
     return this.page(this.t("Device profiles"), `<ha-card>${rows}</ha-card>`,
       { back: "", fab: this.fab("Add", "mdi:plus", 'data-act="nav" data-path="profiles/new"') });
@@ -468,7 +470,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const rows = this.s.notification_profiles.map((np) => {
       const by = this.s.profiles.filter((p) => p.notification_profiles?.[np.id]).map((p) => p.name);
       return this.listRow({ icon: np.icon || "mdi:bell-cog", primary: np.name, path: `nprofiles/${np.id}`,
-        secondary: esc(by.length ? `${this.t("Implemented by")}: ${by.join(", ")}` : this.t("Not implemented by any device profile")) });
+        secondary: by.length ? `${this.t("Implemented by")}: ${by.join(", ")}` : this.t("Not implemented by any device profile") });
     }).join("");
     return this.page(this.t("Notification profiles"), `<div class="intro">${this.t("A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.")}</div>
       <ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`,
@@ -483,7 +485,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     ];
     const impl = id === "new" ? "" : `<ha-card><div class="card-head">${this.t("Implementation per device profile")}</div>
       ${this.s.profiles.map((p) => { const values = p.notification_profiles?.[id]; return this.listRow({ icon: "mdi:tune-variant", primary: p.name, path: `profiles/${p.id}`,
-        secondary: values ? this.chips(values) : esc(this.t("Not implemented")) }); }).join("")}</ha-card>`;
+        ...(values ? { chips: this.chips(values) } : { secondary: this.t("Not implemented") }) }); }).join("")}</ha-card>`;
     return this.page(id === "new" ? this.t("New notification profile") : np.name, `<ha-card><div class="form">${this.form(schema, np, 'data-form="main"')}</div></ha-card>${impl}`,
       { back: "nprofiles", actions: this.editorActions("notification_profile", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="notification_profile"') });
   }

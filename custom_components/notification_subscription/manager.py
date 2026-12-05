@@ -71,6 +71,16 @@ class NotificationManager:
         self.store.sync_subscriptions()
         async_dispatcher_send(self.hass, SIGNAL_CHANGED)
 
+    async def async_delete(self, kind: str, item_id: str) -> None:
+        """Delete an item. A category's messages are removed from the devices first."""
+        if kind == "category" and item_id in self.store.categories:
+            await self.async_clear({item_id})
+        self.store.delete(kind, item_id)
+        # Deleting a device can leave messages without recipients; the store drops them.
+        for nid in [n for n in self._timers if n not in self.store.active]:
+            self._cancel_timer(nid)
+        self.async_changed()
+
     # ---- category lookup ---------------------------------------------------------
 
     def resolve_category(self, ref: str) -> dict[str, Any]:

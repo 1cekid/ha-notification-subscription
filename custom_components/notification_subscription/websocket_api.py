@@ -146,8 +146,7 @@ async def ws_upsert(hass, manager, msg):
 
 @_command({vol.Required("type"): T + "delete", vol.Required("kind"): vol.In(KINDS), vol.Required("item_id"): str})
 async def ws_delete(hass, manager, msg):
-    manager.store.delete(msg["kind"], msg["item_id"])
-    manager.async_changed()
+    await manager.async_delete(msg["kind"], msg["item_id"])
     return {}
 
 

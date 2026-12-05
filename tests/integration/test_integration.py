@@ -179,3 +179,23 @@ async def test_changes_survive_immediate_reload(hass, hass_storage, setup):
     await hass.async_block_till_done()
     assert "garage" in hass_storage[DOMAIN]["data"]["categories"]
     assert hass.data[DOMAIN].store.history[-1]["id"] == "x"
+
+
+async def test_deleting_category_clears_its_messages_and_timers(hass, setup):
+    manager, phone, _ = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Open", "auto_clear": 60}, blocking=True)
+    tag = phone[-1].data["data"]["tag"]
+    assert manager.store.active and manager._timers
+    await manager.async_delete("category", "door")
+    assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}  # removed from the phone
+    assert not manager.store.active and not manager._timers
+
+
+async def test_deleting_last_device_stops_auto_clear_timer(hass, setup):
+    manager, _, _ = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Open", "auto_clear": 60}, blocking=True)
+    pixel = next(d["id"] for d in manager.store.devices.values() if d["name"] == "Pixel")
+    await manager.async_delete("device", pixel)
+    assert not manager.store.active and not manager._timers

@@ -1,6 +1,8 @@
+import copy
+
 import pytest
 
-from custom_components.notification_subscription import params, profiles, resolver
+from custom_components.notification_subscription import migrations, params, profiles, resolver
 from custom_components.notification_subscription.const import subscription_key
 
 SEED = profiles.seed_profiles()
@@ -85,19 +87,49 @@ def test_sanitize_profile_validates_fields_and_notification_profiles():
     assert profiles.sanitize_profile({**LG, "notification_profiles": {"critical": {"channel": "x"}}})["notification_profiles"] == {}
 
 
-def test_upgrade_old_type_profile():
-    up = profiles.upgrade_profile({"id": "android", "name": "Android (phone/tablet)", "type": "android", "defaults": {}})
+def test_migrate_v1_type_profile_of_0_1():
+    data = migrations.migrate(1, {"profiles": {"android": {"id": "android", "name": "Android (phone/tablet)", "type": "android", "defaults": {}}}})
+    up = data["profiles"]["android"]
     assert up["name"] == "Android" and "type" not in up and up["options"]["ttl"]["enabled"]
+    assert data["notification_profiles"]["critical"]["name"] == "Critical"
 
 
-def test_upgrade_presets_to_notification_profile():
+def test_migrate_v1_presets_and_critical_of_0_2():
     old = {**profiles.seed_profiles()["android"]}
     old.pop("notification_profiles")
     old["presets"] = {"critical": {"channel": "alarm_stream", "ttl": 0}, "persistent": {"sticky": True}}
     old["options"] = {**old["options"], "critical": {"enabled": True, "field": None, "default": None}}
-    up = profiles.upgrade_profile(old)
+    data = migrations.migrate(1, {
+        "profiles": {"android": old},
+        "categories": {"door": {"id": "door", "overrides": {"critical": "on", "ttl": 5}}, "info": {"id": "info", "overrides": {}}},
+    })
+    up = data["profiles"]["android"]
     assert up["notification_profiles"] == {"critical": {"channel": "alarm_stream", "ttl": 0}}
     assert "presets" not in up and "critical" not in up["options"]
+    assert data["categories"]["door"] == {"id": "door", "overrides": {"ttl": 5}, "notification_profile_id": "critical"}
+    assert data["categories"]["info"]["notification_profile_id"] is None
+
+
+def test_migrate_v1_data_of_0_3_is_unchanged():
+    """0.3 stored its new format still as version 1."""
+    current = {
+        "profiles": profiles.seed_profiles(),
+        "notification_profiles": {"critical": {"id": "critical", "name": "Kritisch", "icon": "mdi:alert"}},
+        "categories": {"door": {"id": "door", "overrides": {"ttl": 5}, "notification_profile_id": "critical"}},
+    }
+    assert migrations.migrate(1, copy.deepcopy(current)) == current
+
+
+def test_migrate_current_version_does_nothing():
+    data = {"profiles": {}}
+    assert migrations.migrate(2, data) is data
+
+
+def test_normalize_profile_follows_the_catalog():
+    profile = {"options": {"gone": {"enabled": True}, "ttl": {"enabled": True, "field": "data.ttl", "default": 1}}}
+    out = profiles.normalize_profile(profile)
+    assert "gone" not in out["options"] and out["options"]["ttl"]["default"] == 1
+    assert set(out["options"]) == set(params.PARAM_BY_KEY) and not out["options"]["title"]["enabled"]
 
 
 @pytest.mark.parametrize(

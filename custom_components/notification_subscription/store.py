@@ -14,6 +14,7 @@ from .const import (
     LOG_LEVELS,
     MAX_ACTIVE,
     STORAGE_HISTORY_KEY,
+    STORAGE_HISTORY_VERSION,
     STORAGE_KEY,
     STORAGE_VERSION,
     SUBSCRIBER_DEVICE,
@@ -21,17 +22,25 @@ from .const import (
     subscription_key,
 )
 from .params import sanitize
-from .profiles import CRITICAL, sanitize_profile, seed_notification_profiles, seed_profiles, upgrade_profile
+from .migrations import migrate
+from .profiles import normalize_profile, sanitize_profile, seed_notification_profiles, seed_profiles
 
 KINDS = ("category", "profile", "device", "notification_profile")
+
+
+class _MigratingStore(Store):
+    """Store that migrates older data with migrations.py (Home Assistant runs this once)."""
+
+    async def _async_migrate_func(self, old_major_version: int, old_minor_version: int, old_data: dict) -> dict:
+        return migrate(old_major_version, old_data)
 
 
 class NotificationStore:
     """Holds profiles, categories, devices, subscriptions, active messages and history."""
 
     def __init__(self, hass: HomeAssistant) -> None:
-        self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-        self._history_store: Store = Store(hass, STORAGE_VERSION, STORAGE_HISTORY_KEY)
+        self._store: Store = _MigratingStore(hass, STORAGE_VERSION, STORAGE_KEY)
+        self._history_store: Store = Store(hass, STORAGE_HISTORY_VERSION, STORAGE_HISTORY_KEY)
         self.settings: dict[str, Any] = dict(DEFAULT_SETTINGS)
         self.profiles: dict[str, dict[str, Any]] = {}
         self.notification_profiles: dict[str, dict[str, Any]] = {}
@@ -49,15 +58,11 @@ class NotificationStore:
             self._seed()
         else:
             self.settings = {**DEFAULT_SETTINGS, **data.get("settings", {})}
-            self.profiles = {pid: upgrade_profile(p) for pid, p in data.get("profiles", {}).items()}
+            self.profiles = {pid: normalize_profile(p) for pid, p in data.get("profiles", {}).items()}
+            self.notification_profiles = data.get("notification_profiles", {})
             self.categories = data.get("categories", {})
-            if "notification_profiles" in data:
-                self.notification_profiles = data["notification_profiles"]
-            else:
-                self._migrate_critical()
             for cat in self.categories.values():
-                cat["overrides"] = sanitize(cat.get("overrides"))
-                cat.setdefault("notification_profile_id", None)
+                cat["overrides"] = sanitize(cat.get("overrides"))  # options removed from the catalog
             self.devices = data.get("devices", {})
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
@@ -74,14 +79,6 @@ class NotificationStore:
             "overrides": {},
             "notification_profile_id": None,
         }
-
-    def _migrate_critical(self) -> None:
-        """0.2 -> 0.3: the 'critical' option becomes the notification profile 'Critical'."""
-        self.notification_profiles = seed_notification_profiles()
-        for cat in self.categories.values():
-            raw = (cat.get("overrides") or {}).pop(CRITICAL, None)
-            critical = raw.strip().lower() in ("true", "on", "yes", "1") if isinstance(raw, str) else bool(raw)
-            cat["notification_profile_id"] = CRITICAL if critical else None
 
     def _data(self) -> dict[str, Any]:
         return {

@@ -153,27 +153,12 @@ def build_clear(profile: dict[str, Any], tag: str) -> dict[str, Any] | None:
     return payload
 
 
-def upgrade_profile(profile: dict[str, Any]) -> dict[str, Any]:
-    """Migrate older profiles.
+def normalize_profile(profile: dict[str, Any]) -> dict[str, Any]:
+    """Match the profile to the option catalog: add new options (disabled), drop removed ones.
 
-    - 0.1: type-based profiles become generic ones
-    - 0.2: the 'critical' preset becomes the implementation of the 'critical' notification
-      profile; the 'persistent' preset and the 'critical' option are dropped
-    - options added to the catalog later are added (disabled), removed ones dropped
+    Runs on every load, as the catalog can change without a storage version bump.
     """
-    if "options" not in profile:
-        seeded = seed_profiles().get(profile.get("type"), seed_profiles()["android"])
-        name = "Android" if profile.get("type") == "android" else profile.get("name", seeded["name"])
-        profile = {**seeded, "id": profile["id"], "name": name}
-    presets = profile.pop("presets", None)
-    if presets is not None:
-        critical = sanitize(presets.get(CRITICAL))
-        profile["notification_profiles"] = {CRITICAL: critical} if critical else {}
-    profile.setdefault("notification_profiles", {})
     profile["options"] = {k: v for k, v in profile["options"].items() if k in PARAM_BY_KEY}
     for param in PARAMS:
         profile["options"].setdefault(param.key, {"enabled": False, "field": param.field, "default": None})
-    profile.pop("type", None)
     return profile
-
-

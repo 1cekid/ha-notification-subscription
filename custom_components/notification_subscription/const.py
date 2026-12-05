@@ -4,7 +4,8 @@ DOMAIN = "notification_subscription"
 
 STORAGE_KEY = DOMAIN
 STORAGE_HISTORY_KEY = f"{DOMAIN}.history"
-STORAGE_VERSION = 1
+STORAGE_VERSION = 2  # bump together with a step in migrations.py
+STORAGE_HISTORY_VERSION = 1
 
 PANEL_URL_PATH = "notification-subscription"
 STATIC_URL = f"/{DOMAIN}_static"

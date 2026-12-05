@@ -150,6 +150,8 @@ async def test_migrates_critical_option(hass, hass_storage):
     assert store.categories["door"]["notification_profile_id"] == "critical"
     assert store.categories["door"]["overrides"] == {"ttl": 5}
     assert store.notification_profiles["critical"]["name"] == "Critical"
+    await store.async_flush()
+    assert hass_storage[DOMAIN]["version"] == 2  # migrated once, stored as the current version
 
 
 async def test_send_action_offers_notification_profiles(hass, setup):

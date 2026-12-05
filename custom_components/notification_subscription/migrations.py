@@ -9,16 +9,33 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+from .params import PARAM_BY_KEY
+from .profiles import CRITICAL, IOS_ONLY, android_critical, ios_critical, seed_notification_profiles
+
 
 def migrate_4_to_5(data: dict[str, Any]) -> dict[str, Any]:
-    """The shipped "LG TV" profile is now the generic "Basic" without images (unless renamed)."""
+    """"LG TV" becomes the generic "Basic" without images (unless renamed); "Critical" is restored."""
     profile = data.get("profiles", {}).get("lg_tv")
     if isinstance(profile, dict) and profile.get("name") == "LG TV":
         profile["name"] = "Basic"
         image = profile.get("options", {}).get("image")
         if isinstance(image, dict):
             image.update(enabled=False, field="data.image", default=None)
+    _restore_critical(data)
     return data
+
+
+def _restore_critical(data: dict[str, Any]) -> None:
+    """Bring back the notification profile "Critical" and its Android and iOS implementations."""
+    data.setdefault("notification_profiles", {}).setdefault(CRITICAL, seed_notification_profiles()[CRITICAL])
+    profiles = data.get("profiles", {})
+    if isinstance(android := profiles.get("android"), dict):
+        android.setdefault("notification_profiles", {}).setdefault(CRITICAL, android_critical())
+    if isinstance(ios := profiles.get("ios"), dict):
+        options = ios.setdefault("options", {})
+        for key in IOS_ONLY:
+            options[key] = {"enabled": True, "field": PARAM_BY_KEY[key].field, "default": None}
+        ios.setdefault("notification_profiles", {}).setdefault(CRITICAL, ios_critical())
 
 
 MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {

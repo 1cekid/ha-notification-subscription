@@ -100,6 +100,26 @@ def test_migrate_v4_renames_lg_tv_to_basic():
     assert migrations.migrate(4, {"profiles": {"lg_tv": {"name": "Wohnzimmer"}}})["profiles"]["lg_tv"]["name"] == "Wohnzimmer"
 
 
+def test_migrate_v4_restores_critical():
+    data = migrations.migrate(4, {"notification_profiles": {}, "profiles": {
+        "android": {"options": {}, "notification_profiles": {}}, "ios": {"options": {}, "notification_profiles": {}},
+    }})
+    assert data["notification_profiles"]["critical"]["name"] == "Critical"
+    assert data["profiles"]["android"]["notification_profiles"]["critical"]["channel"] == "alarm_stream"
+    ios = data["profiles"]["ios"]
+    assert ios["notification_profiles"]["critical"]["interruption_level"] == "critical"
+    assert ios["options"]["volume"] == {"enabled": True, "field": "data.push.sound.volume", "default": None}
+
+
+def test_ios_critical_payload():
+    ios = SEED["ios"]
+    eff, ignored = resolver.effective_params(ios, {}, {}, "critical")
+    assert profiles.build_payload(ios, eff, "Fire") == {"message": "Fire", "data": {"push": {
+        "interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1},
+    }}}
+    assert ignored == []
+
+
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
     assert migrations.migrate(5, data) is data

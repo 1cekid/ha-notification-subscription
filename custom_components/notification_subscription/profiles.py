@@ -44,7 +44,7 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
         "tts_message": "TTS",
         "actions": True,
         "notification_profiles": {
-            CRITICAL: {"channel": "alarm_stream", "importance": "high", "priority": "high", "ttl": 0},
+            CRITICAL: android_critical(),
         },
     }
     android["options"]["priority"]["default"] = "high"
@@ -60,16 +60,26 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
     return {"android": android, "lg_tv": lg_tv, "ios": seed_ios()}
 
 
+def android_critical() -> dict[str, Any]:
+    """Alarm channel (bypasses Do Not Disturb), immediate delivery; priority is high by default."""
+    return {"channel": "alarm_stream", "importance": "high", "ttl": 0}
+
+
+def ios_critical() -> dict[str, Any]:
+    """Critical alert: breaks through mute and Do Not Disturb at full volume."""
+    return {"interruption_level": "critical", "sound": "default", "critical_sound": True, "volume": 1}
+
+
 def seed_ios() -> dict[str, Any]:
     """iOS companion app: no channels, priorities or TTS, and no dismiss events (so no persistent)."""
     return {
         "id": "ios",
         "name": "iOS",
-        "options": _options({"title", "tag", "group", "url", "image", "video", "auto_clear"}, {"url": "data.url"}),
+        "options": _options({"title", "tag", "group", "url", "image", "video", "auto_clear"} | IOS_ONLY, {"url": "data.url"}),
         "clear_message": "clear_notification",
         "tts_message": "",
         "actions": True,
-        "notification_profiles": {},
+        "notification_profiles": {CRITICAL: ios_critical()},
     }
 
 

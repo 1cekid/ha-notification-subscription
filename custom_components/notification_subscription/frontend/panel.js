@@ -1,7 +1,7 @@
 /* Notification Subscription admin panel.
  *
  * Plain web component without build step. It uses Home Assistant's own elements (ha-form, ha-selector,
- * ha-switch, ha-icon-button, ha-fab, ...) so it looks and behaves like the built-in settings pages.
+ * ha-switch, ha-icon-button, ha-button, ...) so it looks and behaves like the built-in settings pages.
  * Navigation: overview page -> sub pages -> full-page editors (mobile first, no dialogs).
  */
 
@@ -63,7 +63,8 @@ ha-expansion-panel .opt:first-child{border-top:none}
 table{border-collapse:collapse;width:100%}
 th,td{padding:8px;text-align:center;border-top:1px solid var(--divider-color);font-weight:normal}
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card-background-color,#fff);z-index:1}
-ha-fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:3}
+.fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;
+  --ha-button-box-shadow:var(--ha-box-shadow-l,0 4px 12px rgba(0,0,0,.3))}
 .empty{padding:16px;color:var(--secondary-text-color)}
 .avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
 .avatar.initials{background:var(--light-primary-color,#bbdefb);color:var(--text-light-primary-color,var(--primary-text-color));font-size:16px}
@@ -244,8 +245,13 @@ class NotificationSubscriptionPanel extends HTMLElement {
     return `<div class="toolbar">${lead}<div class="title">${esc(title)}</div>${actions}</div>`;
   }
 
+  /** Primary button at the bottom right, like the settings pages: ha-button, or ha-fab on older Home Assistant versions that still have it. */
   fab(label, icon, attrs) {
-    return `<ha-fab label="${esc(this.t(label))}" extended ${attrs}><ha-icon slot="icon" icon="${icon}"></ha-icon></ha-fab>`;
+    const text = esc(this.t(label));
+    const button = customElements.get("ha-fab")
+      ? `<ha-fab label="${text}" extended ${attrs}><ha-icon slot="icon" icon="${icon}"></ha-icon></ha-fab>`
+      : `<ha-button size="l" ${attrs}><ha-icon slot="start" icon="${icon}"></ha-icon>${text}</ha-button>`;
+    return `<div class="fab">${button}</div>`;
   }
 
   // ---- render -------------------------------------------------------------------------

@@ -55,6 +55,10 @@
           "name": "Farbe",
           "description": "Akzentfarbe als #RRGGBB oder Name."
         },
+        "critical_sound": {
+          "name": "Kritischer Ton",
+          "description": "Ton auch bei Stummschaltung und „Nicht stören“ abspielen (braucht die Berechtigung für kritische Hinweise)."
+        },
         "group": {
           "name": "Gruppe",
           "description": "Fasst Nachrichten der gleichen Gruppe zusammen."
@@ -74,6 +78,10 @@
         "importance": {
           "name": "Wichtigkeit",
           "description": "Wichtigkeit des Kanals (wirkt nur beim Anlegen des Kanals)."
+        },
+        "interruption_level": {
+          "name": "Unterbrechungsstufe",
+          "description": "Wie stark die Nachricht stört: „time-sensitive“ durchbricht Fokus, „critical“ auch Stummschaltung und „Nicht stören“ (braucht die Berechtigung für kritische Hinweise)."
         },
         "led_color": {
           "name": "LED-Farbe",
@@ -102,6 +110,10 @@
         "progress_max": {
           "name": "Fortschritt Maximum",
           "description": "Maximaler Fortschrittswert."
+        },
+        "sound": {
+          "name": "Ton",
+          "description": "Name des Tons, z. B. default oder none."
         },
         "sticky": {
           "name": "Bleibt nach Tippen",
@@ -150,6 +162,10 @@
         "visibility": {
           "name": "Sichtbarkeit Sperrbildschirm",
           "description": "Was der Sperrbildschirm anzeigt."
+        },
+        "volume": {
+          "name": "Lautstärke",
+          "description": "Lautstärke eines kritischen Tons, von 0 bis 1."
         },
         "when": {
           "name": "Zeitstempel",

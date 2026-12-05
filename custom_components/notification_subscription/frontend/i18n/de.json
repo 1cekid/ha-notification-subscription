@@ -68,6 +68,7 @@
     "Sent notifications and their deliveries": "Gesendete Nachrichten und ihre Zustellungen",
     "Settings": "Einstellungen",
     "Shown in the subscription overview for standalone devices.": "Wird bei eigenständigen Geräten in der Abo-Übersicht angezeigt.",
+    "Sound": "Ton",
     "Speech": "Sprachausgabe",
     "Standalone device": "Eigenständiges Gerät",
     "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.": "Personen oder eigenständige Geräte für Kategorien abonnieren. Personen erhalten jede Nachricht auf allen aktiven Geräten.",
@@ -230,6 +231,22 @@
     "progress_indeterminate": {
       "name": "Fortschritt unbestimmt",
       "help": "Zeigt einen unbestimmten Fortschrittsbalken."
+    },
+    "interruption_level": {
+      "name": "Unterbrechungsstufe",
+      "help": "Wie stark die Nachricht stört: „time-sensitive“ durchbricht Fokus, „critical“ auch Stummschaltung und „Nicht stören“ (braucht die Berechtigung für kritische Hinweise)."
+    },
+    "sound": {
+      "name": "Ton",
+      "help": "Name des Tons, z. B. default oder none."
+    },
+    "critical_sound": {
+      "name": "Kritischer Ton",
+      "help": "Ton auch bei Stummschaltung und „Nicht stören“ abspielen (braucht die Berechtigung für kritische Hinweise)."
+    },
+    "volume": {
+      "name": "Lautstärke",
+      "help": "Lautstärke eines kritischen Tons, von 0 bis 1."
     },
     "car_ui": {
       "name": "Android Auto",

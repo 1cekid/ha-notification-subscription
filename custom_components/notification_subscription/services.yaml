@@ -43,6 +43,9 @@ send:
     color:
       selector:
         text:
+    critical_sound:
+      selector:
+        boolean:
     group:
       selector:
         text:
@@ -64,6 +67,14 @@ send:
             - default
             - high
             - max
+    interruption_level:
+      selector:
+        select:
+          options:
+            - passive
+            - active
+            - time-sensitive
+            - critical
     led_color:
       selector:
         text:
@@ -92,6 +103,9 @@ send:
         number:
           mode: box
           min: 0
+    sound:
+      selector:
+        text:
     sticky:
       selector:
         boolean:
@@ -143,6 +157,13 @@ send:
             - public
             - private
             - secret
+    volume:
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 1
+          step: 0.1
     when:
       selector:
         number:

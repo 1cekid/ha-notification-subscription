@@ -29,6 +29,8 @@ def selector(p):
             out.append(f"        min: {p.minimum:g}")
         if p.maximum is not None:
             out.append(f"        max: {p.maximum:g}")
+        if p.step:
+            out.append(f"        step: {p.step:g}")
         if p.unit:
             out.append(f"        unit_of_measurement: {p.unit}")
         return out

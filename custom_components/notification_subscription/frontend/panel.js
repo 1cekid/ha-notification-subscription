@@ -80,7 +80,7 @@ const LISTS = { category: "categories", profile: "profiles", device: "devices", 
 const NONE = "_none"; // select value for "nothing chosen" (ha-select cannot show an empty value with a label)
 const GROUP_NAMES = {
   content: "Content", delivery: "Delivery", behaviour: "Behaviour", appearance: "Appearance",
-  speech: "Speech", time: "Time", progress: "Progress", car: "Android Auto",
+  sound: "Sound", speech: "Speech", time: "Time", progress: "Progress", car: "Android Auto",
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -229,7 +229,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     if (p.type === "bool") return { select: { mode: "dropdown", options: [{ value: "", label: "–" }, { value: "true", label: this.t("on") }, { value: "false", label: this.t("off") }] } };
     if (p.type === "select") return { select: { mode: "dropdown", options: [...(allowUnset ? [{ value: "", label: "–" }] : []), ...p.options.map((o) => ({ value: o, label: o }))] } };
     if (p.key === "icon") return { icon: {} };
-    if (p.type === "number") return { number: { mode: "box", min: p.min ?? undefined, max: p.max ?? undefined, unit_of_measurement: p.unit || undefined } };
+    if (p.type === "number") return { number: { mode: "box", min: p.min ?? undefined, max: p.max ?? undefined, step: p.step ?? undefined, unit_of_measurement: p.unit || undefined } };
     return { text: {} };
   }
 

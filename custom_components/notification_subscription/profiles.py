@@ -20,9 +20,10 @@ from typing import Any
 from .params import INTEGRATION_KEYS, PARAM_BY_KEY, PARAMS, coerce, is_empty, sanitize
 
 CRITICAL = "critical"
+IOS_ONLY = frozenset({"interruption_level", "sound", "critical_sound", "volume"})
 FIELD_PREFIX = "message:prefix"
 MAX_BUTTONS = 3  # Android companion app limit
-_FIELD_RE = re.compile(r"^(title|message:prefix|data(\.[A-Za-z_][A-Za-z0-9_]*)+)$")
+_FIELD_RE = re.compile(r"^(title|message:prefix|data(\.[A-Za-z_][A-Za-z0-9_-]*)+)$")
 
 
 def _options(enabled: set[str], fields: dict[str, str] | None = None) -> dict[str, dict[str, Any]]:
@@ -38,7 +39,7 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
     android = {
         "id": "android",
         "name": "Android",
-        "options": _options({p.key for p in PARAMS}),
+        "options": _options({p.key for p in PARAMS} - IOS_ONLY),
         "clear_message": "clear_notification",
         "tts_message": "TTS",
         "actions": True,
@@ -154,7 +155,7 @@ def build_payload(profile: dict[str, Any], values: dict[str, Any], message: str)
         if option["field"] == FIELD_PREFIX:
             prefix = value
         else:
-            _set_path(payload, option["field"], value)
+            _set_path(payload, option["field"], int(value) if PARAM_BY_KEY[key].as_int else value)
     if prefix:
         payload["message"] = f"{prefix}: {payload['message']}"
     if tts_field:

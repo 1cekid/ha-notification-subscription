@@ -27,6 +27,8 @@ class Param:
     minimum: float | None = None
     maximum: float | None = None
     unit: str | None = None
+    step: float | None = None  # number step; None = whole numbers
+    as_int: bool = False  # send a bool as 1/0 (the receiving app expects a number)
 
 
 def _p(key, type_, name, help_, field=None, **kw) -> Param:
@@ -65,6 +67,10 @@ PARAMS: tuple[Param, ...] = (
     _p('progress', 'number', 'Progress', 'Current progress value.', 'data.progress', minimum=0),
     _p('progress_max', 'number', 'Progress max', 'Maximum progress value.', 'data.progress_max', minimum=0),
     _p('progress_indeterminate', 'bool', 'Progress indeterminate', 'Show an indeterminate progress bar.', 'data.progress_indeterminate'),
+    _p('interruption_level', 'select', 'Interruption level', "How strongly the notification interrupts: 'time-sensitive' breaks through Focus, 'critical' also through mute and Do Not Disturb (needs the critical alerts permission).", 'data.push.interruption-level', options=('passive', 'active', 'time-sensitive', 'critical')),
+    _p('sound', 'text', 'Sound', "Name of the sound, e.g. default or none.", 'data.push.sound.name'),
+    _p('critical_sound', 'bool', 'Critical sound', 'Play the sound even when muted or in Do Not Disturb (needs the critical alerts permission).', 'data.push.sound.critical', as_int=True),
+    _p('volume', 'number', 'Sound volume', 'Volume of a critical sound, from 0 to 1.', 'data.push.sound.volume', minimum=0, maximum=1, step=0.1),
     _p('car_ui', 'bool', 'Android Auto', 'Also show the notification in the car.', 'data.car_ui'),
 )
 
@@ -73,9 +79,10 @@ PARAM_BY_KEY: dict[str, Param] = {p.key: p for p in PARAMS}
 # Groups for the admin panel, in display order. Every option belongs to exactly one group.
 GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("content", ("title", "subject", "tag", "group", "url")),
-    ("delivery", ("priority", "ttl", "channel", "importance", "visibility")),
+    ("delivery", ("priority", "ttl", "channel", "importance", "visibility", "interruption_level")),
     ("behaviour", ("persistent", "auto_clear", "sticky", "ongoing", "timeout", "alert_once")),
     ("appearance", ("icon", "icon_url", "image", "video", "color", "led_color", "vibration_pattern")),
+    ("sound", ("sound", "critical_sound", "volume")),
     ("speech", ("tts", "tts_stream")),
     ("time", ("when", "when_relative", "chronometer")),
     ("progress", ("progress", "progress_max", "progress_indeterminate")),
@@ -147,6 +154,7 @@ def meta() -> list[dict[str, Any]]:
             "min": p.minimum,
             "max": p.maximum,
             "unit": p.unit,
+            "step": p.step,
             "group": GROUP_OF[p.key],
         }
         for p in PARAMS

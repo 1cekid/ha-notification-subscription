@@ -1,4 +1,5 @@
 # Test dependencies (CI and local). Keep in step with the Home Assistant version of
-# pytest-homeassistant-custom-component.
-pytest-homeassistant-custom-component==0.13.316
-home-assistant-frontend==20260128.6
+# pytest-homeassistant-custom-component (0.13.375 = Home Assistant 2026.10.4, the newest
+# release; it needs Python 3.14). The integration itself requires Home Assistant 2026.11.
+pytest-homeassistant-custom-component==0.13.375
+home-assistant-frontend==20260930.5

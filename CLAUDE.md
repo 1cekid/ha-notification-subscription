@@ -14,8 +14,11 @@
 ## Checks before pushing
 - `python3 scripts/generate_services.py` after changing options or service texts.
 - `python3 -m pytest tests/unit` (pure logic, no Home Assistant needed).
-- `python3 -m pytest tests/integration` (dependencies: `pip install -r requirements_test.txt`). CI runs all checks on pull requests.
+- `python3 -m pytest tests/integration` (Python 3.14; dependencies: `pip install -r requirements_test.txt`). CI runs all checks on pull requests.
 - `node --check custom_components/notification_subscription/frontend/panel.js`.
+
+## Supported Home Assistant versions
+- The current and the previous monthly release (`hacs.json`). No code for older versions.
 
 ## Admin panel
 - Mobile first. Follow Home Assistant's own settings UI: built-in controls (`ha-*` components), icon buttons, large touch targets.

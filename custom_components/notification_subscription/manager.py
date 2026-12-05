@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from typing import Any
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -18,7 +20,6 @@ from .const import (
     EVENT_CLEARED,
     EVENT_MOBILE_CLEARED,
     EVENT_SENT,
-    LOG_LEVELS,
     SIGNAL_CHANGED,
     SIGNAL_NOTIFICATION,
     STATUS_FAILED,
@@ -31,6 +32,17 @@ from .resolver import effective_params, resolve_recipients
 from .store import NotificationStore
 
 _LOGGER = logging.getLogger(__name__)
+# The panel's log level applies to the whole integration (all its modules log below this one).
+_PACKAGE_LOGGER = logging.getLogger(__package__)
+_LEVELS = {"error": logging.ERROR, "info": logging.INFO, "debug": logging.DEBUG}
+
+
+def get_manager(hass: HomeAssistant) -> NotificationManager | None:
+    """The manager of the loaded config entry (there is at most one), or None."""
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.state is ConfigEntryState.LOADED:
+            return entry.runtime_data
+    return None
 
 
 class NotificationManager:
@@ -45,6 +57,7 @@ class NotificationManager:
     # ---- lifecycle ---------------------------------------------------------------
 
     async def async_start(self) -> None:
+        self.apply_log_level()
         self.store.sync_subscriptions()
         self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_CLEARED, self._handle_cleared))
         for nid, act in self.store.active.items():
@@ -58,18 +71,34 @@ class NotificationManager:
         for cancel in self._timers.values():
             cancel()
         self._timers.clear()
+        _PACKAGE_LOGGER.setLevel(logging.NOTSET)
+
+    def apply_log_level(self) -> None:
+        """Set the integration's logger to the configured level.
+
+        Home Assistant logs only warnings and above by default; without this, 'info' and
+        'debug' from the settings would show nothing unless 'logger:' is configured as well.
+        """
+        _PACKAGE_LOGGER.setLevel(_LEVELS[self.store.settings["log_level"]])
 
     def _log(self, level: str, msg: str, *args: Any) -> None:
-        """Log respecting the configured log level (error < info < debug)."""
-        configured = LOG_LEVELS.index(self.store.settings["log_level"])
-        if LOG_LEVELS.index(level) <= configured:
-            getattr(_LOGGER, "error" if level == "error" else level)(msg, *args)
+        _LOGGER.log(_LEVELS[level], msg, *args)
 
     @callback
     def async_changed(self) -> None:
         """Structure changed (categories, devices, subscriptions): resync and notify entities."""
         self.store.sync_subscriptions()
         async_dispatcher_send(self.hass, SIGNAL_CHANGED)
+
+    async def async_delete(self, kind: str, item_id: str) -> None:
+        """Delete an item. A category's messages are removed from the devices first."""
+        if kind == "category" and item_id in self.store.categories:
+            await self.async_clear({item_id})
+        self.store.delete(kind, item_id)
+        # Deleting a device can leave messages without recipients; the store drops them.
+        for nid in [n for n in self._timers if n not in self.store.active]:
+            self._cancel_timer(nid)
+        self.async_changed()
 
     # ---- category lookup ---------------------------------------------------------
 
@@ -162,6 +191,8 @@ class NotificationManager:
         }
         self._log("info", "Notification %s in '%s' -> %d device(s)", nid, cat["name"], len(recipients))
 
+        # Prepare every delivery, send them concurrently, then record results in recipient order.
+        jobs = []
         for device in recipients:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
@@ -180,15 +211,13 @@ class NotificationManager:
             }
             if ignored:
                 self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
-            self._log("debug", "-> notify.%s %s", device["notify_service"], payload)
-            try:
-                await self.hass.services.async_call("notify", device["notify_service"], payload, blocking=True)
-            except HomeAssistantError as err:
-                delivery["status"] = STATUS_FAILED
-                delivery["detail"] = str(err)
-                self._log("error", "Delivery to '%s' failed: %s", device["name"], err)
+            jobs.append((device, profile, effective, tag if clearable else None, payload, delivery))
+
+        await asyncio.gather(*(self._async_deliver(device, payload, delivery) for device, _, _, _, payload, delivery in jobs))
+
+        for device, profile, effective, tag, payload, delivery in jobs:
             record["deliveries"].append(delivery)
-            if delivery["status"] == STATUS_SENT and tag and clearable:
+            if delivery["status"] == STATUS_SENT and tag:
                 record["tag"] = active["tag"] = tag
                 active["devices"][device["id"]] = {
                     "service": device["notify_service"],
@@ -212,6 +241,16 @@ class NotificationManager:
         self.store.schedule_save()
         async_dispatcher_send(self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_SENT, **record})
         return record
+
+    async def _async_deliver(self, device: dict[str, Any], payload: dict[str, Any], delivery: dict[str, Any]) -> None:
+        """Call the device's notify action; a failure is recorded in the delivery."""
+        self._log("debug", "-> notify.%s %s", device["notify_service"], payload)
+        try:
+            await self.hass.services.async_call("notify", device["notify_service"], payload, blocking=True)
+        except HomeAssistantError as err:
+            delivery["status"] = STATUS_FAILED
+            delivery["detail"] = str(err)
+            self._log("error", "Delivery to '%s' failed: %s", device["name"], err)
 
     # ---- clear -------------------------------------------------------------------
 
@@ -294,10 +333,15 @@ class NotificationManager:
                 self._log("error", "Cannot tell which device dismissed tag %s; not re-sending", tag)
                 continue
             for dev_id, info in targets:
-                self._log("info", "Re-sending persistent message %s to '%s'", tag, self.store.devices[dev_id]["name"])
-                self.hass.async_create_task(
-                    self.hass.services.async_call("notify", info["service"], info["payload"], blocking=True)
-                )
+                name = self.store.devices[dev_id]["name"]
+                self._log("info", "Re-sending persistent message %s to '%s'", tag, name)
+                self.hass.async_create_task(self._async_resend(name, info), f"{DOMAIN} re-send {tag}")
+
+    async def _async_resend(self, name: str, info: dict[str, Any]) -> None:
+        try:
+            await self.hass.services.async_call("notify", info["service"], info["payload"], blocking=True)
+        except HomeAssistantError as err:
+            self._log("error", "Re-sending to '%s' failed: %s", name, err)
 
     # ---- subscriptions (used by switches and websocket API) ----------------------
 

@@ -16,7 +16,7 @@ Category groups: plain Home Assistant groups of category entities (used by `clea
 
 The option catalog (`params.py`) holds all documented notification options of the Android companion app (without action buttons), grouped for the panel. Help texts carry no device compatibility; that is defined by the device profile. Seeds: "Android" (all options, default `priority: high`, implements *Critical* as alarm channel + `ttl: 0` + high priority/importance) and "LG TV" (title as prefix, image as `data.icon`).
 
-Migration on load: v0.1 type-based profiles become generic ones; v0.2 `critical` option and presets become the notification profile *Critical* (the `persistent` preset is dropped, so persistent no longer implies sticky).
+Migrations (`migrations.py`) run once through Home Assistant's Store when the storage version is older: version 1 (0.1–0.3) → 2 makes type-based profiles generic and turns the `critical` option and presets into the notification profile *Critical* (the `persistent` preset is dropped, so persistent no longer implies sticky). On every load, profiles are matched to the option catalog.
 
 The send action offers the configured notification profiles as choices (`async_set_service_schema`, updated on every change).
 
@@ -36,3 +36,7 @@ Persistent: Android reports dismissal as `mobile_app_notification_cleared`; the 
 - More shipped device profiles (Alexa, iOS …).
 - Entity cleanup: device registry entries of deleted categories/subscribers stay for now.
 - Panel: no live update (reloads after each action), basic validation only.
+
+## Deferred technical debt (code review of 0.3.0)
+- Typed data model (`TypedDict` or dataclasses instead of `dict[str, Any]`) and complete type annotations in the platform files.
+- Panel: split `panel.js` into modules, re-render only what changed instead of the whole page and state, and add tests for its logic (e.g. date formatting) once it is modular.

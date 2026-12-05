@@ -14,6 +14,7 @@ from .const import (
     LOG_LEVELS,
     MAX_ACTIVE,
     STORAGE_HISTORY_KEY,
+    STORAGE_HISTORY_VERSION,
     STORAGE_KEY,
     STORAGE_VERSION,
     SUBSCRIBER_DEVICE,
@@ -21,17 +22,25 @@ from .const import (
     subscription_key,
 )
 from .params import sanitize
-from .profiles import CRITICAL, sanitize_profile, seed_notification_profiles, seed_profiles, upgrade_profile
+from .migrations import migrate
+from .profiles import normalize_profile, sanitize_profile, seed_notification_profiles, seed_profiles
 
 KINDS = ("category", "profile", "device", "notification_profile")
+
+
+class _MigratingStore(Store):
+    """Store that migrates older data with migrations.py (Home Assistant runs this once)."""
+
+    async def _async_migrate_func(self, old_major_version: int, old_minor_version: int, old_data: dict) -> dict:
+        return migrate(old_major_version, old_data)
 
 
 class NotificationStore:
     """Holds profiles, categories, devices, subscriptions, active messages and history."""
 
     def __init__(self, hass: HomeAssistant) -> None:
-        self._store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-        self._history_store: Store = Store(hass, STORAGE_VERSION, STORAGE_HISTORY_KEY)
+        self._store: Store = _MigratingStore(hass, STORAGE_VERSION, STORAGE_KEY)
+        self._history_store: Store = Store(hass, STORAGE_HISTORY_VERSION, STORAGE_HISTORY_KEY)
         self.settings: dict[str, Any] = dict(DEFAULT_SETTINGS)
         self.profiles: dict[str, dict[str, Any]] = {}
         self.notification_profiles: dict[str, dict[str, Any]] = {}
@@ -49,15 +58,11 @@ class NotificationStore:
             self._seed()
         else:
             self.settings = {**DEFAULT_SETTINGS, **data.get("settings", {})}
-            self.profiles = {pid: upgrade_profile(p) for pid, p in data.get("profiles", {}).items()}
+            self.profiles = {pid: normalize_profile(p) for pid, p in data.get("profiles", {}).items()}
+            self.notification_profiles = data.get("notification_profiles", {})
             self.categories = data.get("categories", {})
-            if "notification_profiles" in data:
-                self.notification_profiles = data["notification_profiles"]
-            else:
-                self._migrate_critical()
             for cat in self.categories.values():
-                cat["overrides"] = sanitize(cat.get("overrides"))
-                cat.setdefault("notification_profile_id", None)
+                cat["overrides"] = sanitize(cat.get("overrides"))  # options removed from the catalog
             self.devices = data.get("devices", {})
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
@@ -75,14 +80,6 @@ class NotificationStore:
             "notification_profile_id": None,
         }
 
-    def _migrate_critical(self) -> None:
-        """0.2 -> 0.3: the 'critical' option becomes the notification profile 'Critical'."""
-        self.notification_profiles = seed_notification_profiles()
-        for cat in self.categories.values():
-            raw = (cat.get("overrides") or {}).pop(CRITICAL, None)
-            critical = raw.strip().lower() in ("true", "on", "yes", "1") if isinstance(raw, str) else bool(raw)
-            cat["notification_profile_id"] = CRITICAL if critical else None
-
     def _data(self) -> dict[str, Any]:
         return {
             "settings": self.settings,
@@ -99,6 +96,11 @@ class NotificationStore:
 
     def schedule_history_save(self) -> None:
         self._history_store.async_delay_save(lambda: {"items": self.history}, 5)
+
+    async def async_flush(self) -> None:
+        """Write both stores now (replaces pending delayed saves), e.g. before unloading."""
+        await self._store.async_save(self._data())
+        await self._history_store.async_save({"items": self.history})
 
     # ---- generic CRUD ------------------------------------------------------------
 
@@ -125,7 +127,13 @@ class NotificationStore:
         if existing is None:
             item_id = self._new_id(kind, name, collection)
         record = {**(existing or {}), "id": item_id, "name": name}
-        getattr(self, f"_fill_{kind}")(record, item)
+        fill = {
+            "category": self._fill_category,
+            "profile": self._fill_profile,
+            "device": self._fill_device,
+            "notification_profile": self._fill_notification_profile,
+        }[kind]
+        fill(record, item)
         collection[item_id] = record
         self.schedule_save()
         return record
@@ -204,25 +212,30 @@ class NotificationStore:
         return result
 
     def sync_subscriptions(self) -> None:
-        """Ensure one row per category x subscriber (so each has a toggle entity); drop stale rows."""
+        """Ensure one row per category x subscriber (so each has a toggle entity); drop stale rows.
+
+        Saves only when rows were added or removed.
+        """
+        subscribers = self.subscribers()
         wanted = {
             subscription_key(cid, s["type"], s["id"]): (cid, s)
             for cid in self.categories
-            for s in self.subscribers()
+            for s in subscribers
         }
-        for key, (cid, sub) in wanted.items():
-            self.subscriptions.setdefault(
-                key,
-                {
-                    "category_id": cid,
-                    "subscriber_type": sub["type"],
-                    "subscriber_id": sub["id"],
-                    "enabled": False,
-                },
-            )
-        for key in [k for k in self.subscriptions if k not in wanted]:
+        missing = [key for key in wanted if key not in self.subscriptions]
+        stale = [key for key in self.subscriptions if key not in wanted]
+        for key in missing:
+            cid, sub = wanted[key]
+            self.subscriptions[key] = {
+                "category_id": cid,
+                "subscriber_type": sub["type"],
+                "subscriber_id": sub["id"],
+                "enabled": False,
+            }
+        for key in stale:
             del self.subscriptions[key]
-        self.schedule_save()
+        if missing or stale:
+            self.schedule_save()
 
     def set_subscription(self, key: str, enabled: bool) -> None:
         if key not in self.subscriptions:

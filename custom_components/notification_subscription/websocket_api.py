@@ -9,13 +9,14 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import slugify
 
 from . import params
 from .const import DOMAIN, SUBSCRIBER_PERSON
-from .manager import NotificationManager
+from .manager import NotificationManager, get_manager
 from .store import KINDS
 
 T = f"{DOMAIN}/"
@@ -23,7 +24,7 @@ DEFAULT_DEVICE_ICON = "mdi:devices"  # placeholder for standalone devices withou
 
 
 def _manager(hass: HomeAssistant) -> NotificationManager:
-    manager = hass.data.get(DOMAIN)
+    manager = get_manager(hass)
     if manager is None:
         raise ValueError("Notification Subscription is not set up")
     return manager
@@ -146,8 +147,7 @@ async def ws_upsert(hass, manager, msg):
 
 @_command({vol.Required("type"): T + "delete", vol.Required("kind"): vol.In(KINDS), vol.Required("item_id"): str})
 async def ws_delete(hass, manager, msg):
-    manager.store.delete(msg["kind"], msg["item_id"])
-    manager.async_changed()
+    await manager.async_delete(msg["kind"], msg["item_id"])
     return {}
 
 
@@ -176,7 +176,7 @@ async def ws_test(hass, manager, msg):
             only_device=msg.get("device_id"),
             notification_profile=msg.get("notification_profile"),
         )
-    except Exception as err:  # surface service validation errors to the panel
+    except HomeAssistantError as err:  # e.g. unknown category: show it in the panel
         raise ValueError(str(err)) from err
     return {"deliveries": record["deliveries"]}
 
@@ -184,6 +184,7 @@ async def ws_test(hass, manager, msg):
 @_command({vol.Required("type"): T + "update_settings", vol.Required("settings"): dict})
 async def ws_update_settings(hass, manager, msg):
     manager.store.update_settings(msg["settings"])
+    manager.apply_log_level()
     return manager.store.settings
 
 

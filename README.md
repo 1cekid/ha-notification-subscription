@@ -1,6 +1,6 @@
 # Notification Subscription (Home Assistant)
 
-Category-based notifications with subscriptions per person or standalone device. **Draft v0.3** – a new build; Ticker only served as inspiration.
+Category-based notifications with subscriptions per person or standalone device. **Draft v0.4** – a new build; Ticker only served as inspiration.
 
 ## Installation
 Copy `custom_components/notification_subscription` to `config/custom_components/` (or add this repository to HACS as a custom repository), restart Home Assistant and add the integration. The sidebar then shows **Notifications** (admins only).
@@ -44,6 +44,6 @@ See [CLAUDE.md](CLAUDE.md) for conventions.
 python3 scripts/generate_services.py      # services.yaml + translations from params.py
 python3 scripts/check_i18n.py             # panel translation keys
 python3 -m pytest tests/unit              # pure logic
-pip install pytest-homeassistant-custom-component home-assistant-frontend
+pip install -r requirements_test.txt
 python3 -m pytest tests/integration       # against a real Home Assistant core
 ```

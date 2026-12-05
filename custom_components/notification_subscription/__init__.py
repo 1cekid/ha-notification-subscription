@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN, PANEL_URL_PATH, STATIC_URL
 from .manager import NotificationManager
@@ -18,7 +19,6 @@ from .store import NotificationStore
 from .websocket_api import async_register_websocket
 
 PLATFORMS = [Platform.BUTTON, Platform.EVENT, Platform.SENSOR, Platform.SWITCH]
-PANEL_VERSION = "0.3.0"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -33,7 +33,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await store.async_load()
     manager = NotificationManager(hass, store)
     await manager.async_start()
-    hass.data[DOMAIN] = manager
     entry.runtime_data = manager
     entry.async_on_unload(await async_setup_send_schema(hass, manager))
 
@@ -46,7 +45,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         webcomponent_name="notification-subscription-panel",
         sidebar_title="Notifications",
         sidebar_icon="mdi:bell-cog",
-        module_url=f"{STATIC_URL}/panel.js?v={PANEL_VERSION}",
+        # The version from manifest.json busts the browser cache after an update.
+        module_url=f"{STATIC_URL}/panel.js?v={(await async_get_integration(hass, DOMAIN)).version}",
         require_admin=True,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -58,5 +58,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return False
     frontend.async_remove_panel(hass, PANEL_URL_PATH)
     entry.runtime_data.async_stop()
-    hass.data.pop(DOMAIN, None)
+    await entry.runtime_data.store.async_flush()
     return True

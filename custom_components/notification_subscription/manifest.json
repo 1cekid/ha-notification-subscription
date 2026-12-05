@@ -1,15 +1,26 @@
 {
   "domain": "notification_subscription",
   "name": "Notification Subscription",
-  "codeowners": ["@1cekid"],
+  "after_dependencies": [
+    "group",
+    "mobile_app",
+    "notify",
+    "person"
+  ],
+  "codeowners": [
+    "@1cekid"
+  ],
   "config_flow": true,
-  "single_config_entry": true,
-  "dependencies": ["http", "frontend", "panel_custom"],
-  "after_dependencies": ["mobile_app", "person", "notify", "group"],
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom"
+  ],
   "documentation": "https://github.com/1cekid/ha-notification-subscription",
-  "issue_tracker": "https://github.com/1cekid/ha-notification-subscription/issues",
   "integration_type": "service",
   "iot_class": "calculated",
+  "issue_tracker": "https://github.com/1cekid/ha-notification-subscription/issues",
   "requirements": [],
-  "version": "0.3.0"
+  "single_config_entry": true,
+  "version": "0.4.0"
 }

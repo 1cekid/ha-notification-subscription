@@ -245,13 +245,9 @@ class NotificationSubscriptionPanel extends HTMLElement {
     return `<div class="toolbar">${lead}<div class="title">${esc(title)}</div>${actions}</div>`;
   }
 
-  /** Primary button at the bottom right, like the settings pages: ha-button, or ha-fab on older Home Assistant versions that still have it. */
+  /** Primary button at the bottom right, like the settings pages. */
   fab(label, icon, attrs) {
-    const text = esc(this.t(label));
-    const button = customElements.get("ha-fab")
-      ? `<ha-fab label="${text}" extended ${attrs}><ha-icon slot="icon" icon="${icon}"></ha-icon></ha-fab>`
-      : `<ha-button size="l" ${attrs}><ha-icon slot="start" icon="${icon}"></ha-icon>${text}</ha-button>`;
-    return `<div class="fab">${button}</div>`;
+    return `<div class="fab"><ha-button size="l" ${attrs}><ha-icon slot="start" icon="${icon}"></ha-icon>${esc(this.t(label))}</ha-button></div>`;
   }
 
   // ---- render -------------------------------------------------------------------------
@@ -432,7 +428,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
   /** Picture of a subscriber; persons without picture get their initials, standalone devices their icon. */
   avatar(s) {
     if (s.icon) return `<span class="avatar icon" aria-label="${esc(s.name)}">${this.icon(s.icon)}</span>`;
-    if (s.picture) return `<img class="avatar" src="${esc(this._hass.hassUrl ? this._hass.hassUrl(s.picture) : s.picture)}" alt="${esc(s.name)}">`;
+    if (s.picture) return `<img class="avatar" src="${esc(this._hass.hassUrl(s.picture))}" alt="${esc(s.name)}">`;
     if (s.type === "person") {
       const initials = s.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
       return `<span class="avatar initials" aria-label="${esc(s.name)}">${esc(initials)}</span>`;

@@ -2,7 +2,6 @@
   "ui": {
     "(copy)": "(copy)",
     "0 recipients": "0 recipients",
-    "A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.": "A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.",
     "Action buttons": "Action buttons",
     "Action failed": "Action failed",
     "Actions": "Actions",
@@ -29,7 +28,6 @@
     "Content": "Content",
     "Create devices first (tab Devices).": "Create devices first (tab Devices).",
     "Default": "Default",
-    "Default for messages of this category; a call can choose another one.": "Default for messages of this category; a call can choose another one.",
     "Delete": "Delete",
     "Delete this item?": "Delete this item?",
     "Delivery": "Delivery",
@@ -72,7 +70,6 @@
     "Option sets like 'Critical', implemented per device profile": "Option sets like 'Critical', implemented per device profile",
     "Options": "Options",
     "Overrides": "Overrides",
-    "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.": "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.",
     "Owner": "Owner",
     "Progress": "Progress",
     "Recipient": "Recipient",
@@ -112,7 +109,12 @@
     "Implementation": "Implementation",
     "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
     "Options this device profile sends for this notification profile. None = not implemented.": "Options this device profile sends for this notification profile. None = not implemented.",
-    "Value": "Value"
+    "Value": "Value",
+    "Defaults for messages of this category; a call can choose others.": "Defaults for messages of this category; a call can choose others.",
+    "Move up": "Move up",
+    "Move down": "Move down",
+    "Notification profiles are chosen per category or per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the one further down wins; their action buttons are combined in this order.": "Notification profiles are chosen per category or per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the one further down wins; their action buttons are combined in this order.",
+    "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.": "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call."
   },
   "options": {
     "persistent": {
@@ -272,8 +274,8 @@
         "description": "The message text."
       },
       "notification_profile": {
-        "name": "Notification profile",
-        "description": "Named option set such as 'Critical', implemented per device profile (admin panel). Replaces the category's notification profile. ID or name."
+        "name": "Notification profiles",
+        "description": "Named option sets such as 'Critical', implemented per device profile, with their action buttons (admin panel). Replace the category's notification profiles; several possible, on conflicts the one further down in the panel's order wins. ID or name; empty = none."
       },
       "actions": {
         "name": "Actions",

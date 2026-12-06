@@ -24,8 +24,8 @@
           "description": "Der Nachrichtentext."
         },
         "notification_profile": {
-          "name": "Benachrichtigungsprofil",
-          "description": "Benannter Satz von Optionen wie „Kritisch“, je Geräteprofil umgesetzt (Admin-Panel). Ersetzt das Benachrichtigungsprofil der Kategorie. ID oder Name."
+          "name": "Benachrichtigungsprofile",
+          "description": "Benannte Sätze von Optionen wie „Kritisch“, je Geräteprofil umgesetzt, mit ihren Aktions-Buttons (Admin-Panel). Ersetzen die Benachrichtigungsprofile der Kategorie; mehrere möglich, bei Widersprüchen gewinnt das in der Reihenfolge im Panel weiter unten stehende. ID oder Name; leer = keine."
         },
         "actions": {
           "name": "Aktionen",

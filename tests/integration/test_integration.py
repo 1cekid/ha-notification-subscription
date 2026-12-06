@@ -26,7 +26,7 @@ async def setup(hass):
     store = manager.store
     store.upsert("device", {"name": "Pixel", "notify_service": "notify.mobile_app_pixel", "profile_id": "android", "person_id": "person.anna"})
     store.upsert("device", {"name": "TV", "notify_service": "lg_tv", "profile_id": "lg_tv"})
-    store.upsert("category", {"name": "Door", "overrides": {"importance": "high"}, "notification_profile_id": "critical"})
+    store.upsert("category", {"name": "Door", "overrides": {"importance": "high"}, "notification_profile_ids": ["critical"]})
     manager.async_changed()
     await hass.async_block_till_done()
     return manager, phone, tv
@@ -96,6 +96,15 @@ async def test_unknown_category_and_validation(hass, setup):
             await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", **bad}, blocking=True)
 
 
+async def test_websocket_reorders_notification_profiles(hass, hass_ws_client, hass_admin_user, setup):
+    manager, _, _ = setup
+    manager.store.upsert("notification_profile", {"name": "Quiet"})
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/reorder_notification_profiles", "ids": ["quiet", "critical"]})
+    assert (await client.receive_json())["success"]
+    assert list(manager.store.notification_profiles) == ["quiet", "critical"]
+
+
 async def test_websocket_state(hass, hass_ws_client, hass_admin_user, setup):
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": f"{DOMAIN}/get_state"})
@@ -142,7 +151,7 @@ async def test_notification_profile_of_call_replaces_category(hass, setup):
         await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "nope"}, blocking=True)
     # deleting the profile removes it from categories and device profiles
     manager.store.delete("notification_profile", "critical")
-    assert manager.store.categories["door"]["notification_profile_id"] is None
+    assert manager.store.categories["door"]["notification_profile_ids"] == []
     assert "critical" not in manager.store.profiles["android"]["notification_profiles"]
 
 
@@ -197,6 +206,26 @@ async def test_send_action_offers_notification_profiles(hass, setup):
     description = hass.data[SERVICE_DESCRIPTION_CACHE][(DOMAIN, "send")]
     selector = description["fields"]["notification_profile"]["selector"]["select"]
     assert [o["label"] for o in selector["options"]] == ["Critical", "Quiet"]
+
+
+async def test_several_notification_profiles_in_their_order(hass, setup):
+    manager, phone, _ = setup
+    store = manager.store
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    done, delegate, snooze = (store.upsert("action", {"name": n})["id"] for n in ("Done", "Delegate", "Snooze"))
+    store.upsert("notification_profile", {"name": "Persist", "actions": [snooze, done], "implementations": {"android": {"persistent": True, "importance": "low"}}})
+    store.upsert("notification_profile", {"name": "Chore", "actions": [done, delegate], "implementations": {"android": {"importance": "max"}}})
+    # the call names them in any order; the configured order decides: Chore (further down) wins
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": ["chore", "Persist"]}, blocking=True)
+    data = phone[-1].data["data"]
+    assert data["importance"] == "max" and "channel" not in data  # category default 'Critical' replaced
+    assert [b["title"] for b in data["actions"]] == ["Snooze", "Done", "Delegate"]  # combined, no duplicates
+    assert store.history[-1]["notification_profiles"] == ["Persist", "Chore"]
+    store.reorder_notification_profiles(["chore", "critical", "persist"])
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": ["chore", "persist"]}, blocking=True)
+    assert phone[-1].data["data"]["importance"] == "low"
+    with pytest.raises(ValueError):
+        store.reorder_notification_profiles(["chore"])
 
 
 async def test_empty_notification_profile_means_none(hass, setup):

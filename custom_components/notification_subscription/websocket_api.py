@@ -159,6 +159,13 @@ async def ws_set_subscription(hass, manager, msg):
     return {}
 
 
+@_command({vol.Required("type"): T + "reorder_notification_profiles", vol.Required("ids"): [str]})
+async def ws_reorder_notification_profiles(hass, manager, msg):
+    manager.store.reorder_notification_profiles(msg["ids"])
+    manager.async_changed()
+    return {}
+
+
 @_command(
     {
         vol.Required("type"): T + "test",
@@ -166,7 +173,7 @@ async def ws_set_subscription(hass, manager, msg):
         vol.Required("message"): str,
         vol.Optional("params", default={}): dict,
         vol.Optional("device_id"): str,
-        vol.Optional("notification_profile"): str,
+        vol.Optional("notification_profiles"): [str],
     }
 )
 async def ws_test(hass, manager, msg):
@@ -176,7 +183,7 @@ async def ws_test(hass, manager, msg):
             msg["message"],
             msg["params"],
             only_device=msg.get("device_id"),
-            notification_profile=msg.get("notification_profile"),
+            notification_profiles=msg.get("notification_profiles"),
         )
     except HomeAssistantError as err:  # e.g. unknown category: show it in the panel
         raise ValueError(str(err)) from err
@@ -193,6 +200,6 @@ async def ws_update_settings(hass, manager, msg):
 def async_register_websocket(hass: HomeAssistant) -> None:
     for command in (
         ws_get_state, ws_upsert, ws_delete, ws_set_subscription,
-        ws_test, ws_update_settings,
+        ws_test, ws_update_settings, ws_reorder_notification_profiles,
     ):
         websocket_api.async_register_command(hass, command)

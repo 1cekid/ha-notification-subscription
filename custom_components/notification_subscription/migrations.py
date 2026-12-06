@@ -24,6 +24,9 @@ def migrate_4_to_5(data: dict[str, Any]) -> dict[str, Any]:
     _restore_critical(data)
     _timeout_to_auto_clear(data)
     _actions_to_notification_profiles(data)
+    for cat in data.get("categories", {}).values():  # several default notification profiles
+        np_id = cat.pop("notification_profile_id", None)
+        cat.setdefault("notification_profile_ids", [np_id] if np_id else [])
     return data
 
 

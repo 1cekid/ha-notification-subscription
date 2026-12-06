@@ -7,10 +7,10 @@ Copy `custom_components/notification_subscription` to `config/custom_components/
 
 ## How it works
 1. **Device profiles** describe a device type: per option whether it is supported, the field it is sent in and its default. Shipped: Android, iOS, Basic (title and message only).
-2. **Notification profiles** are named option sets such as *Critical*. Each device profile decides what a notification profile means for its devices (e.g. Android: alarm channel, high priority, TTL 0) or leaves it out. A notification profile also brings its action buttons.
+2. **Notification profiles** are named option sets such as *Critical*. Each device profile decides what a notification profile means for its devices (e.g. Android: alarm channel, high priority, TTL 0) or leaves it out. A notification profile also brings its action buttons. Several can be combined; their order in the panel decides conflicts.
 3. **Devices**: notify action, device profile and optionally an owner (person). Companion app devices are suggested.
 4. **Actions**: buttons in notifications (event, open URL, text reply), optionally limited to some persons/standalone devices, with an optional Home Assistant action and "clear everywhere afterwards".
-5. **Categories**, optionally with option overrides and a default notification profile.
+5. **Categories**, optionally with option overrides and default notification profiles.
 6. **Subscriptions**: one switch (`switch.*`) per person/standalone device and category.
 7. Automations send to **one** category:
 
@@ -20,13 +20,13 @@ data:
   category: event.category_door_notification   # the category's notification entity, or its id/name (templatable)
   title: Front door
   message: "Door open for {{ states('sensor.door_open_minutes') }} min"
-  notification_profile: "{{ 'critical' if is_state('alarm_control_panel.home', 'armed_away') else '' }}"
+  notification_profile: [persistent, chore]   # one or several (id or name); templatable
   persistent: true
   tag: door
   actions: [open_door, camera]   # replaces the notification profile's actions; [] = none
 ```
 
-Order of option values: device profile default < category < notification profile < call. Leaving out `notification_profile` uses the category's default; an empty value sends without one.
+Order of option values: device profile default < category < notification profiles (in their panel order; the one further down wins) < call. Their action buttons are combined in the same order, without duplicates. Leaving out `notification_profile` uses the category's defaults; an empty value sends without any.
 
 Action buttons: each device gets the actions it may see, in the given order, at most 3 (Android); the rest is noted in the history. A tap fires `action` on the category's notification entity (with `action`, `person`, `device`, `tag`, `reply_text` …), then runs the action's Home Assistant action with the same values as variables. URL buttons only open the URL (the app reports nothing back).
 

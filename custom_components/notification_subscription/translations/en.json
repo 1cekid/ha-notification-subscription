@@ -28,8 +28,8 @@
           "description": "Preset values such as 'Critical', implemented per device profile, with their action buttons (admin panel). Several possible: they apply in this order, later ones win; their buttons are combined. ID or name; empty = none."
         },
         "actions": {
-          "name": "Actions",
-          "description": "Buttons in the notification, in this order (admin panel). Replaces the actions of the notification profile; empty = none. Each device shows only the actions it may see, at most 3; the rest is noted in the history. ID or name."
+          "name": "Action buttons",
+          "description": "Buttons in the notification (admin panel: Actions), in this order. Combined over all layers without duplicates: device profile, category, notification profiles, call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name."
         },
         "alert_once": {
           "name": "Alert once",

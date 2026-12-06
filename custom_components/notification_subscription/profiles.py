@@ -7,7 +7,6 @@ A profile lists every option of the catalog with
 plus
   - clear_message: message that removes a notification by tag ("" = device cannot clear)
   - tts_message:   placeholder that replaces the message when the 'tts' option is used
-  - actions:       supports action buttons (Android companion app format, at most MAX_BUTTONS)
   - notification_profiles: {notification profile id: option values} = how this device type
                            implements a notification profile such as "Critical" (may be missing)
 """
@@ -17,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .params import INTEGRATION_KEYS, PARAM_BY_KEY, PARAMS, coerce, is_empty, sanitize
+from .params import COMBINED_KEYS, INTEGRATION_KEYS, PARAM_BY_KEY, PARAMS, coerce, is_empty, sanitize
 
 CRITICAL = "critical"
 IOS_ONLY = frozenset({"interruption_level", "sound", "critical_sound", "volume"})
@@ -42,7 +41,6 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
         "options": _options({p.key for p in PARAMS} - IOS_ONLY),
         "clear_message": "clear_notification",
         "tts_message": "TTS",
-        "actions": True,
         "notification_profiles": {
             CRITICAL: android_critical(),
         },
@@ -54,7 +52,6 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
         "options": _options({"title"}, {"title": FIELD_PREFIX}),
         "clear_message": "",
         "tts_message": "",
-        "actions": False,
         "notification_profiles": {},
     }
     return {"android": android, "lg_tv": lg_tv, "ios": seed_ios()}
@@ -75,16 +72,15 @@ def seed_ios() -> dict[str, Any]:
     return {
         "id": "ios",
         "name": "iOS",
-        "options": _options({"title", "tag", "group", "url", "image", "video", "auto_clear"} | IOS_ONLY, {"url": "data.url"}),
+        "options": _options({"title", "tag", "group", "url", "image", "video", "auto_clear", "actions"} | IOS_ONLY, {"url": "data.url"}),
         "clear_message": "clear_notification",
         "tts_message": "",
-        "actions": True,
         "notification_profiles": {CRITICAL: ios_critical()},
     }
 
 
 def seed_notification_profiles() -> dict[str, dict[str, Any]]:
-    return {CRITICAL: {"id": CRITICAL, "name": "Critical", "icon": "mdi:alert", "actions": []}}
+    return {CRITICAL: {"id": CRITICAL, "name": "Critical", "icon": "mdi:alert"}}
 
 
 def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | None = None) -> dict[str, Any]:
@@ -99,7 +95,7 @@ def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | 
         enabled = bool(raw.get("enabled"))
         field = None
         if param.key not in INTEGRATION_KEYS or (param.device_field and raw.get("field")):
-            field = str(raw.get("field") or param.field).strip()
+            field = param.field if param.key in COMBINED_KEYS else str(raw.get("field") or param.field).strip()
             if not _FIELD_RE.match(field):
                 raise ValueError(f"{param.key}: invalid field {field!r} (use title, message:prefix or data.<name>)")
         options[param.key] = {"enabled": enabled, "field": field, "default": coerce(param, raw.get("default"))}
@@ -114,7 +110,6 @@ def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | 
         "options": options,
         "clear_message": str(item.get("clear_message") or "").strip(),
         "tts_message": str(item.get("tts_message") or "").strip(),
-        "actions": bool(item.get("actions")),
         "notification_profiles": implementations,
     }
 
@@ -172,6 +167,8 @@ def build_payload(profile: dict[str, Any], values: dict[str, Any], message: str)
             if value:
                 tts_field = option["field"]
             continue
+        if key in COMBINED_KEYS:  # action buttons are built by the manager
+            continue
         if option["field"] == FIELD_PREFIX:
             prefix = value
         else:
@@ -213,5 +210,4 @@ def normalize_profile(profile: dict[str, Any]) -> dict[str, Any]:
     profile["options"] = {k: v for k, v in profile["options"].items() if k in PARAM_BY_KEY}
     for param in PARAMS:
         profile["options"].setdefault(param.key, {"enabled": False, "field": param.field, "default": None})
-    profile.setdefault("actions", False)
     return profile

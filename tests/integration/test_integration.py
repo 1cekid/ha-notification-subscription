@@ -182,7 +182,7 @@ async def test_migrates_stored_data(hass, hass_storage):
     store = get_manager(hass).store
     assert store.profiles["lg_tv"]["name"] == "Basic"
     await store.async_flush()
-    assert hass_storage[DOMAIN]["version"] == 6  # migrated once, stored as the current version
+    assert hass_storage[DOMAIN]["version"] == 7  # migrated once, stored as the current version
 
 
 async def test_send_action_offers_notification_profiles(hass, setup):
@@ -203,8 +203,8 @@ async def test_several_notification_profiles_in_the_order_of_the_call(hass, setu
     store = manager.store
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     done, delegate, snooze = (store.upsert("action", {"name": n})["id"] for n in ("Done", "Delegate", "Snooze"))
-    store.upsert("notification_profile", {"name": "Persist", "actions": [snooze, done], "implementations": {"android": {"persistent": True, "importance": "low"}}})
-    store.upsert("notification_profile", {"name": "Chore", "actions": [done, delegate], "implementations": {"android": {"importance": "max"}}})
+    store.upsert("notification_profile", {"name": "Persist", "implementations": {"android": {"persistent": True, "importance": "low", "actions": [snooze, done]}}})
+    store.upsert("notification_profile", {"name": "Chore", "implementations": {"android": {"importance": "max", "actions": [done, delegate]}}})
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": ["Persist", "chore", "persist"]}, blocking=True)
     data = phone[-1].data["data"]
     assert data["importance"] == "max"  # the later one wins, over the category's 'high' as well
@@ -545,9 +545,14 @@ async def test_action_crud_and_validation(hass, setup):
         store.upsert("action", {"name": "Broken", "ha_action": [{"no_such_key": 1}]})
     with pytest.raises(ValueError, match="type"):
         store.upsert("action", {"name": "Odd", "type": "sms"})
-    store.notification_profiles["critical"]["actions"] = ["open_door"]
+    store.upsert("notification_profile", {"id": "critical", "name": "Critical", "implementations": {"android": {"actions": ["open_door"]}}})
+    store.profiles["android"]["options"]["actions"]["default"] = ["open_door"]
+    store.categories["door"]["overrides"]["actions"] = ["open_door"]
     store.delete("action", "open_door")
-    assert store.notification_profiles["critical"]["actions"] == []
+    assert "actions" not in store.profiles["android"]["notification_profiles"]["critical"]
+    assert not store.profiles["android"]["options"]["actions"]["default"] and "actions" not in store.categories["door"]["overrides"]
+    with pytest.raises(ValueError, match="nope"):
+        store.upsert("notification_profile", {"id": "critical", "name": "Critical", "implementations": {"android": {"actions": ["nope"]}}})
 
 
 def _actions(store, *specs):
@@ -566,7 +571,7 @@ async def test_send_with_profile_actions_filtered_and_limited(hass, setup):
         {"name": "Answer", "type": "reply"},
         {"name": "Snooze"},
     )
-    store.notification_profiles["critical"]["actions"] = ids
+    store.profiles["android"]["notification_profiles"]["critical"]["actions"] = ids
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     manager.async_set_subscription(subscription_key("door", "device", tv_id), True)
     result = await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Bell", "notification_profile": "critical"}, blocking=True, return_response=True)
@@ -577,20 +582,22 @@ async def test_send_with_profile_actions_filtered_and_limited(hass, setup):
     assert phone[0].data["data"]["tag"].startswith("ns-door-")  # 'clear everywhere' needs the tag
     pixel, tv_delivery = sorted(result["deliveries"], key=lambda d: d["device_name"])
     assert "Admin only" in pixel["detail"] and "limit of 3: Snooze" in pixel["detail"]
-    assert "actions" not in tv[0].data.get("data", {}) and "actions not shown" in tv_delivery["detail"]
+    assert "actions" not in tv[0].data.get("data", {}) and "actions" not in tv_delivery["detail"]  # Basic has none
     # URL buttons report nothing back, so only the other two are tracked
     assert len(store.buttons) == 2
 
 
-async def test_actions_of_call_replace_profile_actions(hass, setup):
+async def test_actions_of_call_add_to_the_other_layers(hass, setup):
     manager, phone, _ = setup
     store = manager.store
-    store.notification_profiles["critical"]["actions"] = _actions(store, {"name": "Open"}, {"name": "Snooze"})
+    open_, snooze, done = _actions(store, {"name": "Open"}, {"name": "Snooze"}, {"name": "Done"})
+    store.profiles["android"]["options"]["actions"]["default"] = [snooze]
+    store.profiles["android"]["notification_profiles"]["critical"]["actions"] = [open_]
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
-    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": ["snooze", "Open"]}, blocking=True)
-    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions": ["Done", "open"]}, blocking=True)
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open", "Done"]
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": []}, blocking=True)
-    assert "actions" not in phone[-1].data["data"]
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze"]
     with pytest.raises(ServiceValidationError, match="Unknown action"):
         await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": ["nope"]}, blocking=True)
 

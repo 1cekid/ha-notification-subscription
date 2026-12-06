@@ -65,7 +65,8 @@ lines = [
     "          custom_value: true",
     "          options: []",
 ]
-for p in sorted(params.PARAMS, key=lambda q: q.key):
+OPTIONS = sorted((p for p in params.PARAMS if p.key != "actions"), key=lambda q: q.key)  # actions: right after the profiles
+for p in OPTIONS:
     lines += [f"    {p.key}:", "      selector:"]
     lines += ["  " + l for l in selector(p)]
 lines += [
@@ -102,8 +103,8 @@ for lang in ("en", "de"):
                     "category": fields["category"],
                     "message": fields["message"],
                     "notification_profile": fields["notification_profile"],
-                    "actions": fields["actions"],
-                    **{p.key: option_text(p) for p in sorted(params.PARAMS, key=lambda q: q.key)},
+                    "actions": option_text(params.PARAM_BY_KEY["actions"]),
+                    **{p.key: option_text(p) for p in OPTIONS},
                 },
             },
             "clear": {

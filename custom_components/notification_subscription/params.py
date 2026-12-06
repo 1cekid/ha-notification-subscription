@@ -19,7 +19,7 @@ class Param:
     """One notification option. Texts are English; translations live in frontend/i18n/*.json."""
 
     key: str
-    type: str  # text | bool | select | number
+    type: str  # text | bool | select | number | actions (ordered action ids)
     name: str
     help: str
     field: str | None = None  # suggested target field; None = handled by the integration itself
@@ -39,6 +39,7 @@ def _p(key, type_, name, help_, field=None, **kw) -> Param:
 PARAMS: tuple[Param, ...] = (
     _p('persistent', 'bool', 'Persistent', "Send the message again after it was swiped away, until it is cleared. Needs a profile with clear command and tag. Together with 'Not dismissible' (from Android 14 only on the lock screen) and 'Sticky' (stays after tapping) the message cannot get lost."),
     _p('auto_clear', 'number', 'Auto clear', "Remove the message after this many seconds. The device profile decides how: by the integration (clear command; needs clear command and tag, noted in the history) or by the device itself (also offline, not noted).", minimum=1, maximum=604800, unit='s', device_field='data.timeout'),
+    _p('actions', 'actions', 'Action buttons', "Buttons in the notification (admin panel: Actions), in this order. Combined over all layers without duplicates: device profile, category, notification profiles, call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name.", 'data.actions'),
     _p('title', 'text', 'Title', 'Title of the notification.', 'title'),
     _p('tag', 'text', 'Tag', 'Identifier. A new message with the same tag replaces the old one; also used to clear it.', 'data.tag'),
     _p('group', 'text', 'Group', 'Stacks notifications of the same group.', 'data.group'),
@@ -79,6 +80,7 @@ PARAM_BY_KEY: dict[str, Param] = {p.key: p for p in PARAMS}
 # Groups for the admin panel, in display order. Every option belongs to exactly one group.
 GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("content", ("title", "subject", "tag", "group", "url")),
+    ("actions", ("actions",)),
     ("delivery", ("priority", "ttl", "channel", "importance", "visibility", "interruption_level")),
     ("behaviour", ("persistent", "auto_clear", "sticky", "ongoing", "alert_once")),
     ("appearance", ("icon", "icon_url", "image", "video", "color", "led_color", "vibration_pattern")),
@@ -92,11 +94,13 @@ GROUP_OF: dict[str, str] = {key: group for group, keys in GROUPS for key in keys
 
 # Options with integration behaviour; they have no target field.
 INTEGRATION_KEYS = frozenset(p.key for p in PARAMS if p.field is None)
+# List options: every layer adds to them (without duplicates) instead of replacing them.
+COMBINED_KEYS = frozenset(p.key for p in PARAMS if p.type == "actions")
 
 
 def is_empty(value: Any) -> bool:
     """Values that mean 'not set'."""
-    return value is None or value == ""
+    return value is None or value == "" or value == []
 
 
 def coerce(param: Param, value: Any) -> Any:
@@ -112,6 +116,11 @@ def coerce(param: Param, value: Any) -> Any:
                 return False
             raise ValueError(f"{param.key}: not a boolean: {value!r}")
         return bool(value)
+    if param.type == "actions":
+        refs = value.split(",") if isinstance(value, str) else value
+        if not isinstance(refs, (list, tuple)):
+            raise ValueError(f"{param.key}: not a list: {value!r}")
+        return list(dict.fromkeys(str(r).strip() for r in refs if str(r).strip())) or None
     if param.type == "number":
         num = float(value)
         if param.minimum is not None and num < param.minimum:

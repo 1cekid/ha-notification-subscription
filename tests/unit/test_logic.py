@@ -137,13 +137,21 @@ def test_migrate_v4_moves_device_timeout_to_auto_clear():
     assert "timeout" not in data["profiles"]["tv"]["options"] and data["categories"]["door"]["overrides"] == {"auto_clear": 5}
 
 
-def test_migrate_v4_moves_category_actions_to_the_notification_profile():
+def test_migrate_v4_moves_actions_to_the_implementations():
     data = migrations.migrate(4, {
+        "profiles": {"android": {"actions": True, "options": {}}, "lg_tv": {"actions": False, "options": {}},
+                     "ios": {"options": {}, "notification_profiles": {"info": {"actions": ["z", "x"]}}}},
         "notification_profiles": {"critical": {"id": "critical"}, "info": {"id": "info", "actions": ["x"]}},
         "categories": {"door": {"notification_profile_id": "critical", "actions": ["open"]}, "bell": {"notification_profile_id": "info", "actions": ["y"]}},
     })
-    assert data["notification_profiles"]["critical"]["actions"] == ["open"]
-    assert data["notification_profiles"]["info"]["actions"] == ["x"]  # already had actions
+    profiles = data["profiles"]
+    assert profiles["android"]["options"]["actions"] == {"enabled": True, "field": "data.actions", "default": None}
+    assert profiles["lg_tv"]["options"]["actions"]["enabled"] is False and "actions" not in profiles["lg_tv"]
+    assert profiles["android"]["notification_profiles"]["critical"]["actions"] == ["open"]
+    assert profiles["android"]["notification_profiles"]["info"]["actions"] == ["x"]  # it already had actions
+    assert profiles["ios"]["notification_profiles"]["info"]["actions"] == ["z", "x"]  # combined
+    assert "critical" not in profiles["lg_tv"].get("notification_profiles", {})
+    assert all("actions" not in np for np in data["notification_profiles"].values())
     assert "actions" not in data["categories"]["door"]
 
 
@@ -153,16 +161,17 @@ def test_migrate_v4_drops_the_category_default_notification_profile(caplog):
     assert "Category 'Door' no longer has the default notification profile 'Critical'" in caplog.text
 
 
-def test_migrate_v5_of_interim_builds_repeats_the_step():
+def test_migrate_interim_builds_repeat_the_step():
     own = {"enabled": False, "field": "data.push.sound.volume", "default": None}
-    data = migrations.migrate(5, {"profiles": {"ios": {"options": {"volume": own}, "notification_profiles": {}}}, "categories": {"door": {"notification_profile_ids": ["critical"]}}})
+    data = migrations.migrate(6, {"profiles": {"ios": {"options": {"volume": own}, "notification_profiles": {}}}, "categories": {"door": {"notification_profile_ids": ["critical"]}}})
     assert data["profiles"]["ios"]["options"]["volume"] is own  # the user's choice stays
-    assert data["categories"]["door"] == {"overrides": {}} and data["notification_profiles"]["critical"]["actions"] == []
+    assert data["categories"]["door"] == {"overrides": {}} and "actions" not in data["notification_profiles"]["critical"]
+    assert data["profiles"]["ios"]["options"]["actions"]["enabled"] is True
 
 
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
-    assert migrations.migrate(6, data) is data
+    assert migrations.migrate(7, data) is data
 
 
 def test_normalize_profile_follows_the_catalog():
@@ -202,8 +211,14 @@ def test_select_buttons_visibility_order_and_limit():
     tv = {"id": "tv", "person_id": None}
     actions = [{"name": n, "visible_to": v} for n, v in
                (("a", []), ("parents", ["person.bob"]), ("tv only", ["tv"]), ("b", []), ("c", []), ("d", []))]
-    shown, hidden, over = resolver.select_buttons(anna_phone, {"actions": True}, actions)
+    shown, hidden, over = resolver.select_buttons(anna_phone, actions)
     assert [a["name"] for a in shown] == ["a", "b", "c"] and [a["name"] for a in over] == ["d"]
     assert [a["name"] for a in hidden] == ["parents", "tv only"]
-    assert [a["name"] for a in resolver.select_buttons(tv, {"actions": True}, actions)[0]] == ["a", "tv only", "b"]
-    assert resolver.select_buttons(tv, {"actions": False}, actions) == ([], actions, [])
+    assert [a["name"] for a in resolver.select_buttons(tv, actions)[0]] == ["a", "tv only", "b"]
+
+
+def test_actions_are_combined_over_all_layers():
+    merged = resolver.merge_params({"actions": ["snooze"], "title": "A"}, {"actions": ["done", "snooze"]}, {"actions": []}, {"title": "B"})
+    assert merged == {"actions": ["snooze", "done"], "title": "B"}
+    assert params.coerce(params.PARAM_BY_KEY["actions"], " a, b ,a") == ["a", "b"]
+    assert params.coerce(params.PARAM_BY_KEY["actions"], []) is None

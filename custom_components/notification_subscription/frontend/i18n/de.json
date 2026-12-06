@@ -116,7 +116,7 @@
   "options": {
     "persistent": {
       "name": "Persistent",
-      "help": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Braucht ein Profil mit Löschbefehl und Tag."
+      "help": "Nachricht nach dem Wegwischen erneut senden, bis sie gelöscht wird. Braucht ein Profil mit Löschbefehl und Tag. Zusammen mit „Nicht wegwischbar“ (ab Android 14 nur auf dem Sperrbildschirm) und „Bleibt nach Tippen“ geht die Nachricht nicht verloren."
     },
     "auto_clear": {
       "name": "Automatisch löschen",
@@ -156,7 +156,7 @@
     },
     "visibility": {
       "name": "Sichtbarkeit Sperrbildschirm",
-      "help": "Was der Sperrbildschirm anzeigt."
+      "help": "Was der Sperrbildschirm zeigt. public: alles; private: wie in den Systemeinstellungen festgelegt (vertrauliche Inhalte ein- oder ausgeblendet); secret: nichts."
     },
     "sticky": {
       "name": "Bleibt nach Tippen",
@@ -164,7 +164,7 @@
     },
     "ongoing": {
       "name": "Nicht wegwischbar",
-      "help": "Das Gerät lässt kein Wegwischen zu (braucht Tag und „Bleibt nach Tippen“)."
+      "help": "Die Nachricht lässt sich nicht wegwischen (braucht ein Tag). Ab Android 14 nur bei gesperrtem Gerät; ein Antippen entfernt sie trotzdem, außer „Bleibt nach Tippen“ ist an."
     },
     "timeout": {
       "name": "Geräte-Timeout",
@@ -192,19 +192,19 @@
     },
     "icon_url": {
       "name": "Großes Symbol",
-      "help": "Bild-URL für das große Symbol."
+      "help": "Bild für das große Symbol: öffentliche URL oder /local-Pfad. Wird nicht angezeigt, wenn ein Bild angehängt ist; das Bild tritt an seine Stelle."
     },
     "color": {
       "name": "Farbe",
-      "help": "Akzentfarbe als #RRGGBB oder Name."
+      "help": "Akzentfarbe als #RRGGBB oder Name. Neuere Android-Versionen färben nur das kleine Symbol und den App-Namen."
     },
     "led_color": {
       "name": "LED-Farbe",
-      "help": "Farbe der Benachrichtigungs-LED."
+      "help": "Farbe der Benachrichtigungs-LED (nur Geräte mit LED). Wird nur beim Anlegen des Kanals übernommen."
     },
     "vibration_pattern": {
       "name": "Vibrationsmuster",
-      "help": "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100."
+      "help": "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100. Wird nur beim Anlegen des Kanals übernommen."
     },
     "tts": {
       "name": "Vorlesen (TTS)",
@@ -236,7 +236,7 @@
     },
     "progress_indeterminate": {
       "name": "Fortschritt unbestimmt",
-      "help": "Zeigt einen unbestimmten Fortschrittsbalken."
+      "help": "Laufende Animation statt eines bestimmten Fortschritts. Nur zusammen mit „Fortschritt“ (beliebiger Wert); bei gestalteten Fortschrittsbalken ignoriert."
     },
     "interruption_level": {
       "name": "Unterbrechungsstufe",

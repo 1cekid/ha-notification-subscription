@@ -116,7 +116,7 @@
   "options": {
     "persistent": {
       "name": "Persistent",
-      "help": "Send the message again after it was dismissed, until the clear action runs. Needs a profile with clear command and tag."
+      "help": "Send the message again after it was swiped away, until it is cleared. Needs a profile with clear command and tag. Together with 'Not dismissible' (from Android 14 only on the lock screen) and 'Sticky' (stays after tapping) the message cannot get lost."
     },
     "auto_clear": {
       "name": "Auto clear",
@@ -156,7 +156,7 @@
     },
     "visibility": {
       "name": "Lock screen visibility",
-      "help": "What the lock screen shows."
+      "help": "What the lock screen shows. public: everything; private: as set in the system settings (sensitive content shown or hidden); secret: nothing."
     },
     "sticky": {
       "name": "Sticky",
@@ -164,7 +164,7 @@
     },
     "ongoing": {
       "name": "Not dismissible",
-      "help": "The device does not allow swiping it away (needs tag and sticky)."
+      "help": "The message cannot be swiped away (needs a tag). From Android 14 only while the device is locked; a tap still removes it unless 'Sticky' is on."
     },
     "timeout": {
       "name": "Device timeout",
@@ -192,19 +192,19 @@
     },
     "icon_url": {
       "name": "Large icon",
-      "help": "Image URL for the large icon."
+      "help": "Image for the large icon: a public URL or a /local path. Not shown when an image is attached; the image takes its place."
     },
     "color": {
       "name": "Color",
-      "help": "Accent color as #RRGGBB or name."
+      "help": "Accent color as #RRGGBB or name. Newer Android versions only tint the small icon and app name."
     },
     "led_color": {
       "name": "LED color",
-      "help": "Notification LED color."
+      "help": "Color of the notification LED (devices with an LED only). Only applied when the channel is created."
     },
     "vibration_pattern": {
       "name": "Vibration pattern",
-      "help": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100."
+      "help": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100. Only applied when the channel is created."
     },
     "tts": {
       "name": "Speak (TTS)",
@@ -236,7 +236,7 @@
     },
     "progress_indeterminate": {
       "name": "Progress indeterminate",
-      "help": "Show an indeterminate progress bar."
+      "help": "Show a running animation instead of a specific progress. Only together with 'Progress' (any value); ignored for styled progress bars."
     },
     "car_ui": {
       "name": "Android Auto",

@@ -381,28 +381,42 @@ class NotificationManager:
 
     @callback
     def _handle_cleared(self, event: Event) -> None:
-        """A user swiped a message away: send persistent ones again."""
+        """A user swiped a message away: record it and send persistent ones again.
+
+        Messages cleared by the integration are no longer active when the app reports them.
+        """
         tag = event.data.get("tag")
         if not tag:
             return
         reported = event.data.get("device_id")
-        for act in self.store.active.values():
+        for nid, act in self.store.active.items():
             if act["tag"] != tag:
                 continue
-            targets = [
-                (dev_id, info)
-                for dev_id, info in act["devices"].items()
-                if info["persistent"] and dev_id in self.store.devices
-            ]
+            targets = [(dev_id, info) for dev_id, info in act["devices"].items() if dev_id in self.store.devices]
             if reported:
                 targets = [t for t in targets if self.is_reported_device(self.store.devices[t[0]], reported)]
             elif len(targets) > 1:
-                self._log("error", "Cannot tell which device dismissed tag %s; not re-sending", tag)
+                self._log("error", "Cannot tell which device dismissed tag %s", tag)
+                self.store.add_tap(nid, self._dismissal(None, resent=False))
                 continue
             for dev_id, info in targets:
-                name = self.store.devices[dev_id]["name"]
-                self._log("info", "Re-sending persistent message %s to '%s'", tag, name)
-                self.hass.async_create_task(self._async_resend(name, info), f"{DOMAIN} re-send {tag}")
+                device = self.store.devices[dev_id]
+                self._log("info", "Message %s dismissed on '%s'", tag, device["name"])
+                self.store.add_tap(nid, self._dismissal(device, resent=info["persistent"]))
+                if info["persistent"]:
+                    self._log("info", "Re-sending persistent message %s to '%s'", tag, device["name"])
+                    self.hass.async_create_task(self._async_resend(device["name"], info), f"{DOMAIN} re-send {tag}")
+
+    @staticmethod
+    def _dismissal(device: dict[str, Any] | None, resent: bool) -> dict[str, Any]:
+        """History entry for a message swiped away on a device (None: device unknown)."""
+        return {
+            "type": "dismissed",
+            "time": dt_util.utcnow().isoformat(),
+            "device_name": device["name"] if device else "",
+            "person": device.get("person_id") if device else None,
+            "resent": resent,
+        }
 
     async def _async_resend(self, name: str, info: dict[str, Any]) -> None:
         try:

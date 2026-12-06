@@ -73,6 +73,8 @@ async def test_clear_and_resend_on_swipe(hass, setup):
     hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
     await hass.async_block_till_done()
     assert len(phone) == 2 and phone[1].data == phone[0].data  # re-sent after swipe-away
+    taps = manager.store.history[-1]["taps"]
+    assert [(t["type"], t["device_name"], t["person"], t["resent"]) for t in taps] == [("dismissed", "Pixel", "person.anna", True)]
     await hass.services.async_call(DOMAIN, "clear", {"category": "door"}, blocking=True)
     assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}
     assert not manager.store.active
@@ -396,6 +398,8 @@ async def test_resend_goes_only_to_the_device_that_dismissed(hass, setup):
     hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
     await hass.async_block_till_done()
     assert len(phone) == 1 and len(tablet) == 2
+    taps = manager.store.history[-1]["taps"]
+    assert [(t["device_name"], t["resent"]) for t in taps] == [("Tablet", True), ("", False)]
 
 
 # ---- device registry ---------------------------------------------------------------------

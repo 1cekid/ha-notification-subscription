@@ -17,7 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.service import async_set_service_schema
 from homeassistant.util.yaml import load_yaml_dict
 
-from .const import DOMAIN, SIGNAL_CHANGED
+from .const import CLEAR_ACTION, DOMAIN, SIGNAL_CHANGED
 from .manager import NotificationManager, get_manager
 from .params import PARAMS, Param, coerce
 
@@ -82,7 +82,7 @@ def async_register_services(hass: HomeAssistant) -> None:
     async def handle_clear(call: ServiceCall) -> None:
         manager = _manager(hass)
         categories = manager.expand_categories(call.data["category"])
-        await manager.async_clear({c["id"] for c in categories}, tag=call.data.get("tag"))
+        await manager.async_clear({c["id"] for c in categories}, tag=call.data.get("tag"), reason=CLEAR_ACTION)
 
     hass.services.async_register(
         DOMAIN, "send", handle_send, schema=SEND_SCHEMA, supports_response=SupportsResponse.OPTIONAL

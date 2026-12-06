@@ -21,6 +21,8 @@ from homeassistant.helpers.script import SCRIPT_MODE_PARALLEL, Script, async_val
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CLEAR_AUTO,
+    CLEAR_CATEGORY_DELETED,
     DOMAIN,
     EVENT_ACTION,
     EVENT_CLEARED,
@@ -106,7 +108,7 @@ class NotificationManager:
     async def async_delete(self, kind: str, item_id: str) -> None:
         """Delete an item. A category's messages are removed from the devices first."""
         if kind == "category" and item_id in self.store.categories:
-            await self.async_clear({item_id})
+            await self.async_clear({item_id}, reason=CLEAR_CATEGORY_DELETED)
         self.store.delete(kind, item_id)
         # Deleting a device can leave messages without recipients; the store drops them.
         for nid in [n for n in self._timers if n not in self.store.active]:
@@ -325,8 +327,12 @@ class NotificationManager:
         category_ids: set[str] | None = None,
         tag: str | None = None,
         notification_id: str | None = None,
+        reason: str | None = None,
     ) -> int:
-        """Remove tracked messages from all devices. Returns the number of messages cleared."""
+        """Remove tracked messages from all devices. Returns the number of messages cleared.
+
+        With a reason (CLEAR_* in const.py) the clearing is noted on each message in the history.
+        """
         cleared = 0
         affected: set[str] = set()
         for nid, act in list(self.store.active.items()):
@@ -350,6 +356,8 @@ class NotificationManager:
                     await self.hass.services.async_call("notify", info["service"], payload, blocking=True)
                 except HomeAssistantError as err:
                     self._log("error", "Clearing on '%s' failed: %s", device["name"], err)
+            if reason:
+                self.store.add_tap(nid, {"type": "cleared", "time": dt_util.utcnow().isoformat(), "reason": reason})
             affected.add(act["category_id"])
             cleared += 1
         if cleared:
@@ -371,7 +379,7 @@ class NotificationManager:
 
         async def _fire(_now: Any) -> None:
             self._timers.pop(nid, None)
-            await self.async_clear(notification_id=nid)
+            await self.async_clear(notification_id=nid, reason=CLEAR_AUTO)
 
         self._timers[nid] = async_call_later(self.hass, max(1, seconds - elapsed), _fire)
 

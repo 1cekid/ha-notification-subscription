@@ -31,7 +31,12 @@ EVENT_ACTION = "action"
 
 # Fired by the Android companion app when a notification button is tapped.
 EVENT_MOBILE_ACTION = "mobile_app_notification_action"
-BUTTON_PREFIX = "NS_"  # action key of our buttons: NS_<token>
+BUTTON_PREFIX = "NS_"
+# Why messages were cleared everywhere (noted in the history; a tap notes its own clearing).
+CLEAR_ACTION = "action"
+CLEAR_BUTTON = "button"
+CLEAR_AUTO = "auto_clear"
+CLEAR_CATEGORY_DELETED = "category_deleted"  # action key of our buttons: NS_<token>
 
 LOG_LEVELS = ("error", "info", "debug")
 

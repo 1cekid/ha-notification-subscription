@@ -589,6 +589,11 @@ class NotificationSubscriptionPanel extends HTMLElement {
   /** A button tap or swipe-away on a message: who, which button, what happened. */
   tapRow(x) {
     const who = [x.device_name, x.person ? this.personName(x.person) : ""].filter(Boolean).join(", ");
+    if (x.type === "cleared") {
+      const why = { action: "By the clear action", button: "By the clear button", auto_clear: "Auto clear", category_deleted: "Category deleted" }[x.reason];
+      const parts = [this.formatDateTime(x.time), this.t("Cleared everywhere"), why ? this.t(why) : x.reason];
+      return `<div class="tap cleared">${this.icon("mdi:notification-clear-all")}<span>${esc(parts.filter(Boolean).join(" · "))}</span></div>`;
+    }
     if (x.type === "dismissed") {
       const parts = [this.formatDateTime(x.time), `${this.t("Dismissed")}${who ? ` (${who})` : ""}`, x.resent ? this.t("Sent again") : ""];
       return `<div class="tap dismissed">${this.icon("mdi:gesture-swipe")}<span>${esc(parts.filter(Boolean).join(" · "))}</span></div>`;

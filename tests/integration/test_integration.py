@@ -78,6 +78,7 @@ async def test_clear_and_resend_on_swipe(hass, setup):
     await hass.services.async_call(DOMAIN, "clear", {"category": "door"}, blocking=True)
     assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}
     assert not manager.store.active
+    assert manager.store.history[-1]["taps"][-1]["type"] == "cleared" and manager.store.history[-1]["taps"][-1]["reason"] == "action"
     hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
     await hass.async_block_till_done()
     assert phone[-1].data["message"] == "clear_notification"  # no re-send after clear

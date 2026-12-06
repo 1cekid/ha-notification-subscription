@@ -27,7 +27,7 @@ from .const import (
 )
 from .params import sanitize
 from .migrations import migrate
-from .profiles import normalize_profile, sanitize_profile, seed_notification_profiles, seed_profiles
+from .profiles import implementable, normalize_profile, sanitize_profile, seed_notification_profiles, seed_profiles
 
 KINDS = ("category", "profile", "device", "notification_profile", "action")
 ACTION_TYPES = ("event", "uri", "reply")
@@ -178,6 +178,26 @@ class NotificationStore:
         if unknown := [a for a in actions if a not in self.actions]:
             raise ValueError(f"unknown actions: {', '.join(unknown)}")
         record["actions"] = actions
+        self._set_implementations(record["id"], item.get("implementations"))
+
+    def _set_implementations(self, np_id: str, implementations: dict[str, Any] | None) -> None:
+        """Store what each given device profile sends for a notification profile (empty = not implemented).
+
+        Everything is validated before anything changes.
+        """
+        if implementations is None:
+            return
+        clean = {}
+        for profile_id, values in implementations.items():
+            if (profile := self.profiles.get(profile_id)) is None:
+                raise ValueError(f"unknown profile {profile_id!r}")
+            clean[profile_id] = sanitize(values, implementable(profile))
+        for profile_id, values in clean.items():
+            impls = self.profiles[profile_id].setdefault("notification_profiles", {})
+            if values:
+                impls[np_id] = values
+            else:
+                impls.pop(np_id, None)
 
     def _fill_action(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         action_type = item.get("type") or "event"

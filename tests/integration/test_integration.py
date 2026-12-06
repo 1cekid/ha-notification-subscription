@@ -146,6 +146,22 @@ async def test_notification_profile_of_call_replaces_category(hass, setup):
     assert "critical" not in manager.store.profiles["android"]["notification_profiles"]
 
 
+async def test_notification_profile_saves_implementations(hass, setup):
+    manager, _, _ = setup
+    store = manager.store
+    np = store.upsert("notification_profile", {"name": "Quiet", "implementations": {"android": {"importance": "low", "title": "x"}, "lg_tv": {}}})
+    assert store.profiles["android"]["notification_profiles"][np["id"]] == {"importance": "low", "title": "x"}
+    assert np["id"] not in store.profiles["lg_tv"]["notification_profiles"] and "implementations" not in np
+    # Only options the device profile supports; nothing changes when one value is invalid.
+    store.upsert("notification_profile", {**np, "implementations": {"lg_tv": {"importance": "low"}}})
+    assert np["id"] not in store.profiles["lg_tv"]["notification_profiles"]
+    with pytest.raises(ValueError):
+        store.upsert("notification_profile", {**np, "implementations": {"android": {"importance": "loud"}}})
+    assert store.profiles["android"]["notification_profiles"][np["id"]]["importance"] == "low"
+    store.upsert("notification_profile", {**np, "implementations": {"android": {}}})
+    assert np["id"] not in store.profiles["android"]["notification_profiles"]
+
+
 async def test_migrates_stored_data(hass, hass_storage):
     hass_storage["notification_subscription"] = {"version": 4, "key": "notification_subscription", "data": {
         "profiles": {"lg_tv": {**seed_profiles()["lg_tv"], "name": "LG TV"}},

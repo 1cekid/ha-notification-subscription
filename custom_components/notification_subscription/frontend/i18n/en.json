@@ -7,7 +7,6 @@
     "Action failed": "Action failed",
     "Actions": "Actions",
     "Add": "Add",
-    "Add option…": "Add option…",
     "All current subscribers": "All current subscribers",
     "Android Auto": "Android Auto",
     "Android companion app format, at most 3 per notification.": "Android companion app format, at most 3 per notification.",
@@ -51,7 +50,6 @@
     "History size": "History size",
     "Home Assistant action": "Home Assistant action",
     "Icon": "Icon",
-    "Implementation per device profile": "Implementation per device profile",
     "Implemented by": "Implemented by",
     "Log level": "Log level",
     "Logging and history size": "Logging and history size",
@@ -73,14 +71,12 @@
     "Open URL": "Open URL",
     "Option sets like 'Critical', implemented per device profile": "Option sets like 'Critical', implemented per device profile",
     "Options": "Options",
-    "Options this device type uses for this notification profile. Empty = not implemented.": "Options this device type uses for this notification profile. Empty = not implemented.",
     "Overrides": "Overrides",
     "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.": "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.",
     "Owner": "Owner",
     "Progress": "Progress",
     "Recipient": "Recipient",
     "Rejected": "Rejected",
-    "Remove": "Remove",
     "Running": "Running",
     "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.": "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.",
     "Save": "Save",
@@ -114,7 +110,9 @@
     "By the integration": "By the integration",
     "On the device": "On the device",
     "Implementation": "Implementation",
-    "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see."
+    "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
+    "Options this device profile sends for this notification profile. None = not implemented.": "Options this device profile sends for this notification profile. None = not implemented.",
+    "Value": "Value"
   },
   "options": {
     "persistent": {

@@ -103,7 +103,7 @@ def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | 
             if not _FIELD_RE.match(field):
                 raise ValueError(f"{param.key}: invalid field {field!r} (use title, message:prefix or data.<name>)")
         options[param.key] = {"enabled": enabled, "field": field, "default": coerce(param, raw.get("default"))}
-    allowed = {k for k, o in options.items() if o["enabled"] and k not in INTEGRATION_KEYS}
+    allowed = implementable({"options": options})
     implementations = {}
     for np_id, values in sorted((item.get("notification_profiles") or {}).items()):
         if notification_profile_ids is not None and np_id not in notification_profile_ids:
@@ -122,6 +122,11 @@ def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | 
 def supports(profile: dict[str, Any], key: str) -> bool:
     option = profile["options"].get(key)
     return bool(option and option["enabled"])
+
+
+def implementable(profile: dict[str, Any]) -> set[str]:
+    """Options a notification profile can set for this device profile: the supported device options."""
+    return {k for k, o in profile["options"].items() if o["enabled"] and k not in INTEGRATION_KEYS}
 
 
 def on_device(profile: dict[str, Any], key: str) -> bool:

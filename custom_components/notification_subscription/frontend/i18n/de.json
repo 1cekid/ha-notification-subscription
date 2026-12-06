@@ -4,7 +4,6 @@
     "0 recipients": "0 Empfänger",
     "A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.": "Ein Benachrichtigungsprofil wird je Kategorie oder je Aufruf gewählt. Jedes Geräteprofil legt fest, welche Optionen es für seine Geräte bedeutet.",
     "Add": "Hinzufügen",
-    "Add option…": "Option hinzufügen…",
     "All current subscribers": "Alle aktuellen Abonnenten",
     "Android Auto": "Android Auto",
     "Appearance": "Darstellung",
@@ -30,7 +29,6 @@
     "History": "Verlauf",
     "History size": "Verlaufsgröße",
     "Icon": "Symbol",
-    "Implementation per device profile": "Umsetzung je Geräteprofil",
     "Implemented by": "Umgesetzt von",
     "Log level": "Log-Level",
     "Logging and history size": "Logging und Verlaufsgröße",
@@ -53,13 +51,11 @@
     "Option sets like 'Critical', implemented per device profile": "Options-Sätze wie „Kritisch“, je Geräteprofil umgesetzt",
     "Options": "Optionen",
     "options": "Optionen",
-    "Options this device type uses for this notification profile. Empty = not implemented.": "Optionen, die dieser Gerätetyp für dieses Benachrichtigungsprofil verwendet. Leer = nicht umgesetzt.",
     "Overrides": "Überschreibungen",
     "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.": "Überschreibungen gelten für jedes Gerät, dessen Profil die Option unterstützt. Rangfolge: Geräteprofil < Kategorie < Benachrichtigungsprofil < Aufruf.",
     "Owner": "Besitzer",
     "Progress": "Fortschritt",
     "Recipient": "Empfänger",
-    "Remove": "Entfernen",
     "Save": "Speichern",
     "Saved": "Gespeichert",
     "Send": "Senden",
@@ -114,7 +110,9 @@
     "By the integration": "Durch die Integration",
     "On the device": "Auf dem Gerät",
     "Implementation": "Umsetzung",
-    "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf."
+    "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf.",
+    "Options this device profile sends for this notification profile. None = not implemented.": "Optionen, die dieses Geräteprofil für dieses Benachrichtigungsprofil sendet. Keine = nicht umgesetzt.",
+    "Value": "Wert"
   },
   "options": {
     "persistent": {

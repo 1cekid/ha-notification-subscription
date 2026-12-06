@@ -555,7 +555,9 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const p = this.param(k);
     const o = profile.options[k];
     const body = !o.enabled ? "" : `<div class="opt-body">
-      ${p.integration ? `<div class="secondary">${this.t("Handled by the integration")}</div>` : this.selector({ text: {} }, o.field, `data-opt="${k}" data-part="field"`, this.t("Field"))}
+      ${p.device_field ? this.selector({ select: { mode: "dropdown", options: [{ value: "integration", label: this.t("By the integration") }, { value: "device", label: this.t("On the device") }] } },
+          o.field ? "device" : "integration", `data-opt="${k}" data-part="mode"`, this.t("Implementation")) : ""}
+      ${p.integration && !o.field ? (p.device_field ? "" : `<div class="secondary">${this.t("Handled by the integration")}</div>`) : this.selector({ text: {} }, o.field, `data-opt="${k}" data-part="field"`, this.t("Field"))}
       ${this.selector(this.optSelector(p, true), o.default === null || o.default === undefined ? "" : p.type === "bool" ? String(o.default) : o.default, `data-opt="${k}" data-part="default"`, this.t("Default"))}</div>`;
     return `<div class="opt"><div class="opt-head"><ha-switch data-opt="${k}" data-part="enabled" ${o.enabled ? "checked" : ""}></ha-switch>
       <span class="name">${esc(this.optName(k))}${p.unit ? ` (${p.unit})` : ""}</span>${this.helpButton(`opt:${k}`)}</div>
@@ -646,6 +648,11 @@ class NotificationSubscriptionPanel extends HTMLElement {
     } else if (d.opt) {
       const p = this.param(d.opt);
       let v = value;
+      if (d.part === "mode") {
+        // Integration option the device can do itself: the field decides (none = integration).
+        this._draft.options[d.opt].field = value === "device" ? p.device_field : null;
+        return this._render();
+      }
       if (d.part === "default") v = v === "" || v === undefined ? null : p.type === "bool" ? v === "true" : v;
       this._draft.options[d.opt][d.part] = v;
       el.value = value;

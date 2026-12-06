@@ -111,7 +111,10 @@
     "Cleared everywhere": "Überall entfernt",
     "Done": "Erledigt",
     "Rejected": "Abgelehnt",
-    "Running": "Läuft"
+    "Running": "Läuft",
+    "By the integration": "Durch die Integration",
+    "On the device": "Auf dem Gerät",
+    "Implementation": "Umsetzung"
   },
   "options": {
     "persistent": {
@@ -119,8 +122,8 @@
       "help": "Nachricht nach dem Wegwischen erneut senden, bis sie gelöscht wird. Braucht ein Profil mit Löschbefehl und Tag. Zusammen mit „Nicht wegwischbar“ (ab Android 14 nur auf dem Sperrbildschirm) und „Bleibt nach Tippen“ geht die Nachricht nicht verloren."
     },
     "auto_clear": {
-      "name": "Automatisch löschen",
-      "help": "Nachricht nach so vielen Sekunden löschen. Braucht ein Profil mit Löschbefehl und Tag."
+      "name": "Automatisch entfernen",
+      "help": "Nachricht nach so vielen Sekunden entfernen. Das Geräteprofil legt fest, wie: durch die Integration (Löschbefehl; braucht Löschbefehl und Tag, im Verlauf vermerkt) oder durch das Gerät selbst (auch offline, nicht vermerkt)."
     },
     "title": {
       "name": "Titel",
@@ -165,10 +168,6 @@
     "ongoing": {
       "name": "Nicht wegwischbar",
       "help": "Die Nachricht lässt sich nicht wegwischen (braucht ein Tag). Ab Android 14 nur bei gesperrtem Gerät; ein Antippen entfernt sie trotzdem, außer „Bleibt nach Tippen“ ist an."
-    },
-    "timeout": {
-      "name": "Geräte-Timeout",
-      "help": "Das Gerät entfernt die Nachricht selbst nach so vielen Sekunden."
     },
     "alert_once": {
       "name": "Nur einmal melden",

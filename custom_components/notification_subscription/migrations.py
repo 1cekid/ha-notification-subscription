@@ -22,7 +22,22 @@ def migrate_4_to_5(data: dict[str, Any]) -> dict[str, Any]:
         if isinstance(image, dict):
             image.update(enabled=False, field="data.image", default=None)
     _restore_critical(data)
+    _timeout_to_auto_clear(data)
     return data
+
+
+def _timeout_to_auto_clear(data: dict[str, Any]) -> None:
+    """The device timeout option is now the device implementation of auto clear."""
+    bags = [cat.setdefault("overrides", {}) for cat in data.get("categories", {}).values()]
+    for profile in data.get("profiles", {}).values():
+        options = profile.get("options", {})
+        timeout = options.pop("timeout", None)
+        auto_clear = options.get("auto_clear")
+        if timeout and timeout.get("enabled") and not (auto_clear and auto_clear.get("enabled")):
+            options["auto_clear"] = {"enabled": True, "field": timeout.get("field") or "data.timeout", "default": timeout.get("default")}
+    for bag in bags:
+        if "timeout" in bag:
+            bag.setdefault("auto_clear", bag.pop("timeout"))
 
 
 def _restore_critical(data: dict[str, Any]) -> None:

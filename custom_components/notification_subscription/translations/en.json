@@ -37,7 +37,7 @@
         },
         "auto_clear": {
           "name": "Auto clear",
-          "description": "Remove the message after this many seconds. Needs a profile with clear command and tag."
+          "description": "Remove the message after this many seconds. The device profile decides how: by the integration (clear command; needs clear command and tag, noted in the history) or by the device itself (also offline, not noted)."
         },
         "car_ui": {
           "name": "Android Auto",
@@ -126,10 +126,6 @@
         "tag": {
           "name": "Tag",
           "description": "Identifier. A new message with the same tag replaces the old one; also used to clear it."
-        },
-        "timeout": {
-          "name": "Device timeout",
-          "description": "The device itself removes the notification after this many seconds."
         },
         "title": {
           "name": "Title",

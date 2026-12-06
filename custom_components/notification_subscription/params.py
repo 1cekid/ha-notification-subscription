@@ -29,6 +29,7 @@ class Param:
     unit: str | None = None
     step: float | None = None  # number step; None = whole numbers
     as_int: bool = False  # send a bool as 1/0 (the receiving app expects a number)
+    device_field: str | None = None  # integration option a device can do itself, in this field
 
 
 def _p(key, type_, name, help_, field=None, **kw) -> Param:
@@ -37,7 +38,7 @@ def _p(key, type_, name, help_, field=None, **kw) -> Param:
 
 PARAMS: tuple[Param, ...] = (
     _p('persistent', 'bool', 'Persistent', "Send the message again after it was swiped away, until it is cleared. Needs a profile with clear command and tag. Together with 'Not dismissible' (from Android 14 only on the lock screen) and 'Sticky' (stays after tapping) the message cannot get lost."),
-    _p('auto_clear', 'number', 'Auto clear', 'Remove the message after this many seconds. Needs a profile with clear command and tag.', minimum=1, maximum=604800, unit='s'),
+    _p('auto_clear', 'number', 'Auto clear', "Remove the message after this many seconds. The device profile decides how: by the integration (clear command; needs clear command and tag, noted in the history) or by the device itself (also offline, not noted).", minimum=1, maximum=604800, unit='s', device_field='data.timeout'),
     _p('title', 'text', 'Title', 'Title of the notification.', 'title'),
     _p('tag', 'text', 'Tag', 'Identifier. A new message with the same tag replaces the old one; also used to clear it.', 'data.tag'),
     _p('group', 'text', 'Group', 'Stacks notifications of the same group.', 'data.group'),
@@ -49,7 +50,6 @@ PARAMS: tuple[Param, ...] = (
     _p('visibility', 'select', 'Lock screen visibility', "What the lock screen shows. public: everything; private: as set in the system settings (sensitive content shown or hidden); secret: nothing.", 'data.visibility', options=('public', 'private', 'secret')),
     _p('sticky', 'bool', 'Sticky', 'Keep the notification after tapping it.', 'data.sticky'),
     _p('ongoing', 'bool', 'Not dismissible', "The message cannot be swiped away (needs a tag). From Android 14 only while the device is locked; a tap still removes it unless 'Sticky' is on.", 'data.persistent'),
-    _p('timeout', 'number', 'Device timeout', 'The device itself removes the notification after this many seconds.', 'data.timeout', minimum=1, maximum=604800, unit='s'),
     _p('alert_once', 'bool', 'Alert once', 'Sound/vibrate only for the first message with this tag, not for updates.', 'data.alert_once'),
     _p('url', 'text', 'Tap target', 'Opens when tapped, e.g. /lovelace/cameras, https://… or app://…', 'data.clickAction'),
     _p('image', 'text', 'Image', 'Image URL or /local path.', 'data.image'),
@@ -80,7 +80,7 @@ PARAM_BY_KEY: dict[str, Param] = {p.key: p for p in PARAMS}
 GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("content", ("title", "subject", "tag", "group", "url")),
     ("delivery", ("priority", "ttl", "channel", "importance", "visibility", "interruption_level")),
-    ("behaviour", ("persistent", "auto_clear", "sticky", "ongoing", "timeout", "alert_once")),
+    ("behaviour", ("persistent", "auto_clear", "sticky", "ongoing", "alert_once")),
     ("appearance", ("icon", "icon_url", "image", "video", "color", "led_color", "vibration_pattern")),
     ("sound", ("sound", "critical_sound", "volume")),
     ("speech", ("tts", "tts_stream")),
@@ -155,6 +155,7 @@ def meta() -> list[dict[str, Any]]:
             "max": p.maximum,
             "unit": p.unit,
             "step": p.step,
+            "device_field": p.device_field,
             "group": GROUP_OF[p.key],
         }
         for p in PARAMS

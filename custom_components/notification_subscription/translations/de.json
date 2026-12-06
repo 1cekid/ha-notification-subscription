@@ -36,8 +36,8 @@
           "description": "Ton/Vibration nur bei der ersten Nachricht mit diesem Tag, nicht bei Aktualisierungen."
         },
         "auto_clear": {
-          "name": "Automatisch löschen",
-          "description": "Nachricht nach so vielen Sekunden löschen. Braucht ein Profil mit Löschbefehl und Tag."
+          "name": "Automatisch entfernen",
+          "description": "Nachricht nach so vielen Sekunden entfernen. Das Geräteprofil legt fest, wie: durch die Integration (Löschbefehl; braucht Löschbefehl und Tag, im Verlauf vermerkt) oder durch das Gerät selbst (auch offline, nicht vermerkt)."
         },
         "car_ui": {
           "name": "Android Auto",
@@ -126,10 +126,6 @@
         "tag": {
           "name": "Tag",
           "description": "Kennung. Eine neue Nachricht mit gleichem Tag ersetzt die alte; darüber wird sie auch gelöscht."
-        },
-        "timeout": {
-          "name": "Geräte-Timeout",
-          "description": "Das Gerät entfernt die Nachricht selbst nach so vielen Sekunden."
         },
         "title": {
           "name": "Titel",

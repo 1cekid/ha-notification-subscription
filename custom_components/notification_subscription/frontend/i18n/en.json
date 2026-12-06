@@ -111,7 +111,10 @@
     "Who receives which category": "Who receives which category",
     "off": "off",
     "on": "on",
-    "options": "options"
+    "options": "options",
+    "By the integration": "By the integration",
+    "On the device": "On the device",
+    "Implementation": "Implementation"
   },
   "options": {
     "persistent": {
@@ -120,7 +123,7 @@
     },
     "auto_clear": {
       "name": "Auto clear",
-      "help": "Remove the message after this many seconds. Needs a profile with clear command and tag."
+      "help": "Remove the message after this many seconds. The device profile decides how: by the integration (clear command; needs clear command and tag, noted in the history) or by the device itself (also offline, not noted)."
     },
     "title": {
       "name": "Title",
@@ -165,10 +168,6 @@
     "ongoing": {
       "name": "Not dismissible",
       "help": "The message cannot be swiped away (needs a tag). From Android 14 only while the device is locked; a tap still removes it unless 'Sticky' is on."
-    },
-    "timeout": {
-      "name": "Device timeout",
-      "help": "The device itself removes the notification after this many seconds."
     },
     "alert_once": {
       "name": "Alert once",

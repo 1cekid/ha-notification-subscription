@@ -341,14 +341,12 @@ class NotificationSubscriptionPanel extends HTMLElement {
       if (id !== "new") { const c = this.byId("categories", id); return { ...c, notification_profile_id: c.notification_profile_id || NONE }; }
       const copy = this._copy;
       this._copy = null;
-      return copy || { name: "", icon: "mdi:bell", overrides: {}, notification_profile_id: NONE, actions: [] };
+      return copy || { name: "", icon: "mdi:bell", overrides: {}, notification_profile_id: NONE };
     });
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "icon", label: "Icon", selector: { icon: {} } },
       { name: "notification_profile_id", label: "Notification profile", required: true, helper: "Default for messages of this category; a call can choose another one.", selector: this.npSelector() },
-      { name: "actions", label: "Actions", helper: "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
-        selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: this.s.actions.map((a) => ({ value: a.id, label: a.name })) } } },
     ];
     const body = `<ha-card><div class="form">${this.form(schema, c, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Overrides")}</div>
@@ -539,10 +537,12 @@ class NotificationSubscriptionPanel extends HTMLElement {
   }
 
   pageNotificationProfile(id) {
-    const np = this.draft(() => (id === "new" ? { name: "", icon: "mdi:bell-cog" } : this.byId("notification_profiles", id)));
+    const np = this.draft(() => (id === "new" ? { name: "", icon: "mdi:bell-cog", actions: [] } : clone(this.byId("notification_profiles", id))));
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "icon", label: "Icon", selector: { icon: {} } },
+      { name: "actions", label: "Actions", helper: "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
+        selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: this.s.actions.map((a) => ({ value: a.id, label: a.name })) } } },
     ];
     const impl = id === "new" ? "" : `<ha-card><div class="card-head">${this.t("Implementation per device profile")}</div>
       ${this.s.profiles.map((p) => { const values = p.notification_profiles?.[id]; return this.listRow({ icon: "mdi:tune-variant", primary: p.name, path: `profiles/${p.id}`,
@@ -680,7 +680,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
       case "nav": return this.navigate(d.path);
       case "dup": {
         const c = this.byId("categories", d.id);
-        this._copy = { name: `${c.name} ${this.t("(copy)")}`, icon: c.icon, overrides: { ...c.overrides }, notification_profile_id: c.notification_profile_id || NONE, actions: [...(c.actions || [])] };
+        this._copy = { name: `${c.name} ${this.t("(copy)")}`, icon: c.icon, overrides: { ...c.overrides }, notification_profile_id: c.notification_profile_id || NONE };
         this._draft = null;
         return this.navigate("categories/new");
       }

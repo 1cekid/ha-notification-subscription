@@ -29,7 +29,7 @@
         },
         "actions": {
           "name": "Aktionen",
-          "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen der Kategorie; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
+          "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen des Benachrichtigungsprofils; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
         },
         "alert_once": {
           "name": "Nur einmal melden",

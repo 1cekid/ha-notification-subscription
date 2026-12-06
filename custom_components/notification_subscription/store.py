@@ -70,7 +70,6 @@ class NotificationStore:
             self.categories = data.get("categories", {})
             for cat in self.categories.values():
                 cat["overrides"] = sanitize(cat.get("overrides"))  # options removed from the catalog
-                cat.setdefault("actions", [])
             self.devices = data.get("devices", {})
             self.actions = data.get("actions", {})
             self.subscriptions = data.get("subscriptions", {})
@@ -88,7 +87,6 @@ class NotificationStore:
             "icon": "mdi:bell",
             "overrides": {},
             "notification_profile_id": None,
-            "actions": [],
         }
 
     def _data(self) -> dict[str, Any]:
@@ -170,16 +168,16 @@ class NotificationStore:
         if np_id is not None and np_id not in self.notification_profiles:
             raise ValueError("unknown notification profile")
         record["notification_profile_id"] = np_id
-        actions = [a for a in dict.fromkeys(item.get("actions") or []) if a]
-        if unknown := [a for a in actions if a not in self.actions]:
-            raise ValueError(f"unknown actions: {', '.join(unknown)}")
-        record["actions"] = actions
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record.update(sanitize_profile(item, set(self.notification_profiles)))
 
     def _fill_notification_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell-cog")
+        actions = [a for a in dict.fromkeys(item.get("actions") or []) if a]
+        if unknown := [a for a in actions if a not in self.actions]:
+            raise ValueError(f"unknown actions: {', '.join(unknown)}")
+        record["actions"] = actions
 
     def _fill_action(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         action_type = item.get("type") or "event"
@@ -233,9 +231,9 @@ class NotificationStore:
             for profile in self.profiles.values():
                 profile["notification_profiles"].pop(item_id, None)
         if kind == "action":
-            for cat in self.categories.values():
-                if item_id in cat.get("actions", []):
-                    cat["actions"].remove(item_id)
+            for np in self.notification_profiles.values():
+                if item_id in np.get("actions", []):
+                    np["actions"].remove(item_id)
         if kind == "device":
             self.drop_buttons(lambda b: b["device_id"] == item_id)
             for nid, act in list(self.active.items()):

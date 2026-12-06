@@ -137,6 +137,16 @@ def test_migrate_v4_moves_device_timeout_to_auto_clear():
     assert "timeout" not in data["profiles"]["tv"]["options"] and data["categories"]["door"]["overrides"] == {"auto_clear": 5}
 
 
+def test_migrate_v4_moves_category_actions_to_the_notification_profile():
+    data = migrations.migrate(4, {
+        "notification_profiles": {"critical": {"id": "critical"}, "info": {"id": "info", "actions": ["x"]}},
+        "categories": {"door": {"notification_profile_id": "critical", "actions": ["open"]}, "bell": {"notification_profile_id": "info", "actions": ["y"]}},
+    })
+    assert data["notification_profiles"]["critical"]["actions"] == ["open"]
+    assert data["notification_profiles"]["info"]["actions"] == ["x"]  # already had actions
+    assert "actions" not in data["categories"]["door"]
+
+
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
     assert migrations.migrate(5, data) is data

@@ -185,8 +185,8 @@ class NotificationManager:
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
-        The notification profile and the actions of the call replace the category's defaults;
-        None = use the category's, "" / [] = none.
+        The notification profile of the call replaces the category's default, the actions of the
+        call those of the notification profile; None = use the default, "" / [] = none.
         """
         cat = self.resolve_category(category_ref)
         if notification_profile is None:
@@ -194,7 +194,7 @@ class NotificationManager:
         np = self.resolve_notification_profile(notification_profile)
         np_id = np["id"] if np else None
         if actions is None:
-            chosen = [self.store.actions[a] for a in cat.get("actions", []) if a in self.store.actions]
+            chosen = [self.store.actions[a] for a in (np or {}).get("actions", []) if a in self.store.actions]
         else:
             chosen = self.resolve_actions(actions)
         call_params = sanitize(params)

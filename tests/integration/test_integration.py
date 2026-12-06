@@ -502,16 +502,16 @@ async def test_action_crud_and_validation(hass, setup):
         store.upsert("action", {"name": "Broken", "ha_action": [{"no_such_key": 1}]})
     with pytest.raises(ValueError, match="type"):
         store.upsert("action", {"name": "Odd", "type": "sms"})
-    store.categories["door"]["actions"] = ["open_door"]
+    store.notification_profiles["critical"]["actions"] = ["open_door"]
     store.delete("action", "open_door")
-    assert store.categories["door"]["actions"] == []
+    assert store.notification_profiles["critical"]["actions"] == []
 
 
 def _actions(store, *specs):
     return [store.upsert("action", spec)["id"] for spec in specs]
 
 
-async def test_send_with_category_actions_filtered_and_limited(hass, setup):
+async def test_send_with_profile_actions_filtered_and_limited(hass, setup):
     manager, phone, tv = setup
     store = manager.store
     tv_id = next(d["id"] for d in store.devices.values() if d["name"] == "TV")
@@ -523,7 +523,7 @@ async def test_send_with_category_actions_filtered_and_limited(hass, setup):
         {"name": "Answer", "type": "reply"},
         {"name": "Snooze"},
     )
-    store.categories["door"]["actions"] = ids
+    store.notification_profiles["critical"]["actions"] = ids
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     manager.async_set_subscription(subscription_key("door", "device", tv_id), True)
     result = await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Bell"}, blocking=True, return_response=True)
@@ -539,10 +539,10 @@ async def test_send_with_category_actions_filtered_and_limited(hass, setup):
     assert len(store.buttons) == 2
 
 
-async def test_actions_of_call_replace_category(hass, setup):
+async def test_actions_of_call_replace_profile_actions(hass, setup):
     manager, phone, _ = setup
     store = manager.store
-    store.categories["door"]["actions"] = _actions(store, {"name": "Open"}, {"name": "Snooze"})
+    store.notification_profiles["critical"]["actions"] = _actions(store, {"name": "Open"}, {"name": "Snooze"})
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": ["snooze", "Open"]}, blocking=True)
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open"]

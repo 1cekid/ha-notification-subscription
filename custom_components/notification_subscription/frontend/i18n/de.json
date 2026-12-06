@@ -99,7 +99,6 @@
     "Text reply": "Textantwort",
     "Action buttons": "Action-Buttons",
     "Android companion app format, at most 3 per notification.": "Format der Android-Companion-App, höchstens 3 je Benachrichtigung.",
-    "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Standard-Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf.",
     "The app opens the URL itself and does not report the tap, so nothing else can run.": "Die App öffnet die URL selbst und meldet das Tippen nicht; deshalb kann nichts weiter ausgeführt werden.",
     "Action failed": "Aktion fehlgeschlagen",
     "By the clear action": "durch die Aktion „Benachrichtigungen löschen“",
@@ -114,7 +113,8 @@
     "Running": "Läuft",
     "By the integration": "Durch die Integration",
     "On the device": "Auf dem Gerät",
-    "Implementation": "Umsetzung"
+    "Implementation": "Umsetzung",
+    "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf."
   },
   "options": {
     "persistent": {
@@ -295,7 +295,7 @@
       },
       "actions": {
         "name": "Aktionen",
-        "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen der Kategorie; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
+        "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen des Benachrichtigungsprofils; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
       },
       "clear_category": {
         "name": "Kategorie",

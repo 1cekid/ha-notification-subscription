@@ -84,7 +84,7 @@ def seed_ios() -> dict[str, Any]:
 
 
 def seed_notification_profiles() -> dict[str, dict[str, Any]]:
-    return {CRITICAL: {"id": CRITICAL, "name": "Critical", "icon": "mdi:alert"}}
+    return {CRITICAL: {"id": CRITICAL, "name": "Critical", "icon": "mdi:alert", "actions": []}}
 
 
 def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | None = None) -> dict[str, Any]:

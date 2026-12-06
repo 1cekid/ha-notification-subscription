@@ -23,7 +23,23 @@ def migrate_4_to_5(data: dict[str, Any]) -> dict[str, Any]:
             image.update(enabled=False, field="data.image", default=None)
     _restore_critical(data)
     _timeout_to_auto_clear(data)
+    _actions_to_notification_profiles(data)
     return data
+
+
+def _actions_to_notification_profiles(data: dict[str, Any]) -> None:
+    """Actions moved from categories to notification profiles.
+
+    A category's actions go to its notification profile, if that has none yet; otherwise they are dropped.
+    """
+    nps = data.setdefault("notification_profiles", {})
+    for np in nps.values():
+        np.setdefault("actions", [])
+    for cat in data.get("categories", {}).values():
+        actions = cat.pop("actions", None) or []
+        np = nps.get(cat.get("notification_profile_id") or "")
+        if actions and np is not None and not np["actions"]:
+            np["actions"] = list(actions)
 
 
 def _timeout_to_auto_clear(data: dict[str, Any]) -> None:

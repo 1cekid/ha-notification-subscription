@@ -136,21 +136,21 @@ class NotificationManager:
     def resolve_notification_profiles(self, refs: str | list[str] | None) -> list[dict[str, Any]]:
         """Accept notification profile ids or names (empty ones are skipped).
 
-        Returned in the configured order of the notification profiles, which decides conflicts.
+        Returned in the given order without duplicates; later ones win on conflicts.
         """
-        wanted: set[str] = set()
+        wanted: dict[str, None] = {}
         for ref in [refs] if isinstance(refs, str) else refs or []:
             ref = str(ref or "").strip()
             if not ref:
                 continue
             if ref in self.store.notification_profiles:
-                wanted.add(ref)
+                wanted[ref] = None
                 continue
             match = next((np for np in self.store.notification_profiles.values() if np["name"].casefold() == ref.casefold()), None)
             if match is None:
                 raise ServiceValidationError(f"Unknown notification profile: {ref}")
-            wanted.add(match["id"])
-        return [np for np_id, np in self.store.notification_profiles.items() if np_id in wanted]
+            wanted[match["id"]] = None
+        return [self.store.notification_profiles[np_id] for np_id in wanted]
 
     def resolve_actions(self, refs: list[str]) -> list[dict[str, Any]]:
         """Accept action ids or names, keeping their order; duplicates are dropped."""
@@ -192,12 +192,10 @@ class NotificationManager:
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
-        The notification profiles of the call replace the category's defaults, the actions of the
-        call those of the notification profiles; None = use the defaults, "" / [] = none.
+        The notification profiles apply in the given order (later ones win). The actions of the call
+        replace those of the notification profiles; None = theirs, [] = none.
         """
         cat = self.resolve_category(category_ref)
-        if notification_profiles is None:
-            notification_profiles = cat.get("notification_profile_ids", [])
         nps = self.resolve_notification_profiles(notification_profiles)
         np_ids = [np["id"] for np in nps]
         if actions is None:

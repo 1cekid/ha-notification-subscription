@@ -110,11 +110,9 @@
     "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf.",
     "Options this device profile sends for this notification profile. None = not implemented.": "Optionen, die dieses Geräteprofil für dieses Benachrichtigungsprofil sendet. Keine = nicht umgesetzt.",
     "Value": "Wert",
-    "Defaults for messages of this category; a call can choose others.": "Standard für Nachrichten dieser Kategorie; ein Aufruf kann andere wählen.",
-    "Move up": "Nach oben",
-    "Move down": "Nach unten",
-    "Notification profiles are chosen per category or per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the one further down wins; their action buttons are combined in this order.": "Benachrichtigungsprofile werden pro Kategorie oder pro Aufruf gewählt, auch mehrere. Jedes Geräteprofil legt fest, welche Optionen sie für seine Geräte bedeuten. Setzen zwei dieselbe Option, gewinnt das weiter unten stehende; ihre Aktions-Buttons werden in dieser Reihenfolge kombiniert.",
-    "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.": "Überschreibungen gelten für jedes Gerät, dessen Profil die Option unterstützt. Rangfolge: Geräteprofil < Kategorie < Benachrichtigungsprofile < Aufruf."
+    "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.": "Überschreibungen gelten für jedes Gerät, dessen Profil die Option unterstützt. Rangfolge: Geräteprofil < Kategorie < Benachrichtigungsprofile < Aufruf.",
+    "In this order; later ones win.": "In dieser Reihenfolge; spätere gewinnen.",
+    "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order.": "Benachrichtigungsprofile sind vorbelegte Werte, die pro Aufruf gewählt werden, auch mehrere. Jedes Geräteprofil legt fest, welche Optionen sie für seine Geräte bedeuten. Setzen zwei dieselbe Option, gewinnt das im Aufruf spätere; ihre Aktions-Buttons werden in derselben Reihenfolge kombiniert."
   },
   "options": {
     "persistent": {
@@ -291,7 +289,7 @@
       },
       "notification_profile": {
         "name": "Benachrichtigungsprofile",
-        "description": "Benannte Sätze von Optionen wie „Kritisch“, je Geräteprofil umgesetzt, mit ihren Aktions-Buttons (Admin-Panel). Ersetzen die Benachrichtigungsprofile der Kategorie; mehrere möglich, bei Widersprüchen gewinnt das in der Reihenfolge im Panel weiter unten stehende. ID oder Name; leer = keine."
+        "description": "Vorbelegte Werte wie „Kritisch“, je Geräteprofil umgesetzt, mit ihren Aktions-Buttons (Admin-Panel). Mehrere möglich: Sie gelten in dieser Reihenfolge, spätere gewinnen; ihre Buttons werden kombiniert. ID oder Name; leer = keine."
       },
       "actions": {
         "name": "Aktionen",

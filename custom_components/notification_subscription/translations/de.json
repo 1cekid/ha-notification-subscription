@@ -25,7 +25,7 @@
         },
         "notification_profile": {
           "name": "Benachrichtigungsprofile",
-          "description": "Benannte Sätze von Optionen wie „Kritisch“, je Geräteprofil umgesetzt, mit ihren Aktions-Buttons (Admin-Panel). Ersetzen die Benachrichtigungsprofile der Kategorie; mehrere möglich, bei Widersprüchen gewinnt das in der Reihenfolge im Panel weiter unten stehende. ID oder Name; leer = keine."
+          "description": "Vorbelegte Werte wie „Kritisch“, je Geräteprofil umgesetzt, mit ihren Aktions-Buttons (Admin-Panel). Mehrere möglich: Sie gelten in dieser Reihenfolge, spätere gewinnen; ihre Buttons werden kombiniert. ID oder Name; leer = keine."
         },
         "actions": {
           "name": "Aktionen",

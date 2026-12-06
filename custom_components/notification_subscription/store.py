@@ -86,7 +86,7 @@ class NotificationStore:
             "name": "General",
             "icon": "mdi:bell",
             "overrides": {},
-            "notification_profile_ids": [],
+
         }
 
     def _data(self) -> dict[str, Any]:
@@ -164,10 +164,6 @@ class NotificationStore:
     def _fill_category(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell")
         record["overrides"] = sanitize(item.get("overrides"))
-        np_ids = [n for n in dict.fromkeys(item.get("notification_profile_ids") or []) if n]
-        if unknown := [n for n in np_ids if n not in self.notification_profiles]:
-            raise ValueError(f"unknown notification profiles: {', '.join(unknown)}")
-        record["notification_profile_ids"] = [n for n in self.notification_profiles if n in np_ids]  # configured order
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record.update(sanitize_profile(item, set(self.notification_profiles)))
@@ -179,15 +175,6 @@ class NotificationStore:
             raise ValueError(f"unknown actions: {', '.join(unknown)}")
         record["actions"] = actions
         self._set_implementations(record["id"], item.get("implementations"))
-
-    def reorder_notification_profiles(self, ids: list[str]) -> None:
-        """New order of the notification profiles (later ones win on conflicts). Must name all of them."""
-        if sorted(ids) != sorted(self.notification_profiles):
-            raise ValueError("the order must name every notification profile once")
-        self.notification_profiles = {np_id: self.notification_profiles[np_id] for np_id in ids}
-        for cat in self.categories.values():
-            cat["notification_profile_ids"] = [n for n in ids if n in cat.get("notification_profile_ids", [])]
-        self.schedule_save()
 
     def _set_implementations(self, np_id: str, implementations: dict[str, Any] | None) -> None:
         """Store what each given device profile sends for a notification profile (empty = not implemented).
@@ -254,9 +241,6 @@ class NotificationStore:
             raise ValueError("profile is still used by devices")
         del collection[item_id]
         if kind == "notification_profile":
-            for cat in self.categories.values():
-                if item_id in cat.get("notification_profile_ids", []):
-                    cat["notification_profile_ids"].remove(item_id)
             for profile in self.profiles.values():
                 profile["notification_profiles"].pop(item_id, None)
         if kind == "action":

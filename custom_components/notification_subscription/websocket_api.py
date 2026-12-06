@@ -159,13 +159,6 @@ async def ws_set_subscription(hass, manager, msg):
     return {}
 
 
-@_command({vol.Required("type"): T + "reorder_notification_profiles", vol.Required("ids"): [str]})
-async def ws_reorder_notification_profiles(hass, manager, msg):
-    manager.store.reorder_notification_profiles(msg["ids"])
-    manager.async_changed()
-    return {}
-
-
 @_command(
     {
         vol.Required("type"): T + "test",
@@ -200,6 +193,6 @@ async def ws_update_settings(hass, manager, msg):
 def async_register_websocket(hass: HomeAssistant) -> None:
     for command in (
         ws_get_state, ws_upsert, ws_delete, ws_set_subscription,
-        ws_test, ws_update_settings, ws_reorder_notification_profiles,
+        ws_test, ws_update_settings,
     ):
         websocket_api.async_register_command(hass, command)

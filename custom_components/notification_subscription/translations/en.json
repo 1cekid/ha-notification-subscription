@@ -25,7 +25,7 @@
         },
         "notification_profile": {
           "name": "Notification profiles",
-          "description": "Named option sets such as 'Critical', implemented per device profile, with their action buttons (admin panel). Replace the category's notification profiles; several possible, on conflicts the one further down in the panel's order wins. ID or name; empty = none."
+          "description": "Preset values such as 'Critical', implemented per device profile, with their action buttons (admin panel). Several possible: they apply in this order, later ones win; their buttons are combined. ID or name; empty = none."
         },
         "actions": {
           "name": "Actions",

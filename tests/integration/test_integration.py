@@ -26,7 +26,7 @@ async def setup(hass):
     store = manager.store
     store.upsert("device", {"name": "Pixel", "notify_service": "notify.mobile_app_pixel", "profile_id": "android", "person_id": "person.anna"})
     store.upsert("device", {"name": "TV", "notify_service": "lg_tv", "profile_id": "lg_tv"})
-    store.upsert("category", {"name": "Door", "overrides": {"importance": "high"}, "notification_profile_ids": ["critical"]})
+    store.upsert("category", {"name": "Door", "overrides": {"importance": "high"}})
     manager.async_changed()
     await hass.async_block_till_done()
     return manager, phone, tv
@@ -51,7 +51,7 @@ async def test_send_reaches_only_subscribers_with_overrides(hass, setup):
     event_id = er.async_get(hass).async_get_entity_id("event", DOMAIN, "category_door_event")
     result = await hass.services.async_call(
         DOMAIN, "send",
-        {"category": event_id, "message": "Open", "title": "Door", "persistent": "true", "ttl": 30, "image": "/local/x.png"},
+        {"category": event_id, "message": "Open", "title": "Door", "persistent": "true", "ttl": 30, "image": "/local/x.png", "notification_profile": "critical"},
         blocking=True, return_response=True,
     )
     assert len(phone) == 1 and len(tv) == 1
@@ -96,15 +96,6 @@ async def test_unknown_category_and_validation(hass, setup):
             await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", **bad}, blocking=True)
 
 
-async def test_websocket_reorders_notification_profiles(hass, hass_ws_client, hass_admin_user, setup):
-    manager, _, _ = setup
-    manager.store.upsert("notification_profile", {"name": "Quiet"})
-    client = await hass_ws_client(hass)
-    await client.send_json({"id": 1, "type": f"{DOMAIN}/reorder_notification_profiles", "ids": ["quiet", "critical"]})
-    assert (await client.receive_json())["success"]
-    assert list(manager.store.notification_profiles) == ["quiet", "critical"]
-
-
 async def test_websocket_state(hass, hass_ws_client, hass_admin_user, setup):
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": f"{DOMAIN}/get_state"})
@@ -139,7 +130,7 @@ async def test_subscriber_pictures(hass, hass_ws_client, hass_admin_user, setup)
     assert (await subscribers(2))["TV"]["icon"] == "mdi:television"
 
 
-async def test_notification_profile_of_call_replaces_category(hass, setup):
+async def test_notification_profile_of_call(hass, setup):
     manager, phone, _ = setup
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     manager.store.upsert("notification_profile", {"name": "Quiet"})
@@ -149,9 +140,8 @@ async def test_notification_profile_of_call_replaces_category(hass, setup):
     assert phone[-1].data["data"]["importance"] == "low" and "channel" not in phone[-1].data["data"]
     with pytest.raises(Exception, match="Unknown notification profile"):
         await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "nope"}, blocking=True)
-    # deleting the profile removes it from categories and device profiles
+    # deleting the profile removes it from the device profiles
     manager.store.delete("notification_profile", "critical")
-    assert manager.store.categories["door"]["notification_profile_ids"] == []
     assert "critical" not in manager.store.profiles["android"]["notification_profiles"]
 
 
@@ -192,7 +182,7 @@ async def test_migrates_stored_data(hass, hass_storage):
     store = get_manager(hass).store
     assert store.profiles["lg_tv"]["name"] == "Basic"
     await store.async_flush()
-    assert hass_storage[DOMAIN]["version"] == 5  # migrated once, stored as the current version
+    assert hass_storage[DOMAIN]["version"] == 6  # migrated once, stored as the current version
 
 
 async def test_send_action_offers_notification_profiles(hass, setup):
@@ -208,31 +198,28 @@ async def test_send_action_offers_notification_profiles(hass, setup):
     assert [o["label"] for o in selector["options"]] == ["Critical", "Quiet"]
 
 
-async def test_several_notification_profiles_in_their_order(hass, setup):
+async def test_several_notification_profiles_in_the_order_of_the_call(hass, setup):
     manager, phone, _ = setup
     store = manager.store
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     done, delegate, snooze = (store.upsert("action", {"name": n})["id"] for n in ("Done", "Delegate", "Snooze"))
     store.upsert("notification_profile", {"name": "Persist", "actions": [snooze, done], "implementations": {"android": {"persistent": True, "importance": "low"}}})
     store.upsert("notification_profile", {"name": "Chore", "actions": [done, delegate], "implementations": {"android": {"importance": "max"}}})
-    # the call names them in any order; the configured order decides: Chore (further down) wins
-    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": ["chore", "Persist"]}, blocking=True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": ["Persist", "chore", "persist"]}, blocking=True)
     data = phone[-1].data["data"]
-    assert data["importance"] == "max" and "channel" not in data  # category default 'Critical' replaced
+    assert data["importance"] == "max"  # the later one wins, over the category's 'high' as well
     assert [b["title"] for b in data["actions"]] == ["Snooze", "Done", "Delegate"]  # combined, no duplicates
     assert store.history[-1]["notification_profiles"] == ["Persist", "Chore"]
-    store.reorder_notification_profiles(["chore", "critical", "persist"])
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": ["chore", "persist"]}, blocking=True)
     assert phone[-1].data["data"]["importance"] == "low"
-    with pytest.raises(ValueError):
-        store.reorder_notification_profiles(["chore"])
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Done", "Delegate", "Snooze"]
 
 
 async def test_empty_notification_profile_means_none(hass, setup):
     manager, phone, _ = setup
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": ""}, blocking=True)
-    assert "channel" not in phone[-1].data["data"]  # category default 'Critical' not applied
+    assert "channel" not in phone[-1].data["data"]  # an empty value is accepted and means none
 
 
 async def test_changes_survive_immediate_reload(hass, hass_storage, setup):
@@ -582,7 +569,7 @@ async def test_send_with_profile_actions_filtered_and_limited(hass, setup):
     store.notification_profiles["critical"]["actions"] = ids
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     manager.async_set_subscription(subscription_key("door", "device", tv_id), True)
-    result = await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Bell"}, blocking=True, return_response=True)
+    result = await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Bell", "notification_profile": "critical"}, blocking=True, return_response=True)
     buttons = phone[0].data["data"]["actions"]
     assert [b["title"] for b in buttons] == ["Open", "Camera", "Answer"]
     assert buttons[1] == {"action": "URI", "title": "Camera", "uri": "/lovelace/cam"}

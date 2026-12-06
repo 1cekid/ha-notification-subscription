@@ -101,7 +101,7 @@ async def async_setup_send_schema(hass: HomeAssistant, manager: NotificationMana
         description = copy.deepcopy(services["send"])
         options = [{"value": np["id"], "label": np["name"]} for np in manager.store.notification_profiles.values()]
         description["fields"]["notification_profile"]["selector"] = {
-            "select": {"mode": "dropdown", "multiple": True, "custom_value": True, "options": options}
+            "select": {"mode": "dropdown", "multiple": True, "reorder": True, "custom_value": True, "options": options}
         }
         actions = [{"value": a["id"], "label": a["name"]} for a in manager.store.actions.values()]
         description["fields"]["actions"]["selector"] = {

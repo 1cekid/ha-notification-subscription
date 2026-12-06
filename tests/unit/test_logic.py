@@ -147,15 +147,22 @@ def test_migrate_v4_moves_category_actions_to_the_notification_profile():
     assert "actions" not in data["categories"]["door"]
 
 
-def test_migrate_v4_category_gets_a_list_of_notification_profiles():
-    data = migrations.migrate(4, {"categories": {"door": {"notification_profile_id": "critical"}, "info": {"notification_profile_id": None}}})
-    assert data["categories"]["door"]["notification_profile_ids"] == ["critical"]
-    assert data["categories"]["info"]["notification_profile_ids"] == [] and "notification_profile_id" not in data["categories"]["info"]
+def test_migrate_v4_drops_the_category_default_notification_profile(caplog):
+    data = migrations.migrate(4, {"notification_profiles": {"critical": {"name": "Critical"}}, "categories": {"door": {"name": "Door", "notification_profile_id": "critical"}}})
+    assert data["categories"]["door"] == {"name": "Door", "overrides": {}}
+    assert "Category 'Door' no longer has the default notification profile 'Critical'" in caplog.text
+
+
+def test_migrate_v5_of_interim_builds_repeats_the_step():
+    own = {"enabled": False, "field": "data.push.sound.volume", "default": None}
+    data = migrations.migrate(5, {"profiles": {"ios": {"options": {"volume": own}, "notification_profiles": {}}}, "categories": {"door": {"notification_profile_ids": ["critical"]}}})
+    assert data["profiles"]["ios"]["options"]["volume"] is own  # the user's choice stays
+    assert data["categories"]["door"] == {"overrides": {}} and data["notification_profiles"]["critical"]["actions"] == []
 
 
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
-    assert migrations.migrate(5, data) is data
+    assert migrations.migrate(6, data) is data
 
 
 def test_normalize_profile_follows_the_catalog():

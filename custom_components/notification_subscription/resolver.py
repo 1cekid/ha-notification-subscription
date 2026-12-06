@@ -50,7 +50,7 @@ def effective_params(
     call_params: dict[str, Any],
     notification_profile_ids: list[str] | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
-    """Device profile default < category < notification profiles (in their order) < call.
+    """Device profile default < category < notification profiles (in the given order) < call.
 
     The notification profile layers are the device profile's own implementations of them (may be empty).
     Returns the values the device supports and the asked-for options it does not support.

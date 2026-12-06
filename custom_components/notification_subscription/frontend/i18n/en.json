@@ -110,11 +110,9 @@
     "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
     "Options this device profile sends for this notification profile. None = not implemented.": "Options this device profile sends for this notification profile. None = not implemented.",
     "Value": "Value",
-    "Defaults for messages of this category; a call can choose others.": "Defaults for messages of this category; a call can choose others.",
-    "Move up": "Move up",
-    "Move down": "Move down",
-    "Notification profiles are chosen per category or per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the one further down wins; their action buttons are combined in this order.": "Notification profiles are chosen per category or per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the one further down wins; their action buttons are combined in this order.",
-    "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.": "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call."
+    "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.": "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.",
+    "In this order; later ones win.": "In this order; later ones win.",
+    "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order.": "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order."
   },
   "options": {
     "persistent": {
@@ -275,7 +273,7 @@
       },
       "notification_profile": {
         "name": "Notification profiles",
-        "description": "Named option sets such as 'Critical', implemented per device profile, with their action buttons (admin panel). Replace the category's notification profiles; several possible, on conflicts the one further down in the panel's order wins. ID or name; empty = none."
+        "description": "Preset values such as 'Critical', implemented per device profile, with their action buttons (admin panel). Several possible: they apply in this order, later ones win; their buttons are combined. ID or name; empty = none."
       },
       "actions": {
         "name": "Actions",

@@ -149,8 +149,8 @@ async def test_notification_profile_of_call_replaces_category(hass, setup):
 async def test_notification_profile_saves_implementations(hass, setup):
     manager, _, _ = setup
     store = manager.store
-    np = store.upsert("notification_profile", {"name": "Quiet", "implementations": {"android": {"importance": "low", "title": "x"}, "lg_tv": {}}})
-    assert store.profiles["android"]["notification_profiles"][np["id"]] == {"importance": "low", "title": "x"}
+    np = store.upsert("notification_profile", {"name": "Quiet", "implementations": {"android": {"importance": "low", "title": "x", "persistent": True}, "lg_tv": {}}})
+    assert store.profiles["android"]["notification_profiles"][np["id"]] == {"importance": "low", "persistent": True, "title": "x"}
     assert np["id"] not in store.profiles["lg_tv"]["notification_profiles"] and "implementations" not in np
     # Only options the device profile supports; nothing changes when one value is invalid.
     store.upsert("notification_profile", {**np, "implementations": {"lg_tv": {"importance": "low"}}})
@@ -160,6 +160,17 @@ async def test_notification_profile_saves_implementations(hass, setup):
     assert store.profiles["android"]["notification_profiles"][np["id"]]["importance"] == "low"
     store.upsert("notification_profile", {**np, "implementations": {"android": {}}})
     assert np["id"] not in store.profiles["android"]["notification_profiles"]
+
+
+async def test_notification_profile_makes_messages_persistent(hass, setup):
+    manager, phone, _ = setup
+    manager.store.upsert("notification_profile", {"name": "Action required", "implementations": {"android": {"persistent": True, "sticky": True}}})
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Done", "notification_profile": "Action required"}, blocking=True)
+    assert phone[-1].data["data"]["sticky"] is True
+    hass.bus.async_fire("mobile_app_notification_cleared", {"tag": phone[-1].data["data"]["tag"]})
+    await hass.async_block_till_done()
+    assert len(phone) == 2  # sent again after the swipe-away
 
 
 async def test_migrates_stored_data(hass, hass_storage):

@@ -554,7 +554,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     ];
     // What each device profile sends for this notification profile; only options the device profile supports.
     const impl = this.s.profiles.map((p) => {
-      const allowed = Object.keys(p.options).filter((k) => p.options[k].enabled && !this.param(k).integration);
+      const allowed = Object.keys(p.options).filter((k) => p.options[k].enabled);
       return `<ha-card><div class="card-head">${this.icon("mdi:tune-variant")} ${esc(p.name)}</div>
         <div class="intro" style="margin:0 16px 8px">${this.t("Options this device profile sends for this notification profile. None = not implemented.")}</div>
         ${this.groupedBag(`implementations.${p.id}`, np.implementations[p.id], allowed)}</ha-card>`;

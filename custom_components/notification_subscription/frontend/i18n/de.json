@@ -254,6 +254,10 @@
     "car_ui": {
       "name": "Android Auto",
       "help": "Nachricht auch im Auto anzeigen."
+    },
+    "actions": {
+      "name": "Aktions-Buttons",
+      "help": "Buttons in der Benachrichtigung (Admin-Panel: Aktionen), in dieser Reihenfolge. Über alle Ebenen ohne Doppelte kombiniert: Geräteprofil, Kategorie, Benachrichtigungsprofile, Aufruf. Jedes Gerät zeigt nur die, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
     }
   },
   "integration": {
@@ -290,10 +294,6 @@
       "notification_profile": {
         "name": "Benachrichtigungsprofile",
         "description": "Vorbelegte Werte wie „Kritisch“, je Geräteprofil umgesetzt, mit ihren Aktions-Buttons (Admin-Panel). Mehrere möglich: Sie gelten in dieser Reihenfolge, spätere gewinnen; ihre Buttons werden kombiniert. ID oder Name; leer = keine."
-      },
-      "actions": {
-        "name": "Aktionen",
-        "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen des Benachrichtigungsprofils; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
       },
       "clear_category": {
         "name": "Kategorie",

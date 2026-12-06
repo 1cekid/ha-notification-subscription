@@ -163,18 +163,25 @@ class NotificationStore:
 
     def _fill_category(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell")
-        record["overrides"] = sanitize(item.get("overrides"))
+        record["overrides"] = self._known_actions(sanitize(item.get("overrides")))
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
-        record.update(sanitize_profile(item, set(self.notification_profiles)))
+        clean = sanitize_profile(item, set(self.notification_profiles))
+        self._known_actions({"actions": clean["options"]["actions"]["default"]})
+        for values in clean["notification_profiles"].values():
+            self._known_actions(values)
+        record.update(clean)
 
     def _fill_notification_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell-cog")
-        actions = [a for a in dict.fromkeys(item.get("actions") or []) if a]
-        if unknown := [a for a in actions if a not in self.actions]:
-            raise ValueError(f"unknown actions: {', '.join(unknown)}")
-        record["actions"] = actions
+        record.pop("actions", None)  # now part of the implementations
         self._set_implementations(record["id"], item.get("implementations"))
+
+    def _known_actions(self, values: dict[str, Any]) -> dict[str, Any]:
+        """Option values whose action buttons must exist. Raises ValueError."""
+        if unknown := [a for a in values.get("actions") or [] if a not in self.actions]:
+            raise ValueError(f"unknown actions: {', '.join(unknown)}")
+        return values
 
     def _set_implementations(self, np_id: str, implementations: dict[str, Any] | None) -> None:
         """Store what each given device profile sends for a notification profile (empty = not implemented).
@@ -187,7 +194,7 @@ class NotificationStore:
         for profile_id, values in implementations.items():
             if (profile := self.profiles.get(profile_id)) is None:
                 raise ValueError(f"unknown profile {profile_id!r}")
-            clean[profile_id] = sanitize(values, implementable(profile))
+            clean[profile_id] = self._known_actions(sanitize(values, implementable(profile)))
         for profile_id, values in clean.items():
             impls = self.profiles[profile_id].setdefault("notification_profiles", {})
             if values:
@@ -243,10 +250,19 @@ class NotificationStore:
         if kind == "notification_profile":
             for profile in self.profiles.values():
                 profile["notification_profiles"].pop(item_id, None)
-        if kind == "action":
-            for np in self.notification_profiles.values():
-                if item_id in np.get("actions", []):
-                    np["actions"].remove(item_id)
+        if kind == "action":  # remove the button from every option layer
+            def drop(bag: dict[str, Any], key: str) -> None:
+                if item_id in (bag.get(key) or []):
+                    bag[key] = [a for a in bag[key] if a != item_id] or None
+                    if bag[key] is None and key == "actions":
+                        del bag[key]
+
+            for cat in self.categories.values():
+                drop(cat["overrides"], "actions")
+            for profile in self.profiles.values():
+                drop(profile["options"]["actions"], "default")
+                for values in profile["notification_profiles"].values():
+                    drop(values, "actions")
         if kind == "device":
             self.drop_buttons(lambda b: b["device_id"] == item_id)
             for nid, act in list(self.active.items()):

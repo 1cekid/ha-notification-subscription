@@ -28,7 +28,27 @@ def migrate_4_to_5(data: dict[str, Any]) -> dict[str, Any]:
     _timeout_to_auto_clear(data)
     _actions_to_notification_profiles(data)
     _drop_category_notification_profiles(data)
+    _actions_to_option(data)
     return data
+
+
+def _actions_to_option(data: dict[str, Any]) -> None:
+    """Action buttons are an option of the catalog: the profile switch becomes the option's switch,
+    a notification profile's actions go to its implementation on every profile that supports them."""
+    profiles = data.get("profiles", {})
+    for pid, profile in profiles.items():
+        support = profile.pop("actions", pid in ("android", "ios"))
+        options = profile.setdefault("options", {})
+        if not isinstance(options.get("actions"), dict):
+            options["actions"] = {"enabled": bool(support), "field": "data.actions", "default": None}
+    for np_id, np in data.get("notification_profiles", {}).items():
+        actions = np.pop("actions", None) or []
+        if not actions:
+            continue
+        for profile in profiles.values():
+            if profile["options"]["actions"].get("enabled"):
+                impl = profile.setdefault("notification_profiles", {}).setdefault(np_id, {})
+                impl["actions"] = list(dict.fromkeys([*(impl.get("actions") or []), *actions]))
 
 
 def _drop_category_notification_profiles(data: dict[str, Any]) -> None:
@@ -87,8 +107,9 @@ def _restore_critical(data: dict[str, Any]) -> None:
 
 MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
     4: migrate_4_to_5,
-    # Interim builds of 0.5 stored version 5 before every part of the step existed; it is safe to repeat.
+    # Interim builds of 0.5 stored versions 5 and 6 before every part of the step existed; it is safe to repeat.
     5: migrate_4_to_5,
+    6: migrate_4_to_5,
 }
 
 

@@ -40,7 +40,6 @@ SEND_SCHEMA = vol.Schema(
         vol.Required("category"): cv.string,
         vol.Required("message"): cv.string,
         vol.Optional("notification_profile"): vol.All(cv.ensure_list, [vol.Any(None, cv.string)]),
-        vol.Optional("actions"): vol.All(cv.ensure_list, [cv.string]),
         **{vol.Optional(p.key): _validator(p) for p in PARAMS},
     }
 )
@@ -68,7 +67,6 @@ def async_register_services(hass: HomeAssistant) -> None:
             data.pop("message"),
             data,
             notification_profiles=data.pop("notification_profile", None),
-            actions=data.pop("actions", None),
         )
         if not call.return_response:
             return None

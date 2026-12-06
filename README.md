@@ -7,7 +7,7 @@ Copy `custom_components/notification_subscription` to `config/custom_components/
 
 ## How it works
 1. **Device profiles** describe a device type: per option whether it is supported, the field it is sent in and its default. Shipped: Android, iOS, Basic (title and message only).
-2. **Notification profiles** are named option sets such as *Critical*. Each device profile decides what a notification profile means for its devices (e.g. Android: alarm channel, high priority, TTL 0) or leaves it out. A notification profile also brings its action buttons. A call picks one or several; they act as preset values per device.
+2. **Notification profiles** are named option sets such as *Critical*. Each device profile decides what a notification profile means for its devices (e.g. Android: alarm channel, high priority, TTL 0) or leaves it out. Action buttons are an option like any other, so a device profile, a category or a notification profile's implementation can add them. A call picks one or several; they act as preset values per device.
 3. **Devices**: notify action, device profile and optionally an owner (person). Companion app devices are suggested.
 4. **Actions**: buttons in notifications (event, open URL, text reply), optionally limited to some persons/standalone devices, with an optional Home Assistant action and "clear everywhere afterwards".
 5. **Categories** decide who gets a message, optionally with option overrides (must-haves such as channel or title).
@@ -23,12 +23,12 @@ data:
   notification_profile: [persistent, chore]   # one or several (id or name), in this order; templatable
   persistent: true
   tag: door
-  actions: [open_door, camera]   # replaces the notification profile's actions; [] = none
+  actions: [open_door, camera]   # added to the actions of the other layers
 ```
 
-Order of option values: device profile default < category < notification profiles (in the order of the call; later ones win) < call. Their action buttons are combined in the same order, without duplicates.
+Order of option values: device profile default < category < notification profiles (in the order of the call; later ones win) < call. Action buttons are combined over all layers in the same order, without duplicates.
 
-Action buttons: each device gets the actions it may see, in the given order, at most 3 (Android); the rest is noted in the history. A tap fires `action` on the category's notification entity (with `action`, `person`, `device`, `tag`, `reply_text` …), then runs the action's Home Assistant action with the same values as variables. URL buttons only open the URL (the app reports nothing back).
+Action buttons: each device whose profile supports them (Android and iOS by default, not Basic) gets the actions it may see, in the given order, at most 3 (Android); the rest is noted in the history. A tap fires `action` on the category's notification entity (with `action`, `person`, `device`, `tag`, `reply_text` …), then runs the action's Home Assistant action with the same values as variables. URL buttons only open the URL (the app reports nothing back).
 
 `notification_subscription.clear` removes the messages of one or more categories (also as a Home Assistant group) from all devices; every category also has a **Clear** button.
 

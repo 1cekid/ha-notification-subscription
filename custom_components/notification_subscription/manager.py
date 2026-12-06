@@ -188,22 +188,18 @@ class NotificationManager:
         params: dict[str, Any],
         only_device: str | None = None,
         notification_profiles: str | list[str] | None = None,
-        actions: list[str] | None = None,
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
-        The notification profiles apply in the given order (later ones win). The actions of the call
-        replace those of the notification profiles; None = theirs, [] = none.
+        The notification profiles apply in the given order (later ones win). Action buttons of all
+        layers are combined; the call's may be given by name.
         """
         cat = self.resolve_category(category_ref)
         nps = self.resolve_notification_profiles(notification_profiles)
         np_ids = [np["id"] for np in nps]
-        if actions is None:
-            # Combined in the order of the notification profiles, without duplicates.
-            action_ids = dict.fromkeys(a for np in nps for a in np.get("actions", []))
-            chosen = [self.store.actions[a] for a in action_ids if a in self.store.actions]
-        else:
-            chosen = self.resolve_actions(actions)
+        params = dict(params)
+        if params.get("actions"):
+            params["actions"] = [a["id"] for a in self.resolve_actions(params["actions"])]
         call_params = sanitize(params)
         nid = uuid.uuid4().hex[:12]
         generated_tag = f"ns-{cat['id']}-{nid}"
@@ -240,7 +236,8 @@ class NotificationManager:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
             effective, ignored = effective_params(profile, cat["overrides"], call_params, np_ids)
-            shown, hidden, over = select_buttons(device, profile, chosen)
+            chosen = [self.store.actions[a] for a in effective.get("actions", []) if a in self.store.actions]
+            shown, hidden, over = select_buttons(device, chosen)
             clearable = can_clear(profile)
             auto_clear = None if on_device(profile, "auto_clear") else effective.get("auto_clear")
             # 'Clear everywhere' needs the message tracked by tag, like persistent and auto clear.
@@ -258,7 +255,7 @@ class NotificationManager:
                 self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
             if hidden:
                 notes.append(f"actions not shown: {', '.join(a['name'] for a in hidden)}")
-                self._log("info", "'%s' does not show actions (not allowed or unsupported): %s",
+                self._log("info", "'%s' does not show actions it may not see: %s",
                           device["name"], ", ".join(a["name"] for a in hidden))
             if over:
                 notes.append(f"actions over the limit of {MAX_BUTTONS}: {', '.join(a['name'] for a in over)}")

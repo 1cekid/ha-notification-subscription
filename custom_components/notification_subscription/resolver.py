@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from .const import SUBSCRIBER_DEVICE, SUBSCRIBER_PERSON
-from .params import PARAM_BY_KEY, is_empty
+from .params import COMBINED_KEYS, PARAM_BY_KEY, is_empty
 from .profiles import MAX_BUTTONS, defaults, supports
 
 
@@ -35,12 +35,13 @@ def resolve_recipients(
 
 
 def merge_params(*layers: dict[str, Any]) -> dict[str, Any]:
-    """Later layers win. Empty values never override."""
+    """Later layers win; list options (actions) are combined without duplicates. Empty values never override."""
     merged: dict[str, Any] = {}
     for layer in layers:
         for key, value in layer.items():
-            if not is_empty(value):
-                merged[key] = value
+            if is_empty(value):
+                continue
+            merged[key] = list(dict.fromkeys([*merged.get(key, []), *value])) if key in COMBINED_KEYS else value
     return merged
 
 
@@ -78,11 +79,9 @@ def may_see(device: dict[str, Any], action: dict[str, Any]) -> bool:
 
 
 def select_buttons(
-    device: dict[str, Any], profile: dict[str, Any], actions: list[dict[str, Any]]
+    device: dict[str, Any], actions: list[dict[str, Any]]
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Buttons for one device, in the given order: (shown, not allowed or unsupported, over the limit)."""
-    if not profile.get("actions"):
-        return [], list(actions), []
+    """Buttons for one device, in the given order: (shown, not allowed, over the limit)."""
     allowed = [a for a in actions if may_see(device, a)]
     hidden = [a for a in actions if a not in allowed]
     return allowed[:MAX_BUTTONS], hidden, allowed[MAX_BUTTONS:]

@@ -20,9 +20,10 @@ from typing import Any
 from .params import INTEGRATION_KEYS, PARAM_BY_KEY, PARAMS, coerce, is_empty, sanitize
 
 CRITICAL = "critical"
+IOS_ONLY = frozenset({"interruption_level", "sound", "critical_sound", "volume"})
 FIELD_PREFIX = "message:prefix"
 MAX_BUTTONS = 3  # Android companion app limit
-_FIELD_RE = re.compile(r"^(title|message:prefix|data(\.[A-Za-z_][A-Za-z0-9_]*)+)$")
+_FIELD_RE = re.compile(r"^(title|message:prefix|data(\.[A-Za-z_][A-Za-z0-9_-]*)+)$")
 
 
 def _options(enabled: set[str], fields: dict[str, str] | None = None) -> dict[str, dict[str, Any]]:
@@ -38,19 +39,19 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
     android = {
         "id": "android",
         "name": "Android",
-        "options": _options({p.key for p in PARAMS}),
+        "options": _options({p.key for p in PARAMS} - IOS_ONLY),
         "clear_message": "clear_notification",
         "tts_message": "TTS",
         "actions": True,
         "notification_profiles": {
-            CRITICAL: {"channel": "alarm_stream", "importance": "high", "priority": "high", "ttl": 0},
+            CRITICAL: android_critical(),
         },
     }
     android["options"]["priority"]["default"] = "high"
     lg_tv = {
         "id": "lg_tv",
-        "name": "LG TV",
-        "options": _options({"title", "image"}, {"title": FIELD_PREFIX, "image": "data.icon"}),
+        "name": "Basic",
+        "options": _options({"title"}, {"title": FIELD_PREFIX}),
         "clear_message": "",
         "tts_message": "",
         "actions": False,
@@ -59,16 +60,26 @@ def seed_profiles() -> dict[str, dict[str, Any]]:
     return {"android": android, "lg_tv": lg_tv, "ios": seed_ios()}
 
 
+def android_critical() -> dict[str, Any]:
+    """Alarm channel (bypasses Do Not Disturb), immediate delivery; priority is high by default."""
+    return {"channel": "alarm_stream", "importance": "high", "ttl": 0}
+
+
+def ios_critical() -> dict[str, Any]:
+    """Critical alert: breaks through mute and Do Not Disturb at full volume."""
+    return {"interruption_level": "critical", "sound": "default", "critical_sound": True, "volume": 1}
+
+
 def seed_ios() -> dict[str, Any]:
     """iOS companion app: no channels, priorities or TTS, and no dismiss events (so no persistent)."""
     return {
         "id": "ios",
         "name": "iOS",
-        "options": _options({"title", "tag", "group", "url", "image", "video", "auto_clear"}, {"url": "data.url"}),
+        "options": _options({"title", "tag", "group", "url", "image", "video", "auto_clear"} | IOS_ONLY, {"url": "data.url"}),
         "clear_message": "clear_notification",
         "tts_message": "",
         "actions": True,
-        "notification_profiles": {},
+        "notification_profiles": {CRITICAL: ios_critical()},
     }
 
 
@@ -154,7 +165,7 @@ def build_payload(profile: dict[str, Any], values: dict[str, Any], message: str)
         if option["field"] == FIELD_PREFIX:
             prefix = value
         else:
-            _set_path(payload, option["field"], value)
+            _set_path(payload, option["field"], int(value) if PARAM_BY_KEY[key].as_int else value)
     if prefix:
         payload["message"] = f"{prefix}: {payload['message']}"
     if tts_field:

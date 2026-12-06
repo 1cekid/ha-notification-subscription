@@ -4,7 +4,7 @@ DOMAIN = "notification_subscription"
 
 STORAGE_KEY = DOMAIN
 STORAGE_HISTORY_KEY = f"{DOMAIN}.history"
-STORAGE_VERSION = 4  # bump together with a step in migrations.py
+STORAGE_VERSION = 5  # bump together with a step in migrations.py
 STORAGE_HISTORY_VERSION = 1
 
 PANEL_URL_PATH = "notification-subscription"
@@ -21,6 +21,9 @@ SUBSCRIBER_DEVICE = "device"
 
 STATUS_SENT = "sent"
 STATUS_FAILED = "failed"
+STATUS_OK = "ok"  # button tap handled
+STATUS_REJECTED = "rejected"  # button tap that did not pass the checks
+STATUS_RUNNING = "running"  # button tap whose Home Assistant action is still running
 
 EVENT_SENT = "sent"
 EVENT_CLEARED = "cleared"
@@ -28,7 +31,12 @@ EVENT_ACTION = "action"
 
 # Fired by the Android companion app when a notification button is tapped.
 EVENT_MOBILE_ACTION = "mobile_app_notification_action"
-BUTTON_PREFIX = "NS_"  # action key of our buttons: NS_<token>
+BUTTON_PREFIX = "NS_"
+# Why messages were cleared everywhere (noted in the history; a tap notes its own clearing).
+CLEAR_ACTION = "action"
+CLEAR_BUTTON = "button"
+CLEAR_AUTO = "auto_clear"
+CLEAR_CATEGORY_DELETED = "category_deleted"  # action key of our buttons: NS_<token>
 
 LOG_LEVELS = ("error", "info", "debug")
 

@@ -46,6 +46,9 @@ ha-card{display:block;margin-bottom:16px;overflow:hidden}
 .chip.np{background:var(--warning-color,#ffa600);color:#fff}
 .card-head ha-icon{--mdc-icon-size:20px;vertical-align:-3px;margin-right:4px;color:var(--secondary-text-color)}
 .chip.sent{background:var(--success-color,#43a047);color:#fff}.chip.failed{background:var(--error-color,#db4437);color:#fff}
+.tap{display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-size:14px;color:var(--secondary-text-color)}
+.tap ha-icon{--mdc-icon-size:18px;flex:none}
+.tap.failed ha-icon,.tap.rejected ha-icon{color:var(--error-color,#db4437)}.tap.ok ha-icon{color:var(--success-color,#43a047)}
 .form{padding:8px 16px 16px}
 .opt{border-top:1px solid var(--divider-color);padding:8px 4px 8px 16px}
 .opt-head{display:flex;align-items:center;gap:8px;min-height:48px}
@@ -77,7 +80,7 @@ const LISTS = { category: "categories", profile: "profiles", device: "devices", 
 const NONE = "_none"; // select value for "nothing chosen" (ha-select cannot show an empty value with a label)
 const GROUP_NAMES = {
   content: "Content", delivery: "Delivery", behaviour: "Behaviour", appearance: "Appearance",
-  speech: "Speech", time: "Time", progress: "Progress", car: "Android Auto",
+  sound: "Sound", speech: "Speech", time: "Time", progress: "Progress", car: "Android Auto",
 };
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -226,7 +229,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     if (p.type === "bool") return { select: { mode: "dropdown", options: [{ value: "", label: "–" }, { value: "true", label: this.t("on") }, { value: "false", label: this.t("off") }] } };
     if (p.type === "select") return { select: { mode: "dropdown", options: [...(allowUnset ? [{ value: "", label: "–" }] : []), ...p.options.map((o) => ({ value: o, label: o }))] } };
     if (p.key === "icon") return { icon: {} };
-    if (p.type === "number") return { number: { mode: "box", min: p.min ?? undefined, max: p.max ?? undefined, unit_of_measurement: p.unit || undefined } };
+    if (p.type === "number") return { number: { mode: "box", min: p.min ?? undefined, max: p.max ?? undefined, step: p.step ?? undefined, unit_of_measurement: p.unit || undefined } };
     return { text: {} };
   }
 
@@ -579,8 +582,26 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const rows = this.s.history.map((h) => `<div class="row"><div class="main">
       <div class="secondary">${esc(this.formatDateTime(h.time))} · ${esc(h.category_name)}${h.tag ? " · " + esc(h.tag) : ""}</div>
       <div class="primary">${h.title ? `<b>${esc(h.title)}</b> ` : ""}${esc(h.message)}</div>
-      <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc([d.actions?.length ? `${this.t("Actions")}: ${d.actions.join(", ")}` : "", d.detail].filter(Boolean).join(" · "))}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div></div></div>`).join("");
+      <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc([d.actions?.length ? `${this.t("Actions")}: ${d.actions.join(", ")}` : "", d.detail].filter(Boolean).join(" · "))}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div>${(h.taps || []).map((x) => this.tapRow(x)).join("")}</div></div>`).join("");
     return this.page(this.t("History"), `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`, { back: "" });
+  }
+
+  /** A button tap or swipe-away on a message: who, which button, what happened. */
+  tapRow(x) {
+    const who = [x.device_name, x.person ? this.personName(x.person) : ""].filter(Boolean).join(", ");
+    if (x.type === "cleared") {
+      const why = { action: "By the clear action", button: "By the clear button", auto_clear: "Auto clear", category_deleted: "Category deleted" }[x.reason];
+      const parts = [this.formatDateTime(x.time), this.t("Cleared everywhere"), why ? this.t(why) : x.reason];
+      return `<div class="tap cleared">${this.icon("mdi:notification-clear-all")}<span>${esc(parts.filter(Boolean).join(" · "))}</span></div>`;
+    }
+    if (x.type === "dismissed") {
+      const parts = [this.formatDateTime(x.time), `${this.t("Dismissed")}${who ? ` (${who})` : ""}`, x.resent ? this.t("Sent again") : ""];
+      return `<div class="tap dismissed">${this.icon("mdi:gesture-swipe")}<span>${esc(parts.filter(Boolean).join(" · "))}</span></div>`;
+    }
+    const status = { ok: this.t("Done"), running: this.t("Running"), failed: this.t("Action failed"), rejected: this.t("Rejected") }[x.status] || x.status;
+    const parts = [this.formatDateTime(x.time), `${x.action_name} (${who})`, status, x.cleared ? this.t("Cleared everywhere") : "",
+      x.reply_text ? `"${x.reply_text}"` : "", x.detail].filter(Boolean);
+    return `<div class="tap ${esc(x.status)}">${this.icon("mdi:gesture-tap")}<span>${esc(parts.join(" · "))}</span></div>`;
   }
 
   pageSettings() {
@@ -605,9 +626,11 @@ class NotificationSubscriptionPanel extends HTMLElement {
     if (d.form === "main") {
       const typeChanged = "type" in value && value.type !== this._draft.type;
       Object.assign(this._draft, value);
+      el.data = { ...this._draft }; // controlled element: keep it on the new value when hass updates
       if (typeChanged) this._render();
     } else if (d.field) {
       this._draft[d.field] = value;
+      el.value = value;
     } else if (d.add) {
       if (!value) return;
       const p = this.param(value);
@@ -615,11 +638,13 @@ class NotificationSubscriptionPanel extends HTMLElement {
       this._render();
     } else if (d.bag) {
       this._bag(d.bag)[d.key] = value;
+      el.value = value;
     } else if (d.opt) {
       const p = this.param(d.opt);
       let v = value;
       if (d.part === "default") v = v === "" || v === undefined ? null : p.type === "bool" ? v === "true" : v;
       this._draft.options[d.opt][d.part] = v;
+      el.value = value;
     }
     ev.stopPropagation();
   }

@@ -55,6 +55,10 @@
           "name": "Color",
           "description": "Accent color as #RRGGBB or name."
         },
+        "critical_sound": {
+          "name": "Critical sound",
+          "description": "Play the sound even when muted or in Do Not Disturb (needs the critical alerts permission)."
+        },
         "group": {
           "name": "Group",
           "description": "Stacks notifications of the same group."
@@ -74,6 +78,10 @@
         "importance": {
           "name": "Importance",
           "description": "Importance of the channel (only applied when the channel is created)."
+        },
+        "interruption_level": {
+          "name": "Interruption level",
+          "description": "How strongly the notification interrupts: 'time-sensitive' breaks through Focus, 'critical' also through mute and Do Not Disturb (needs the critical alerts permission)."
         },
         "led_color": {
           "name": "LED color",
@@ -102,6 +110,10 @@
         "progress_max": {
           "name": "Progress max",
           "description": "Maximum progress value."
+        },
+        "sound": {
+          "name": "Sound",
+          "description": "Name of the sound, e.g. default or none."
         },
         "sticky": {
           "name": "Sticky",
@@ -150,6 +162,10 @@
         "visibility": {
           "name": "Lock screen visibility",
           "description": "What the lock screen shows."
+        },
+        "volume": {
+          "name": "Sound volume",
+          "description": "Volume of a critical sound, from 0 to 1."
         },
         "when": {
           "name": "Timestamp",

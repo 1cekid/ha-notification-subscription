@@ -10,6 +10,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 
 from custom_components.notification_subscription.const import DOMAIN, subscription_key
 from custom_components.notification_subscription.manager import get_manager
+from custom_components.notification_subscription.profiles import seed_profiles
 
 
 @pytest.fixture
@@ -57,7 +58,7 @@ async def test_send_reaches_only_subscribers_with_overrides(hass, setup):
     data = phone[0].data["data"]
     # category default notification profile 'Critical' (Android implementation), call ttl wins
     assert data["channel"] == "alarm_stream" and data["priority"] == "high" and data["ttl"] == 30 and data["tag"].startswith("ns-door-")
-    assert tv[0].data == {"message": "Door: Open", "data": {"icon": "/local/x.png"}}
+    assert tv[0].data == {"message": "Door: Open"}
     assert {d["status"] for d in result["deliveries"]} == {"sent"}
     assert any("ttl" in d["detail"] for d in result["deliveries"])  # TV ignores ttl, logged
     # persistent + clearable: tracked
@@ -72,9 +73,12 @@ async def test_clear_and_resend_on_swipe(hass, setup):
     hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
     await hass.async_block_till_done()
     assert len(phone) == 2 and phone[1].data == phone[0].data  # re-sent after swipe-away
+    taps = manager.store.history[-1]["taps"]
+    assert [(t["type"], t["device_name"], t["person"], t["resent"]) for t in taps] == [("dismissed", "Pixel", "person.anna", True)]
     await hass.services.async_call(DOMAIN, "clear", {"category": "door"}, blocking=True)
     assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}
     assert not manager.store.active
+    assert manager.store.history[-1]["taps"][-1]["type"] == "cleared" and manager.store.history[-1]["taps"][-1]["reason"] == "action"
     hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
     await hass.async_block_till_done()
     assert phone[-1].data["message"] == "clear_notification"  # no re-send after clear
@@ -142,22 +146,17 @@ async def test_notification_profile_of_call_replaces_category(hass, setup):
     assert "critical" not in manager.store.profiles["android"]["notification_profiles"]
 
 
-async def test_migrates_critical_option(hass, hass_storage):
-    hass_storage["notification_subscription"] = {"version": 1, "key": "notification_subscription", "data": {
-        "settings": {}, "devices": {}, "subscriptions": {}, "active": {},
-        "profiles": {"android": {"id": "android", "name": "Android", "type": "android"}},
-        "categories": {"door": {"id": "door", "name": "Door", "icon": "mdi:door", "overrides": {"critical": True, "ttl": 5}}},
+async def test_migrates_stored_data(hass, hass_storage):
+    hass_storage["notification_subscription"] = {"version": 4, "key": "notification_subscription", "data": {
+        "profiles": {"lg_tv": {**seed_profiles()["lg_tv"], "name": "LG TV"}},
     }}
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     store = get_manager(hass).store
-    assert store.categories["door"]["notification_profile_id"] == "critical"
-    assert store.categories["door"]["overrides"] == {"ttl": 5}
-    assert store.notification_profiles["critical"]["name"] == "Critical"
+    assert store.profiles["lg_tv"]["name"] == "Basic"
     await store.async_flush()
-    assert store.profiles["android"]["actions"] is True
-    assert hass_storage[DOMAIN]["version"] == 4  # migrated once, stored as the current version
+    assert hass_storage[DOMAIN]["version"] == 5  # migrated once, stored as the current version
 
 
 async def test_send_action_offers_notification_profiles(hass, setup):
@@ -201,6 +200,7 @@ async def test_deleting_category_clears_its_messages_and_timers(hass, setup):
     await manager.async_delete("category", "door")
     assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}  # removed from the phone
     assert not manager.store.active and not manager._timers
+    assert manager.store.history[-1]["taps"][-1]["reason"] == "category_deleted"
 
 
 async def test_deleting_last_device_stops_auto_clear_timer(hass, setup):
@@ -400,6 +400,8 @@ async def test_resend_goes_only_to_the_device_that_dismissed(hass, setup):
     hass.bus.async_fire("mobile_app_notification_cleared", {"tag": tag})
     await hass.async_block_till_done()
     assert len(phone) == 1 and len(tablet) == 2
+    taps = manager.store.history[-1]["taps"]
+    assert [(t["device_name"], t["resent"]) for t in taps] == [("Tablet", True), ("", False)]
 
 
 # ---- device registry ---------------------------------------------------------------------
@@ -587,6 +589,9 @@ async def test_tapping_a_button_fires_event_runs_action_and_clears(hass, setup):
     assert calls[0].data == {"who": "person.anna", "text": "on my way", "msg": "Bell"}
     assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}
     assert not manager.store.active and not manager.store.buttons
+    tap = manager.store.history[-1]["taps"][0]
+    assert tap["action_name"] == "Open" and tap["device_name"] == "Pixel" and tap["person"] == "person.anna"
+    assert tap["status"] == "ok" and tap["cleared"] is True and tap["reply_text"] == "on my way"
 
 
 async def test_foreign_or_unknown_buttons_are_rejected(hass, setup, caplog):
@@ -605,3 +610,29 @@ async def test_foreign_or_unknown_buttons_are_rejected(hass, setup, caplog):
     hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "app-pixel"})
     await hass.async_block_till_done()
     assert not calls and "may no longer use it" in caplog.text
+    taps = manager.store.history[-1]["taps"]
+    assert [t["status"] for t in taps] == ["rejected", "rejected"]  # unknown tokens have no message
+    assert "someone-else" in taps[0]["detail"]
+
+
+async def test_failing_ha_action_is_noted_on_the_tap(hass, setup):
+    manager, phone, _ = setup
+    key = await _send_with_button(hass, manager, phone, ha_action=[{"action": "test.missing"}])
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "device_id": "app-pixel"})
+    await hass.async_block_till_done()
+    tap = manager.store.history[-1]["taps"][0]
+    assert tap["status"] == "failed" and "test.missing" in tap["detail"]
+
+
+async def test_frontend_told_when_send_choices_change(hass, setup):
+    from pytest_homeassistant_custom_component.common import async_capture_events
+
+    manager, _, _ = setup
+    events = async_capture_events(hass, "service_registered")
+    manager.async_changed()  # nothing changed for the send action
+    await hass.async_block_till_done()
+    assert not events
+    manager.store.upsert("action", {"name": "Open"})
+    manager.async_changed()
+    await hass.async_block_till_done()
+    assert [e.data for e in events] == [{"domain": DOMAIN, "service": "send"}]

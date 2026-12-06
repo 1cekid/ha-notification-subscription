@@ -21,6 +21,8 @@ from homeassistant.helpers.script import SCRIPT_MODE_PARALLEL, Script, async_val
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CLEAR_AUTO,
+    CLEAR_CATEGORY_DELETED,
     DOMAIN,
     EVENT_ACTION,
     EVENT_CLEARED,
@@ -31,6 +33,9 @@ from .const import (
     SIGNAL_NOTIFICATION,
     BUTTON_PREFIX,
     STATUS_FAILED,
+    STATUS_OK,
+    STATUS_REJECTED,
+    STATUS_RUNNING,
     STATUS_SENT,
     category_id_from_uid,
 )
@@ -103,7 +108,7 @@ class NotificationManager:
     async def async_delete(self, kind: str, item_id: str) -> None:
         """Delete an item. A category's messages are removed from the devices first."""
         if kind == "category" and item_id in self.store.categories:
-            await self.async_clear({item_id})
+            await self.async_clear({item_id}, reason=CLEAR_CATEGORY_DELETED)
         self.store.delete(kind, item_id)
         # Deleting a device can leave messages without recipients; the store drops them.
         for nid in [n for n in self._timers if n not in self.store.active]:
@@ -322,8 +327,12 @@ class NotificationManager:
         category_ids: set[str] | None = None,
         tag: str | None = None,
         notification_id: str | None = None,
+        reason: str | None = None,
     ) -> int:
-        """Remove tracked messages from all devices. Returns the number of messages cleared."""
+        """Remove tracked messages from all devices. Returns the number of messages cleared.
+
+        With a reason (CLEAR_* in const.py) the clearing is noted on each message in the history.
+        """
         cleared = 0
         affected: set[str] = set()
         for nid, act in list(self.store.active.items()):
@@ -347,6 +356,8 @@ class NotificationManager:
                     await self.hass.services.async_call("notify", info["service"], payload, blocking=True)
                 except HomeAssistantError as err:
                     self._log("error", "Clearing on '%s' failed: %s", device["name"], err)
+            if reason:
+                self.store.add_tap(nid, {"type": "cleared", "time": dt_util.utcnow().isoformat(), "reason": reason})
             affected.add(act["category_id"])
             cleared += 1
         if cleared:
@@ -368,7 +379,7 @@ class NotificationManager:
 
         async def _fire(_now: Any) -> None:
             self._timers.pop(nid, None)
-            await self.async_clear(notification_id=nid)
+            await self.async_clear(notification_id=nid, reason=CLEAR_AUTO)
 
         self._timers[nid] = async_call_later(self.hass, max(1, seconds - elapsed), _fire)
 
@@ -378,28 +389,42 @@ class NotificationManager:
 
     @callback
     def _handle_cleared(self, event: Event) -> None:
-        """A user swiped a message away: send persistent ones again."""
+        """A user swiped a message away: record it and send persistent ones again.
+
+        Messages cleared by the integration are no longer active when the app reports them.
+        """
         tag = event.data.get("tag")
         if not tag:
             return
         reported = event.data.get("device_id")
-        for act in self.store.active.values():
+        for nid, act in self.store.active.items():
             if act["tag"] != tag:
                 continue
-            targets = [
-                (dev_id, info)
-                for dev_id, info in act["devices"].items()
-                if info["persistent"] and dev_id in self.store.devices
-            ]
+            targets = [(dev_id, info) for dev_id, info in act["devices"].items() if dev_id in self.store.devices]
             if reported:
                 targets = [t for t in targets if self.is_reported_device(self.store.devices[t[0]], reported)]
             elif len(targets) > 1:
-                self._log("error", "Cannot tell which device dismissed tag %s; not re-sending", tag)
+                self._log("error", "Cannot tell which device dismissed tag %s", tag)
+                self.store.add_tap(nid, self._dismissal(None, resent=False))
                 continue
             for dev_id, info in targets:
-                name = self.store.devices[dev_id]["name"]
-                self._log("info", "Re-sending persistent message %s to '%s'", tag, name)
-                self.hass.async_create_task(self._async_resend(name, info), f"{DOMAIN} re-send {tag}")
+                device = self.store.devices[dev_id]
+                self._log("info", "Message %s dismissed on '%s'", tag, device["name"])
+                self.store.add_tap(nid, self._dismissal(device, resent=info["persistent"]))
+                if info["persistent"]:
+                    self._log("info", "Re-sending persistent message %s to '%s'", tag, device["name"])
+                    self.hass.async_create_task(self._async_resend(device["name"], info), f"{DOMAIN} re-send {tag}")
+
+    @staticmethod
+    def _dismissal(device: dict[str, Any] | None, resent: bool) -> dict[str, Any]:
+        """History entry for a message swiped away on a device (None: device unknown)."""
+        return {
+            "type": "dismissed",
+            "time": dt_util.utcnow().isoformat(),
+            "device_name": device["name"] if device else "",
+            "person": device.get("person_id") if device else None,
+            "resent": resent,
+        }
 
     async def _async_resend(self, name: str, info: dict[str, Any]) -> None:
         try:
@@ -438,14 +463,27 @@ class NotificationManager:
         if device is None or action is None:
             self._log("error", "Rejected action button %s: its device or action no longer exists", key)
             return
+        tap = {
+            "time": dt_util.utcnow().isoformat(),
+            "action_name": action["name"],
+            "device_name": device["name"],
+            "person": device.get("person_id"),
+            "reply_text": event.data.get("reply_text"),
+            "status": STATUS_OK,
+            "detail": "",
+            "cleared": False,
+        }
         reported = event.data.get("device_id")
+        reason = None
         if reported and device.get("ha_device_id") and not self.is_reported_device(device, reported):
-            self._log("error", "Rejected action '%s': reported by another device (%s) than '%s'",
-                      action["name"], reported, device["name"])
+            reason = f"reported by another device ({reported})"
+        elif not may_see(device, action):
+            reason = f"'{device['name']}' may no longer use it"
+        if reason:
+            self._log("error", "Rejected action '%s' on '%s': %s", action["name"], device["name"], reason)
+            self.store.add_tap(button["notification_id"], {**tap, "status": STATUS_REJECTED, "detail": reason})
             return
-        if not may_see(device, action):
-            self._log("error", "Rejected action '%s': '%s' may no longer use it", action["name"], device["name"])
-            return
+        tap = self.store.add_tap(button["notification_id"], tap) or tap
         variables = {
             "action": action["id"],
             "action_name": action["name"],
@@ -464,15 +502,19 @@ class NotificationManager:
             self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_ACTION, "category_id": button["category_id"], **variables}
         )
         if action.get("ha_action"):
+            tap["status"] = STATUS_RUNNING
             self.hass.async_create_task(
-                self._async_run_action(action, variables, event.context), f"{DOMAIN} action {action['id']}"
+                self._async_run_action(action, variables, event.context, tap), f"{DOMAIN} action {action['id']}"
             )
         if action.get("clear"):
+            tap["cleared"] = True
             self.hass.async_create_task(
                 self.async_clear(notification_id=button["notification_id"]), f"{DOMAIN} clear after action"
             )
 
-    async def _async_run_action(self, action: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
+    async def _async_run_action(
+        self, action: dict[str, Any], variables: dict[str, Any], context: Any, tap: dict[str, Any]
+    ) -> None:
         try:
             sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(action["ha_action"]))
             script = Script(
@@ -482,6 +524,10 @@ class NotificationManager:
             await script.async_run(variables, context)
         except (vol.Invalid, HomeAssistantError) as err:
             self._log("error", "Action '%s' failed: %s", action["name"], err)
+            tap.update(status=STATUS_FAILED, detail=str(err))
+        else:
+            tap["status"] = STATUS_OK
+        self.store.schedule_history_save()
 
     # ---- subscriptions (used by switches and websocket API) ----------------------
 

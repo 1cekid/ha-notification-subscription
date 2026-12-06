@@ -68,6 +68,7 @@
     "Sent notifications and their deliveries": "Gesendete Nachrichten und ihre Zustellungen",
     "Settings": "Einstellungen",
     "Shown in the subscription overview for standalone devices.": "Wird bei eigenständigen Geräten in der Abo-Übersicht angezeigt.",
+    "Sound": "Ton",
     "Speech": "Sprachausgabe",
     "Standalone device": "Eigenständiges Gerät",
     "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.": "Personen oder eigenständige Geräte für Kategorien abonnieren. Personen erhalten jede Nachricht auf allen aktiven Geräten.",
@@ -99,7 +100,18 @@
     "Action buttons": "Action-Buttons",
     "Android companion app format, at most 3 per notification.": "Format der Android-Companion-App, höchstens 3 je Benachrichtigung.",
     "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Standard-Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf.",
-    "The app opens the URL itself and does not report the tap, so nothing else can run.": "Die App öffnet die URL selbst und meldet das Tippen nicht; deshalb kann nichts weiter ausgeführt werden."
+    "The app opens the URL itself and does not report the tap, so nothing else can run.": "Die App öffnet die URL selbst und meldet das Tippen nicht; deshalb kann nichts weiter ausgeführt werden.",
+    "Action failed": "Aktion fehlgeschlagen",
+    "By the clear action": "durch die Aktion „Benachrichtigungen löschen“",
+    "By the clear button": "durch die Taste „Clear“ der Kategorie",
+    "Auto clear": "Automatisch entfernen",
+    "Category deleted": "Kategorie gelöscht",
+    "Dismissed": "Weggewischt",
+    "Sent again": "Erneut gesendet",
+    "Cleared everywhere": "Überall entfernt",
+    "Done": "Erledigt",
+    "Rejected": "Abgelehnt",
+    "Running": "Läuft"
   },
   "options": {
     "persistent": {
@@ -225,6 +237,22 @@
     "progress_indeterminate": {
       "name": "Fortschritt unbestimmt",
       "help": "Zeigt einen unbestimmten Fortschrittsbalken."
+    },
+    "interruption_level": {
+      "name": "Unterbrechungsstufe",
+      "help": "Wie stark die Nachricht stört: „time-sensitive“ durchbricht Fokus, „critical“ auch Stummschaltung und „Nicht stören“ (braucht die Berechtigung für kritische Hinweise)."
+    },
+    "sound": {
+      "name": "Ton",
+      "help": "Name des Tons, z. B. default oder none."
+    },
+    "critical_sound": {
+      "name": "Kritischer Ton",
+      "help": "Ton auch bei Stummschaltung und „Nicht stören“ abspielen (braucht die Berechtigung für kritische Hinweise)."
+    },
+    "volume": {
+      "name": "Lautstärke",
+      "help": "Lautstärke eines kritischen Tons, von 0 bis 1."
     },
     "car_ui": {
       "name": "Android Auto",

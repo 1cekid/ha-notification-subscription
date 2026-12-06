@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
 
-from .const import SUBENTRY_CATEGORIES
+from .const import CLEAR_BUTTON, SUBENTRY_CATEGORIES
 from .entity import CategoryEntity, track_new
 
 
@@ -28,4 +28,4 @@ class CategoryClearButton(CategoryEntity, ButtonEntity):
         self._attr_unique_id = f"category_{category_id}_clear"
 
     async def async_press(self) -> None:
-        await self._manager.async_clear({self._category_id})
+        await self._manager.async_clear({self._category_id}, reason=CLEAR_BUTTON)

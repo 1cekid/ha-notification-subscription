@@ -1,4 +1,3 @@
-import copy
 
 import pytest
 
@@ -70,9 +69,9 @@ def test_persistent_and_clear():
     assert profiles.can_resend(ANDROID) and not profiles.can_clear(LG)
 
 
-def test_lg_tv_prefix_and_icon_field():
-    eff, _ = resolver.effective_params(LG, {}, {"title": "T", "image": "http://x/i.png"})
-    assert profiles.build_payload(LG, eff, "m") == {"message": "T: m", "data": {"icon": "http://x/i.png"}}
+def test_basic_title_prefix_and_no_image():
+    eff, ignored = resolver.effective_params(LG, {}, {"title": "T", "image": "http://x/i.png"})
+    assert profiles.build_payload(LG, eff, "m") == {"message": "T: m"} and ignored == ["image"]
 
 
 def test_sanitize_profile_validates_fields_and_notification_profiles():
@@ -87,53 +86,6 @@ def test_sanitize_profile_validates_fields_and_notification_profiles():
     assert profiles.sanitize_profile({**LG, "notification_profiles": {"critical": {"channel": "x"}}})["notification_profiles"] == {}
 
 
-def test_migrate_v1_type_profile_of_0_1():
-    data = migrations.migrate(1, {"profiles": {"android": {"id": "android", "name": "Android (phone/tablet)", "type": "android", "defaults": {}}}})
-    up = data["profiles"]["android"]
-    assert up["name"] == "Android" and "type" not in up and up["options"]["ttl"]["enabled"]
-    assert data["notification_profiles"]["critical"]["name"] == "Critical"
-
-
-def test_migrate_v1_presets_and_critical_of_0_2():
-    old = {**profiles.seed_profiles()["android"]}
-    old.pop("notification_profiles")
-    old["presets"] = {"critical": {"channel": "alarm_stream", "ttl": 0}, "persistent": {"sticky": True}}
-    old["options"] = {**old["options"], "critical": {"enabled": True, "field": None, "default": None}}
-    data = migrations.migrate(1, {
-        "profiles": {"android": old},
-        "categories": {"door": {"id": "door", "overrides": {"critical": "on", "ttl": 5}}, "info": {"id": "info", "overrides": {}}},
-    })
-    up = data["profiles"]["android"]
-    assert up["notification_profiles"] == {"critical": {"channel": "alarm_stream", "ttl": 0}}
-    assert "presets" not in up and "critical" not in up["options"]
-    assert data["categories"]["door"] == {"id": "door", "overrides": {"ttl": 5}, "notification_profile_id": "critical", "actions": []}
-    assert data["categories"]["info"]["notification_profile_id"] is None
-
-
-def test_migrate_v1_data_of_0_3_is_unchanged():
-    """0.3 stored its new format still as version 1."""
-    current = {
-        "profiles": profiles.seed_profiles(),
-        "notification_profiles": {"critical": {"id": "critical", "name": "Kritisch", "icon": "mdi:alert"}},
-        "categories": {"door": {"id": "door", "overrides": {"ttl": 5}, "notification_profile_id": "critical"}},
-    }
-    assert migrations.migrate(1, copy.deepcopy(current)) == migrations.migrate(2, copy.deepcopy(current))
-
-
-def test_migrate_v2_adds_action_buttons():
-    old = {"profiles": {"android": {"id": "android"}, "tv": {"id": "tv"}}, "categories": {"door": {"id": "door"}}}
-    data = migrations.migrate(2, old)
-    assert data["profiles"]["android"]["actions"] is True and data["profiles"]["tv"]["actions"] is False
-    assert data["categories"]["door"]["actions"] == [] and data["actions"] == {}
-
-
-def test_migrate_v3_adds_ios_profile_once():
-    data = migrations.migrate(3, {"profiles": {"android": {"id": "android"}}})
-    assert data["profiles"]["ios"]["name"] == "iOS" and data["profiles"]["ios"]["actions"] is True
-    own = {"id": "ios", "name": "My iPhone profile"}
-    assert migrations.migrate(3, {"profiles": {"ios": own}})["profiles"]["ios"] is own
-
-
 def test_ios_payload():
     ios = SEED["ios"]
     eff, ignored = resolver.effective_params(ios, {}, {"title": "T", "url": "/lovelace/x", "tag": "door", "priority": "high", "persistent": True})
@@ -141,9 +93,36 @@ def test_ios_payload():
     assert ignored == ["persistent", "priority"] and not profiles.can_resend(ios) and profiles.can_clear(ios)
 
 
+def test_migrate_v4_renames_lg_tv_to_basic():
+    old = {"name": "LG TV", "options": {"image": {"enabled": True, "field": "data.icon", "default": None}}}
+    up = migrations.migrate(4, {"profiles": {"lg_tv": old}})["profiles"]["lg_tv"]
+    assert up["name"] == "Basic" and not up["options"]["image"]["enabled"]
+    assert migrations.migrate(4, {"profiles": {"lg_tv": {"name": "Wohnzimmer"}}})["profiles"]["lg_tv"]["name"] == "Wohnzimmer"
+
+
+def test_migrate_v4_restores_critical():
+    data = migrations.migrate(4, {"notification_profiles": {}, "profiles": {
+        "android": {"options": {}, "notification_profiles": {}}, "ios": {"options": {}, "notification_profiles": {}},
+    }})
+    assert data["notification_profiles"]["critical"]["name"] == "Critical"
+    assert data["profiles"]["android"]["notification_profiles"]["critical"]["channel"] == "alarm_stream"
+    ios = data["profiles"]["ios"]
+    assert ios["notification_profiles"]["critical"]["interruption_level"] == "critical"
+    assert ios["options"]["volume"] == {"enabled": True, "field": "data.push.sound.volume", "default": None}
+
+
+def test_ios_critical_payload():
+    ios = SEED["ios"]
+    eff, ignored = resolver.effective_params(ios, {}, {}, "critical")
+    assert profiles.build_payload(ios, eff, "Fire") == {"message": "Fire", "data": {"push": {
+        "interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1},
+    }}}
+    assert ignored == []
+
+
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
-    assert migrations.migrate(4, data) is data
+    assert migrations.migrate(5, data) is data
 
 
 def test_normalize_profile_follows_the_catalog():

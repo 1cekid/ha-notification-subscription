@@ -122,6 +122,8 @@ class NotificationSubscriptionPanel extends HTMLElement {
       this._draft = null;
       this._help.clear();
       if (this.s) this._render();
+      // A new page starts at the top, not at the previous page's scroll position.
+      this.scrollIntoView({ block: "start" });
     }
   }
 

@@ -132,7 +132,9 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   async _loadI18n() {
     try {
-      const res = await fetch(new URL(`${this.lang}.json`, I18N_BASE));
+      const url = new URL(`${this.lang}.json`, I18N_BASE);
+      url.search = new URL(import.meta.url).search; // same cache buster as the script
+      const res = await fetch(url);
       this.i18n = res.ok ? await res.json() : {};
     } catch (err) {
       this.i18n = {};

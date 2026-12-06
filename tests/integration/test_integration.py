@@ -252,13 +252,13 @@ async def test_devices_are_notified_concurrently(hass, setup):
     assert [d["device_name"] for d in record["deliveries"]] == [d["name"] for d in manager.store.devices.values()]
 
 
-async def test_panel_url_carries_manifest_version(hass, setup):
+async def test_panel_url_carries_content_hash(hass, setup):
     from homeassistant.components.frontend import DATA_PANELS
-    from homeassistant.loader import async_get_integration
 
-    version = (await async_get_integration(hass, DOMAIN)).version
+    from custom_components.notification_subscription import _frontend_hash
+
     panel = hass.data[DATA_PANELS]["notification-subscription"]
-    assert panel.config["_panel_custom"]["module_url"].endswith(f"panel.js?v={version}")
+    assert panel.config["_panel_custom"]["module_url"].endswith(f"panel.js?v={_frontend_hash()}")
 
 
 async def test_actions_report_when_not_loaded(hass, setup):

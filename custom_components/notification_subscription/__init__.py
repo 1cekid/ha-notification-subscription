@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from types import MappingProxyType
@@ -13,7 +14,6 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.typing import ConfigType
-from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN, PANEL_URL_PATH, STATIC_URL, SUBENTRY_CATEGORIES, SUBENTRY_SUBSCRIBERS
 from .devices import async_move_devices_to_subentries, async_setup_device_cleanup, is_obsolete, wanted_identifiers
@@ -30,6 +30,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_register_services(hass)
     async_register_websocket(hass)
     return True
+
+
+def _frontend_hash() -> str:
+    """Short hash over the panel's files (script and translations)."""
+    digest = hashlib.sha256()
+    for path in sorted((Path(__file__).parent / "frontend").rglob("*")):
+        if path.is_file():
+            digest.update(path.name.encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -52,8 +62,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         webcomponent_name="notification-subscription-panel",
         sidebar_title="Notifications",
         sidebar_icon="mdi:bell-cog",
-        # The version from manifest.json busts the browser cache after an update.
-        module_url=f"{STATIC_URL}/panel.js?v={(await async_get_integration(hass, DOMAIN)).version}",
+        # A hash of the panel files busts the browser and app cache after every change.
+        module_url=f"{STATIC_URL}/panel.js?v={await hass.async_add_executor_job(_frontend_hash)}",
         require_admin=True,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

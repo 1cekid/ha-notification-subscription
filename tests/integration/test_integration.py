@@ -200,6 +200,7 @@ async def test_deleting_category_clears_its_messages_and_timers(hass, setup):
     await manager.async_delete("category", "door")
     assert phone[-1].data == {"message": "clear_notification", "data": {"tag": tag}}  # removed from the phone
     assert not manager.store.active and not manager._timers
+    assert manager.store.history[-1]["taps"][-1]["reason"] == "category_deleted"
 
 
 async def test_deleting_last_device_stops_auto_clear_timer(hass, setup):

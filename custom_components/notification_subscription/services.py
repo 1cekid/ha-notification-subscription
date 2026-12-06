@@ -39,7 +39,7 @@ SEND_SCHEMA = vol.Schema(
     {
         vol.Required("category"): cv.string,
         vol.Required("message"): cv.string,
-        vol.Optional("notification_profile"): cv.string,
+        vol.Optional("notification_profile"): vol.All(cv.ensure_list, [vol.Any(None, cv.string)]),
         vol.Optional("actions"): vol.All(cv.ensure_list, [cv.string]),
         **{vol.Optional(p.key): _validator(p) for p in PARAMS},
     }
@@ -67,7 +67,7 @@ def async_register_services(hass: HomeAssistant) -> None:
             data.pop("category"),
             data.pop("message"),
             data,
-            notification_profile=data.pop("notification_profile", None),
+            notification_profiles=data.pop("notification_profile", None),
             actions=data.pop("actions", None),
         )
         if not call.return_response:
@@ -101,7 +101,7 @@ async def async_setup_send_schema(hass: HomeAssistant, manager: NotificationMana
         description = copy.deepcopy(services["send"])
         options = [{"value": np["id"], "label": np["name"]} for np in manager.store.notification_profiles.values()]
         description["fields"]["notification_profile"]["selector"] = {
-            "select": {"mode": "dropdown", "custom_value": True, "options": options}
+            "select": {"mode": "dropdown", "multiple": True, "reorder": True, "custom_value": True, "options": options}
         }
         actions = [{"value": a["id"], "label": a["name"]} for a in manager.store.actions.values()]
         description["fields"]["actions"]["selector"] = {

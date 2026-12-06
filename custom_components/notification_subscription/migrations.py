@@ -6,11 +6,14 @@ last released version are kept; older steps are removed (see CLAUDE.md).
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
 from .params import PARAM_BY_KEY
 from .profiles import CRITICAL, IOS_ONLY, android_critical, ios_critical, seed_notification_profiles
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def migrate_4_to_5(data: dict[str, Any]) -> dict[str, Any]:
@@ -24,7 +27,20 @@ def migrate_4_to_5(data: dict[str, Any]) -> dict[str, Any]:
     _restore_critical(data)
     _timeout_to_auto_clear(data)
     _actions_to_notification_profiles(data)
+    _drop_category_notification_profiles(data)
     return data
+
+
+def _drop_category_notification_profiles(data: dict[str, Any]) -> None:
+    """Notification profiles are chosen per call only; categories lose their default."""
+    nps = data.get("notification_profiles", {})
+    for cat in data.get("categories", {}).values():
+        cat.pop("notification_profile_ids", None)  # interim builds of 0.5
+        if np_id := cat.pop("notification_profile_id", None):
+            _LOGGER.warning(
+                "Category '%s' no longer has the default notification profile '%s'; name it in the send calls instead",
+                cat.get("name", "?"), (nps.get(np_id) or {}).get("name", np_id),
+            )
 
 
 def _actions_to_notification_profiles(data: dict[str, Any]) -> None:
@@ -64,13 +80,15 @@ def _restore_critical(data: dict[str, Any]) -> None:
         android.setdefault("notification_profiles", {}).setdefault(CRITICAL, android_critical())
     if isinstance(ios := profiles.get("ios"), dict):
         options = ios.setdefault("options", {})
-        for key in IOS_ONLY:
-            options[key] = {"enabled": True, "field": PARAM_BY_KEY[key].field, "default": None}
+        for key in IOS_ONLY:  # new options; kept as they are when the step is repeated
+            options.setdefault(key, {"enabled": True, "field": PARAM_BY_KEY[key].field, "default": None})
         ios.setdefault("notification_profiles", {}).setdefault(CRITICAL, ios_critical())
 
 
 MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
     4: migrate_4_to_5,
+    # Interim builds of 0.5 stored version 5 before every part of the step existed; it is safe to repeat.
+    5: migrate_4_to_5,
 }
 
 

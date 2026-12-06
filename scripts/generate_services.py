@@ -57,6 +57,7 @@ lines = [
     "    notification_profile:",
     "      selector:",
     "        text:",
+    "          multiple: true",
     "    actions:",
     "      selector:",
     "        select:",

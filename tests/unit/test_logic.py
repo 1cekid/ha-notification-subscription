@@ -37,7 +37,7 @@ def test_standalone_device_subscription():
 
 def test_order_device_category_notification_profile_call():
     # device default priority=high < category < notification profile (critical: channel, ttl 0) < call
-    eff, ignored = resolver.effective_params(ANDROID, {"ttl": 60, "channel": "cat"}, {"importance": "max"}, "critical")
+    eff, ignored = resolver.effective_params(ANDROID, {"ttl": 60, "channel": "cat"}, {"importance": "max"}, ["critical"])
     assert eff["priority"] == "high" and eff["ttl"] == 0 and eff["channel"] == "alarm_stream" and eff["importance"] == "max"
     assert ignored == []
     eff, _ = resolver.effective_params(ANDROID, {"ttl": 60}, {}, None)
@@ -46,13 +46,13 @@ def test_order_device_category_notification_profile_call():
 
 def test_unsupported_reported_only_when_asked_for():
     # LG does not implement 'critical': nothing applied, nothing reported for it
-    eff, ignored = resolver.effective_params(LG, {"channel": "x"}, {"title": "t", "persistent": False, "ttl": 0}, "critical")
+    eff, ignored = resolver.effective_params(LG, {"channel": "x"}, {"title": "t", "persistent": False, "ttl": 0}, ["critical"])
     assert eff == {"title": "t"}
     assert ignored == ["channel", "ttl"]
 
 
 def test_android_payload_generic_fields_and_tts():
-    eff, _ = resolver.effective_params(ANDROID, {}, {"tts": True, "tts_stream": "alarm_stream_max", "tag": "t", "title": "T"}, "critical")
+    eff, _ = resolver.effective_params(ANDROID, {}, {"tts": True, "tts_stream": "alarm_stream_max", "tag": "t", "title": "T"}, ["critical"])
     p = profiles.build_payload(ANDROID, eff, "hi")
     assert p == {
         "message": "TTS",
@@ -113,7 +113,7 @@ def test_migrate_v4_restores_critical():
 
 def test_ios_critical_payload():
     ios = SEED["ios"]
-    eff, ignored = resolver.effective_params(ios, {}, {}, "critical")
+    eff, ignored = resolver.effective_params(ios, {}, {}, ["critical"])
     assert profiles.build_payload(ios, eff, "Fire") == {"message": "Fire", "data": {"push": {
         "interruption-level": "critical", "sound": {"name": "default", "critical": 1, "volume": 1},
     }}}
@@ -147,9 +147,22 @@ def test_migrate_v4_moves_category_actions_to_the_notification_profile():
     assert "actions" not in data["categories"]["door"]
 
 
+def test_migrate_v4_drops_the_category_default_notification_profile(caplog):
+    data = migrations.migrate(4, {"notification_profiles": {"critical": {"name": "Critical"}}, "categories": {"door": {"name": "Door", "notification_profile_id": "critical"}}})
+    assert data["categories"]["door"] == {"name": "Door", "overrides": {}}
+    assert "Category 'Door' no longer has the default notification profile 'Critical'" in caplog.text
+
+
+def test_migrate_v5_of_interim_builds_repeats_the_step():
+    own = {"enabled": False, "field": "data.push.sound.volume", "default": None}
+    data = migrations.migrate(5, {"profiles": {"ios": {"options": {"volume": own}, "notification_profiles": {}}}, "categories": {"door": {"notification_profile_ids": ["critical"]}}})
+    assert data["profiles"]["ios"]["options"]["volume"] is own  # the user's choice stays
+    assert data["categories"]["door"] == {"overrides": {}} and data["notification_profiles"]["critical"]["actions"] == []
+
+
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
-    assert migrations.migrate(5, data) is data
+    assert migrations.migrate(6, data) is data
 
 
 def test_normalize_profile_follows_the_catalog():

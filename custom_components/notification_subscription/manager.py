@@ -133,17 +133,24 @@ class NotificationManager:
                 return cat
         raise ServiceValidationError(f"Unknown notification category: {ref}")
 
-    def resolve_notification_profile(self, ref: str | None) -> dict[str, Any] | None:
-        """Accept a notification profile id or name; empty = none."""
-        ref = str(ref or "").strip()
-        if not ref:
-            return None
-        if ref in self.store.notification_profiles:
-            return self.store.notification_profiles[ref]
-        for np in self.store.notification_profiles.values():
-            if np["name"].casefold() == ref.casefold():
-                return np
-        raise ServiceValidationError(f"Unknown notification profile: {ref}")
+    def resolve_notification_profiles(self, refs: str | list[str] | None) -> list[dict[str, Any]]:
+        """Accept notification profile ids or names (empty ones are skipped).
+
+        Returned in the given order without duplicates; later ones win on conflicts.
+        """
+        wanted: dict[str, None] = {}
+        for ref in [refs] if isinstance(refs, str) else refs or []:
+            ref = str(ref or "").strip()
+            if not ref:
+                continue
+            if ref in self.store.notification_profiles:
+                wanted[ref] = None
+                continue
+            match = next((np for np in self.store.notification_profiles.values() if np["name"].casefold() == ref.casefold()), None)
+            if match is None:
+                raise ServiceValidationError(f"Unknown notification profile: {ref}")
+            wanted[match["id"]] = None
+        return [self.store.notification_profiles[np_id] for np_id in wanted]
 
     def resolve_actions(self, refs: list[str]) -> list[dict[str, Any]]:
         """Accept action ids or names, keeping their order; duplicates are dropped."""
@@ -180,21 +187,21 @@ class NotificationManager:
         message: str,
         params: dict[str, Any],
         only_device: str | None = None,
-        notification_profile: str | None = None,
+        notification_profiles: str | list[str] | None = None,
         actions: list[str] | None = None,
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
-        The notification profile of the call replaces the category's default, the actions of the
-        call those of the notification profile; None = use the default, "" / [] = none.
+        The notification profiles apply in the given order (later ones win). The actions of the call
+        replace those of the notification profiles; None = theirs, [] = none.
         """
         cat = self.resolve_category(category_ref)
-        if notification_profile is None:
-            notification_profile = cat.get("notification_profile_id")
-        np = self.resolve_notification_profile(notification_profile)
-        np_id = np["id"] if np else None
+        nps = self.resolve_notification_profiles(notification_profiles)
+        np_ids = [np["id"] for np in nps]
         if actions is None:
-            chosen = [self.store.actions[a] for a in (np or {}).get("actions", []) if a in self.store.actions]
+            # Combined in the order of the notification profiles, without duplicates.
+            action_ids = dict.fromkeys(a for np in nps for a in np.get("actions", []))
+            chosen = [self.store.actions[a] for a in action_ids if a in self.store.actions]
         else:
             chosen = self.resolve_actions(actions)
         call_params = sanitize(params)
@@ -213,7 +220,7 @@ class NotificationManager:
             "category_name": cat["name"],
             "message": message,
             "title": call_params.get("title"),
-            "notification_profile": np["name"] if np else None,
+            "notification_profiles": [np["name"] for np in nps],
             "tag": None,
             "deliveries": [],
         }
@@ -232,7 +239,7 @@ class NotificationManager:
         for device in recipients:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
-            effective, ignored = effective_params(profile, cat["overrides"], call_params, np_id)
+            effective, ignored = effective_params(profile, cat["overrides"], call_params, np_ids)
             shown, hidden, over = select_buttons(device, profile, chosen)
             clearable = can_clear(profile)
             auto_clear = None if on_device(profile, "auto_clear") else effective.get("auto_clear")

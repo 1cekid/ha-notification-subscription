@@ -24,8 +24,8 @@
           "description": "The message text."
         },
         "notification_profile": {
-          "name": "Notification profile",
-          "description": "Named option set such as 'Critical', implemented per device profile (admin panel). Replaces the category's notification profile. ID or name."
+          "name": "Notification profiles",
+          "description": "Preset values such as 'Critical', implemented per device profile, with their action buttons (admin panel). Several possible: they apply in this order, later ones win; their buttons are combined. ID or name; empty = none."
         },
         "actions": {
           "name": "Actions",

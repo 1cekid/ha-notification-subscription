@@ -125,8 +125,8 @@ def supports(profile: dict[str, Any], key: str) -> bool:
 
 
 def implementable(profile: dict[str, Any]) -> set[str]:
-    """Options a notification profile can set for this device profile: the supported device options."""
-    return {k for k, o in profile["options"].items() if o["enabled"] and k not in INTEGRATION_KEYS}
+    """Options a notification profile can set for this device profile: every supported option."""
+    return {k for k, o in profile["options"].items() if o["enabled"]}
 
 
 def on_device(profile: dict[str, Any], key: str) -> bool:

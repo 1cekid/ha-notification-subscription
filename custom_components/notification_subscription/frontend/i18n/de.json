@@ -2,7 +2,6 @@
   "ui": {
     "(copy)": "(Kopie)",
     "0 recipients": "0 Empfänger",
-    "A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.": "Ein Benachrichtigungsprofil wird je Kategorie oder je Aufruf gewählt. Jedes Geräteprofil legt fest, welche Optionen es für seine Geräte bedeutet.",
     "Add": "Hinzufügen",
     "All current subscribers": "Alle aktuellen Abonnenten",
     "Android Auto": "Android Auto",
@@ -13,7 +12,6 @@
     "Content": "Inhalt",
     "Create devices first (tab Devices).": "Zuerst Geräte anlegen (Tab Geräte).",
     "Default": "Standardwert",
-    "Default for messages of this category; a call can choose another one.": "Standard für Nachrichten dieser Kategorie; ein Aufruf kann ein anderes wählen.",
     "Delete": "Löschen",
     "Delete this item?": "Eintrag löschen?",
     "Delivery": "Zustellung",
@@ -52,7 +50,6 @@
     "Options": "Optionen",
     "options": "Optionen",
     "Overrides": "Überschreibungen",
-    "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.": "Überschreibungen gelten für jedes Gerät, dessen Profil die Option unterstützt. Rangfolge: Geräteprofil < Kategorie < Benachrichtigungsprofil < Aufruf.",
     "Owner": "Besitzer",
     "Progress": "Fortschritt",
     "Recipient": "Empfänger",
@@ -112,7 +109,10 @@
     "Implementation": "Umsetzung",
     "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf.",
     "Options this device profile sends for this notification profile. None = not implemented.": "Optionen, die dieses Geräteprofil für dieses Benachrichtigungsprofil sendet. Keine = nicht umgesetzt.",
-    "Value": "Wert"
+    "Value": "Wert",
+    "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.": "Überschreibungen gelten für jedes Gerät, dessen Profil die Option unterstützt. Rangfolge: Geräteprofil < Kategorie < Benachrichtigungsprofile < Aufruf.",
+    "In this order; later ones win.": "In dieser Reihenfolge; spätere gewinnen.",
+    "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order.": "Benachrichtigungsprofile sind vorbelegte Werte, die pro Aufruf gewählt werden, auch mehrere. Jedes Geräteprofil legt fest, welche Optionen sie für seine Geräte bedeuten. Setzen zwei dieselbe Option, gewinnt das im Aufruf spätere; ihre Aktions-Buttons werden in derselben Reihenfolge kombiniert."
   },
   "options": {
     "persistent": {
@@ -288,8 +288,8 @@
         "description": "Der Nachrichtentext."
       },
       "notification_profile": {
-        "name": "Benachrichtigungsprofil",
-        "description": "Benannter Satz von Optionen wie „Kritisch“, je Geräteprofil umgesetzt (Admin-Panel). Ersetzt das Benachrichtigungsprofil der Kategorie. ID oder Name."
+        "name": "Benachrichtigungsprofile",
+        "description": "Vorbelegte Werte wie „Kritisch“, je Geräteprofil umgesetzt, mit ihren Aktions-Buttons (Admin-Panel). Mehrere möglich: Sie gelten in dieser Reihenfolge, spätere gewinnen; ihre Buttons werden kombiniert. ID oder Name; leer = keine."
       },
       "actions": {
         "name": "Aktionen",

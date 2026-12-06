@@ -86,7 +86,7 @@ class NotificationStore:
             "name": "General",
             "icon": "mdi:bell",
             "overrides": {},
-            "notification_profile_id": None,
+
         }
 
     def _data(self) -> dict[str, Any]:
@@ -164,10 +164,6 @@ class NotificationStore:
     def _fill_category(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell")
         record["overrides"] = sanitize(item.get("overrides"))
-        np_id = item.get("notification_profile_id") or None
-        if np_id is not None and np_id not in self.notification_profiles:
-            raise ValueError("unknown notification profile")
-        record["notification_profile_id"] = np_id
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record.update(sanitize_profile(item, set(self.notification_profiles)))
@@ -245,9 +241,6 @@ class NotificationStore:
             raise ValueError("profile is still used by devices")
         del collection[item_id]
         if kind == "notification_profile":
-            for cat in self.categories.values():
-                if cat.get("notification_profile_id") == item_id:
-                    cat["notification_profile_id"] = None
             for profile in self.profiles.values():
                 profile["notification_profiles"].pop(item_id, None)
         if kind == "action":

@@ -29,7 +29,7 @@
         },
         "actions": {
           "name": "Actions",
-          "description": "Buttons in the notification, in this order (admin panel). Replaces the category's actions; empty = none. Each device shows only the actions it may see, at most 3; the rest is noted in the history. ID or name."
+          "description": "Buttons in the notification, in this order (admin panel). Replaces the actions of the notification profile; empty = none. Each device shows only the actions it may see, at most 3; the rest is noted in the history. ID or name."
         },
         "alert_once": {
           "name": "Alert once",
@@ -37,7 +37,7 @@
         },
         "auto_clear": {
           "name": "Auto clear",
-          "description": "Remove the message after this many seconds. Needs a profile with clear command and tag."
+          "description": "Remove the message after this many seconds. The device profile decides how: by the integration (clear command; needs clear command and tag, noted in the history) or by the device itself (also offline, not noted)."
         },
         "car_ui": {
           "name": "Android Auto",
@@ -53,7 +53,7 @@
         },
         "color": {
           "name": "Color",
-          "description": "Accent color as #RRGGBB or name."
+          "description": "Accent color as #RRGGBB or name. Newer Android versions only tint the small icon and app name."
         },
         "critical_sound": {
           "name": "Critical sound",
@@ -69,7 +69,7 @@
         },
         "icon_url": {
           "name": "Large icon",
-          "description": "Image URL for the large icon."
+          "description": "Image for the large icon: a public URL or a /local path. Not shown when an image is attached; the image takes its place."
         },
         "image": {
           "name": "Image",
@@ -85,15 +85,15 @@
         },
         "led_color": {
           "name": "LED color",
-          "description": "Notification LED color."
+          "description": "Color of the notification LED (devices with an LED only). Only applied when the channel is created."
         },
         "ongoing": {
           "name": "Not dismissible",
-          "description": "The device does not allow swiping it away (needs tag and sticky)."
+          "description": "The message cannot be swiped away (needs a tag). From Android 14 only while the device is locked; a tap still removes it unless 'Sticky' is on."
         },
         "persistent": {
           "name": "Persistent",
-          "description": "Send the message again after it was dismissed, until the clear action runs. Needs a profile with clear command and tag."
+          "description": "Send the message again after it was swiped away, until it is cleared. Needs a profile with clear command and tag. Together with 'Not dismissible' (from Android 14 only on the lock screen) and 'Sticky' (stays after tapping) the message cannot get lost."
         },
         "priority": {
           "name": "Priority",
@@ -105,7 +105,7 @@
         },
         "progress_indeterminate": {
           "name": "Progress indeterminate",
-          "description": "Show an indeterminate progress bar."
+          "description": "Show a running animation instead of a specific progress. Only together with 'Progress' (any value); ignored for styled progress bars."
         },
         "progress_max": {
           "name": "Progress max",
@@ -126,10 +126,6 @@
         "tag": {
           "name": "Tag",
           "description": "Identifier. A new message with the same tag replaces the old one; also used to clear it."
-        },
-        "timeout": {
-          "name": "Device timeout",
-          "description": "The device itself removes the notification after this many seconds."
         },
         "title": {
           "name": "Title",
@@ -153,7 +149,7 @@
         },
         "vibration_pattern": {
           "name": "Vibration pattern",
-          "description": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100."
+          "description": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100. Only applied when the channel is created."
         },
         "video": {
           "name": "Video",
@@ -161,7 +157,7 @@
         },
         "visibility": {
           "name": "Lock screen visibility",
-          "description": "What the lock screen shows."
+          "description": "What the lock screen shows. public: everything; private: as set in the system settings (sensitive content shown or hidden); secret: nothing."
         },
         "volume": {
           "name": "Sound volume",

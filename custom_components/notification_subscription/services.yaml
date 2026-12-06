@@ -115,13 +115,6 @@ send:
     tag:
       selector:
         text:
-    timeout:
-      selector:
-        number:
-          mode: box
-          min: 1
-          max: 604800
-          unit_of_measurement: s
     title:
       selector:
         text:

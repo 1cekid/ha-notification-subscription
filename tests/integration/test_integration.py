@@ -146,6 +146,22 @@ async def test_notification_profile_of_call_replaces_category(hass, setup):
     assert "critical" not in manager.store.profiles["android"]["notification_profiles"]
 
 
+async def test_notification_profile_saves_implementations(hass, setup):
+    manager, _, _ = setup
+    store = manager.store
+    np = store.upsert("notification_profile", {"name": "Quiet", "implementations": {"android": {"importance": "low", "title": "x"}, "lg_tv": {}}})
+    assert store.profiles["android"]["notification_profiles"][np["id"]] == {"importance": "low", "title": "x"}
+    assert np["id"] not in store.profiles["lg_tv"]["notification_profiles"] and "implementations" not in np
+    # Only options the device profile supports; nothing changes when one value is invalid.
+    store.upsert("notification_profile", {**np, "implementations": {"lg_tv": {"importance": "low"}}})
+    assert np["id"] not in store.profiles["lg_tv"]["notification_profiles"]
+    with pytest.raises(ValueError):
+        store.upsert("notification_profile", {**np, "implementations": {"android": {"importance": "loud"}}})
+    assert store.profiles["android"]["notification_profiles"][np["id"]]["importance"] == "low"
+    store.upsert("notification_profile", {**np, "implementations": {"android": {}}})
+    assert np["id"] not in store.profiles["android"]["notification_profiles"]
+
+
 async def test_migrates_stored_data(hass, hass_storage):
     hass_storage["notification_subscription"] = {"version": 4, "key": "notification_subscription", "data": {
         "profiles": {"lg_tv": {**seed_profiles()["lg_tv"], "name": "LG TV"}},
@@ -252,13 +268,13 @@ async def test_devices_are_notified_concurrently(hass, setup):
     assert [d["device_name"] for d in record["deliveries"]] == [d["name"] for d in manager.store.devices.values()]
 
 
-async def test_panel_url_carries_manifest_version(hass, setup):
+async def test_panel_url_carries_content_hash(hass, setup):
     from homeassistant.components.frontend import DATA_PANELS
-    from homeassistant.loader import async_get_integration
 
-    version = (await async_get_integration(hass, DOMAIN)).version
+    from custom_components.notification_subscription import _frontend_hash
+
     panel = hass.data[DATA_PANELS]["notification-subscription"]
-    assert panel.config["_panel_custom"]["module_url"].endswith(f"panel.js?v={version}")
+    assert panel.config["_panel_custom"]["module_url"].endswith(f"panel.js?v={_frontend_hash()}")
 
 
 async def test_actions_report_when_not_loaded(hass, setup):
@@ -502,16 +518,16 @@ async def test_action_crud_and_validation(hass, setup):
         store.upsert("action", {"name": "Broken", "ha_action": [{"no_such_key": 1}]})
     with pytest.raises(ValueError, match="type"):
         store.upsert("action", {"name": "Odd", "type": "sms"})
-    store.categories["door"]["actions"] = ["open_door"]
+    store.notification_profiles["critical"]["actions"] = ["open_door"]
     store.delete("action", "open_door")
-    assert store.categories["door"]["actions"] == []
+    assert store.notification_profiles["critical"]["actions"] == []
 
 
 def _actions(store, *specs):
     return [store.upsert("action", spec)["id"] for spec in specs]
 
 
-async def test_send_with_category_actions_filtered_and_limited(hass, setup):
+async def test_send_with_profile_actions_filtered_and_limited(hass, setup):
     manager, phone, tv = setup
     store = manager.store
     tv_id = next(d["id"] for d in store.devices.values() if d["name"] == "TV")
@@ -523,7 +539,7 @@ async def test_send_with_category_actions_filtered_and_limited(hass, setup):
         {"name": "Answer", "type": "reply"},
         {"name": "Snooze"},
     )
-    store.categories["door"]["actions"] = ids
+    store.notification_profiles["critical"]["actions"] = ids
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     manager.async_set_subscription(subscription_key("door", "device", tv_id), True)
     result = await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Bell"}, blocking=True, return_response=True)
@@ -539,10 +555,10 @@ async def test_send_with_category_actions_filtered_and_limited(hass, setup):
     assert len(store.buttons) == 2
 
 
-async def test_actions_of_call_replace_category(hass, setup):
+async def test_actions_of_call_replace_profile_actions(hass, setup):
     manager, phone, _ = setup
     store = manager.store
-    store.categories["door"]["actions"] = _actions(store, {"name": "Open"}, {"name": "Snooze"})
+    store.notification_profiles["critical"]["actions"] = _actions(store, {"name": "Open"}, {"name": "Snooze"})
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": ["snooze", "Open"]}, blocking=True)
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open"]

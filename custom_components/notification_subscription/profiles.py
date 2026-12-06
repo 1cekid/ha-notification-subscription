@@ -84,7 +84,7 @@ def seed_ios() -> dict[str, Any]:
 
 
 def seed_notification_profiles() -> dict[str, dict[str, Any]]:
-    return {CRITICAL: {"id": CRITICAL, "name": "Critical", "icon": "mdi:alert"}}
+    return {CRITICAL: {"id": CRITICAL, "name": "Critical", "icon": "mdi:alert", "actions": []}}
 
 
 def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | None = None) -> dict[str, Any]:
@@ -98,12 +98,12 @@ def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | 
         raw = given.get(param.key) or {}
         enabled = bool(raw.get("enabled"))
         field = None
-        if param.key not in INTEGRATION_KEYS:
+        if param.key not in INTEGRATION_KEYS or (param.device_field and raw.get("field")):
             field = str(raw.get("field") or param.field).strip()
             if not _FIELD_RE.match(field):
                 raise ValueError(f"{param.key}: invalid field {field!r} (use title, message:prefix or data.<name>)")
         options[param.key] = {"enabled": enabled, "field": field, "default": coerce(param, raw.get("default"))}
-    allowed = {k for k, o in options.items() if o["enabled"] and k not in INTEGRATION_KEYS}
+    allowed = implementable({"options": options})
     implementations = {}
     for np_id, values in sorted((item.get("notification_profiles") or {}).items()):
         if notification_profile_ids is not None and np_id not in notification_profile_ids:
@@ -122,6 +122,16 @@ def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | 
 def supports(profile: dict[str, Any], key: str) -> bool:
     option = profile["options"].get(key)
     return bool(option and option["enabled"])
+
+
+def implementable(profile: dict[str, Any]) -> set[str]:
+    """Options a notification profile can set for this device profile: the supported device options."""
+    return {k for k, o in profile["options"].items() if o["enabled"] and k not in INTEGRATION_KEYS}
+
+
+def on_device(profile: dict[str, Any], key: str) -> bool:
+    """Whether the device itself does an integration option (e.g. auto clear as device timeout)."""
+    return key in INTEGRATION_KEYS and supports(profile, key) and profile["options"][key]["field"] is not None
 
 
 def can_clear(profile: dict[str, Any]) -> bool:
@@ -156,7 +166,7 @@ def build_payload(profile: dict[str, Any], values: dict[str, Any], message: str)
     tts_field = None
     for key, value in values.items():
         option = profile["options"].get(key)
-        if not option or not option["enabled"] or key in INTEGRATION_KEYS or is_empty(value):
+        if not option or not option["enabled"] or option["field"] is None or is_empty(value):
             continue
         if key == "tts":
             if value:

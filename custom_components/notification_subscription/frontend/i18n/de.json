@@ -4,7 +4,6 @@
     "0 recipients": "0 Empfänger",
     "A notification profile is chosen per category or per call. Each device profile decides which options it means for its devices.": "Ein Benachrichtigungsprofil wird je Kategorie oder je Aufruf gewählt. Jedes Geräteprofil legt fest, welche Optionen es für seine Geräte bedeutet.",
     "Add": "Hinzufügen",
-    "Add option…": "Option hinzufügen…",
     "All current subscribers": "Alle aktuellen Abonnenten",
     "Android Auto": "Android Auto",
     "Appearance": "Darstellung",
@@ -30,7 +29,6 @@
     "History": "Verlauf",
     "History size": "Verlaufsgröße",
     "Icon": "Symbol",
-    "Implementation per device profile": "Umsetzung je Geräteprofil",
     "Implemented by": "Umgesetzt von",
     "Log level": "Log-Level",
     "Logging and history size": "Logging und Verlaufsgröße",
@@ -53,13 +51,11 @@
     "Option sets like 'Critical', implemented per device profile": "Options-Sätze wie „Kritisch“, je Geräteprofil umgesetzt",
     "Options": "Optionen",
     "options": "Optionen",
-    "Options this device type uses for this notification profile. Empty = not implemented.": "Optionen, die dieser Gerätetyp für dieses Benachrichtigungsprofil verwendet. Leer = nicht umgesetzt.",
     "Overrides": "Überschreibungen",
     "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.": "Überschreibungen gelten für jedes Gerät, dessen Profil die Option unterstützt. Rangfolge: Geräteprofil < Kategorie < Benachrichtigungsprofil < Aufruf.",
     "Owner": "Besitzer",
     "Progress": "Fortschritt",
     "Recipient": "Empfänger",
-    "Remove": "Entfernen",
     "Save": "Speichern",
     "Saved": "Gespeichert",
     "Send": "Senden",
@@ -99,7 +95,6 @@
     "Text reply": "Textantwort",
     "Action buttons": "Action-Buttons",
     "Android companion app format, at most 3 per notification.": "Format der Android-Companion-App, höchstens 3 je Benachrichtigung.",
-    "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Standard-Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf.",
     "The app opens the URL itself and does not report the tap, so nothing else can run.": "Die App öffnet die URL selbst und meldet das Tippen nicht; deshalb kann nichts weiter ausgeführt werden.",
     "Action failed": "Aktion fehlgeschlagen",
     "By the clear action": "durch die Aktion „Benachrichtigungen löschen“",
@@ -111,16 +106,22 @@
     "Cleared everywhere": "Überall entfernt",
     "Done": "Erledigt",
     "Rejected": "Abgelehnt",
-    "Running": "Läuft"
+    "Running": "Läuft",
+    "By the integration": "Durch die Integration",
+    "On the device": "Auf dem Gerät",
+    "Implementation": "Umsetzung",
+    "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons in dieser Reihenfolge; ein Aufruf kann andere wählen. Jedes Gerät zeigt höchstens 3 von denen, die es sehen darf.",
+    "Options this device profile sends for this notification profile. None = not implemented.": "Optionen, die dieses Geräteprofil für dieses Benachrichtigungsprofil sendet. Keine = nicht umgesetzt.",
+    "Value": "Wert"
   },
   "options": {
     "persistent": {
       "name": "Persistent",
-      "help": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Braucht ein Profil mit Löschbefehl und Tag."
+      "help": "Nachricht nach dem Wegwischen erneut senden, bis sie gelöscht wird. Braucht ein Profil mit Löschbefehl und Tag. Zusammen mit „Nicht wegwischbar“ (ab Android 14 nur auf dem Sperrbildschirm) und „Bleibt nach Tippen“ geht die Nachricht nicht verloren."
     },
     "auto_clear": {
-      "name": "Automatisch löschen",
-      "help": "Nachricht nach so vielen Sekunden löschen. Braucht ein Profil mit Löschbefehl und Tag."
+      "name": "Automatisch entfernen",
+      "help": "Nachricht nach so vielen Sekunden entfernen. Das Geräteprofil legt fest, wie: durch die Integration (Löschbefehl; braucht Löschbefehl und Tag, im Verlauf vermerkt) oder durch das Gerät selbst (auch offline, nicht vermerkt)."
     },
     "title": {
       "name": "Titel",
@@ -156,7 +157,7 @@
     },
     "visibility": {
       "name": "Sichtbarkeit Sperrbildschirm",
-      "help": "Was der Sperrbildschirm anzeigt."
+      "help": "Was der Sperrbildschirm zeigt. public: alles; private: wie in den Systemeinstellungen festgelegt (vertrauliche Inhalte ein- oder ausgeblendet); secret: nichts."
     },
     "sticky": {
       "name": "Bleibt nach Tippen",
@@ -164,11 +165,7 @@
     },
     "ongoing": {
       "name": "Nicht wegwischbar",
-      "help": "Das Gerät lässt kein Wegwischen zu (braucht Tag und „Bleibt nach Tippen“)."
-    },
-    "timeout": {
-      "name": "Geräte-Timeout",
-      "help": "Das Gerät entfernt die Nachricht selbst nach so vielen Sekunden."
+      "help": "Die Nachricht lässt sich nicht wegwischen (braucht ein Tag). Ab Android 14 nur bei gesperrtem Gerät; ein Antippen entfernt sie trotzdem, außer „Bleibt nach Tippen“ ist an."
     },
     "alert_once": {
       "name": "Nur einmal melden",
@@ -192,19 +189,19 @@
     },
     "icon_url": {
       "name": "Großes Symbol",
-      "help": "Bild-URL für das große Symbol."
+      "help": "Bild für das große Symbol: öffentliche URL oder /local-Pfad. Wird nicht angezeigt, wenn ein Bild angehängt ist; das Bild tritt an seine Stelle."
     },
     "color": {
       "name": "Farbe",
-      "help": "Akzentfarbe als #RRGGBB oder Name."
+      "help": "Akzentfarbe als #RRGGBB oder Name. Neuere Android-Versionen färben nur das kleine Symbol und den App-Namen."
     },
     "led_color": {
       "name": "LED-Farbe",
-      "help": "Farbe der Benachrichtigungs-LED."
+      "help": "Farbe der Benachrichtigungs-LED (nur Geräte mit LED). Wird nur beim Anlegen des Kanals übernommen."
     },
     "vibration_pattern": {
       "name": "Vibrationsmuster",
-      "help": "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100."
+      "help": "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100. Wird nur beim Anlegen des Kanals übernommen."
     },
     "tts": {
       "name": "Vorlesen (TTS)",
@@ -236,7 +233,7 @@
     },
     "progress_indeterminate": {
       "name": "Fortschritt unbestimmt",
-      "help": "Zeigt einen unbestimmten Fortschrittsbalken."
+      "help": "Laufende Animation statt eines bestimmten Fortschritts. Nur zusammen mit „Fortschritt“ (beliebiger Wert); bei gestalteten Fortschrittsbalken ignoriert."
     },
     "interruption_level": {
       "name": "Unterbrechungsstufe",
@@ -296,7 +293,7 @@
       },
       "actions": {
         "name": "Aktionen",
-        "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen der Kategorie; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
+        "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen des Benachrichtigungsprofils; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
       },
       "clear_category": {
         "name": "Kategorie",

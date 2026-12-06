@@ -40,7 +40,7 @@ from .const import (
     category_id_from_uid,
 )
 from .params import sanitize
-from .profiles import MAX_BUTTONS, build_buttons, build_clear, build_payload, can_clear, can_resend
+from .profiles import MAX_BUTTONS, build_buttons, build_clear, build_payload, can_clear, can_resend, on_device
 from .resolver import effective_params, may_see, resolve_recipients, select_buttons
 from .store import NotificationStore
 
@@ -185,8 +185,8 @@ class NotificationManager:
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
-        The notification profile and the actions of the call replace the category's defaults;
-        None = use the category's, "" / [] = none.
+        The notification profile of the call replaces the category's default, the actions of the
+        call those of the notification profile; None = use the default, "" / [] = none.
         """
         cat = self.resolve_category(category_ref)
         if notification_profile is None:
@@ -194,7 +194,7 @@ class NotificationManager:
         np = self.resolve_notification_profile(notification_profile)
         np_id = np["id"] if np else None
         if actions is None:
-            chosen = [self.store.actions[a] for a in cat.get("actions", []) if a in self.store.actions]
+            chosen = [self.store.actions[a] for a in (np or {}).get("actions", []) if a in self.store.actions]
         else:
             chosen = self.resolve_actions(actions)
         call_params = sanitize(params)
@@ -235,10 +235,9 @@ class NotificationManager:
             effective, ignored = effective_params(profile, cat["overrides"], call_params, np_id)
             shown, hidden, over = select_buttons(device, profile, chosen)
             clearable = can_clear(profile)
+            auto_clear = None if on_device(profile, "auto_clear") else effective.get("auto_clear")
             # 'Clear everywhere' needs the message tracked by tag, like persistent and auto clear.
-            needs_tag = clearable and (
-                effective.get("persistent") or effective.get("auto_clear") or any(a["clear"] for a in shown)
-            )
+            needs_tag = clearable and (effective.get("persistent") or auto_clear or any(a["clear"] for a in shown))
             tag = effective.get("tag") or (generated_tag if needs_tag else None)
             if tag and clearable:
                 effective["tag"] = tag
@@ -291,7 +290,7 @@ class NotificationManager:
                     "payload": payload,
                     "persistent": bool(effective.get("persistent") and can_resend(profile)),
                 }
-                seconds = effective.get("auto_clear")
+                seconds = None if on_device(profile, "auto_clear") else effective.get("auto_clear")
                 if seconds:
                     active["auto_clear"] = max(active["auto_clear"] or 0, seconds)
 

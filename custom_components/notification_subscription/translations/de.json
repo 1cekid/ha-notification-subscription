@@ -29,15 +29,15 @@
         },
         "actions": {
           "name": "Aktionen",
-          "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen der Kategorie; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
+          "description": "Buttons in der Benachrichtigung, in dieser Reihenfolge (Admin-Panel). Ersetzt die Aktionen des Benachrichtigungsprofils; leer = keine. Jedes Gerät zeigt nur die Aktionen, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
         },
         "alert_once": {
           "name": "Nur einmal melden",
           "description": "Ton/Vibration nur bei der ersten Nachricht mit diesem Tag, nicht bei Aktualisierungen."
         },
         "auto_clear": {
-          "name": "Automatisch löschen",
-          "description": "Nachricht nach so vielen Sekunden löschen. Braucht ein Profil mit Löschbefehl und Tag."
+          "name": "Automatisch entfernen",
+          "description": "Nachricht nach so vielen Sekunden entfernen. Das Geräteprofil legt fest, wie: durch die Integration (Löschbefehl; braucht Löschbefehl und Tag, im Verlauf vermerkt) oder durch das Gerät selbst (auch offline, nicht vermerkt)."
         },
         "car_ui": {
           "name": "Android Auto",
@@ -53,7 +53,7 @@
         },
         "color": {
           "name": "Farbe",
-          "description": "Akzentfarbe als #RRGGBB oder Name."
+          "description": "Akzentfarbe als #RRGGBB oder Name. Neuere Android-Versionen färben nur das kleine Symbol und den App-Namen."
         },
         "critical_sound": {
           "name": "Kritischer Ton",
@@ -69,7 +69,7 @@
         },
         "icon_url": {
           "name": "Großes Symbol",
-          "description": "Bild-URL für das große Symbol."
+          "description": "Bild für das große Symbol: öffentliche URL oder /local-Pfad. Wird nicht angezeigt, wenn ein Bild angehängt ist; das Bild tritt an seine Stelle."
         },
         "image": {
           "name": "Bild",
@@ -85,15 +85,15 @@
         },
         "led_color": {
           "name": "LED-Farbe",
-          "description": "Farbe der Benachrichtigungs-LED."
+          "description": "Farbe der Benachrichtigungs-LED (nur Geräte mit LED). Wird nur beim Anlegen des Kanals übernommen."
         },
         "ongoing": {
           "name": "Nicht wegwischbar",
-          "description": "Das Gerät lässt kein Wegwischen zu (braucht Tag und „Bleibt nach Tippen“)."
+          "description": "Die Nachricht lässt sich nicht wegwischen (braucht ein Tag). Ab Android 14 nur bei gesperrtem Gerät; ein Antippen entfernt sie trotzdem, außer „Bleibt nach Tippen“ ist an."
         },
         "persistent": {
           "name": "Persistent",
-          "description": "Nachricht nach dem Wegwischen erneut senden, bis die Lösch-Action läuft. Braucht ein Profil mit Löschbefehl und Tag."
+          "description": "Nachricht nach dem Wegwischen erneut senden, bis sie gelöscht wird. Braucht ein Profil mit Löschbefehl und Tag. Zusammen mit „Nicht wegwischbar“ (ab Android 14 nur auf dem Sperrbildschirm) und „Bleibt nach Tippen“ geht die Nachricht nicht verloren."
         },
         "priority": {
           "name": "Priorität",
@@ -105,7 +105,7 @@
         },
         "progress_indeterminate": {
           "name": "Fortschritt unbestimmt",
-          "description": "Zeigt einen unbestimmten Fortschrittsbalken."
+          "description": "Laufende Animation statt eines bestimmten Fortschritts. Nur zusammen mit „Fortschritt“ (beliebiger Wert); bei gestalteten Fortschrittsbalken ignoriert."
         },
         "progress_max": {
           "name": "Fortschritt Maximum",
@@ -126,10 +126,6 @@
         "tag": {
           "name": "Tag",
           "description": "Kennung. Eine neue Nachricht mit gleichem Tag ersetzt die alte; darüber wird sie auch gelöscht."
-        },
-        "timeout": {
-          "name": "Geräte-Timeout",
-          "description": "Das Gerät entfernt die Nachricht selbst nach so vielen Sekunden."
         },
         "title": {
           "name": "Titel",
@@ -153,7 +149,7 @@
         },
         "vibration_pattern": {
           "name": "Vibrationsmuster",
-          "description": "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100."
+          "description": "Millisekunden Pause/Vibration, kommagetrennt, z. B. 100, 1000, 100. Wird nur beim Anlegen des Kanals übernommen."
         },
         "video": {
           "name": "Video",
@@ -161,7 +157,7 @@
         },
         "visibility": {
           "name": "Sichtbarkeit Sperrbildschirm",
-          "description": "Was der Sperrbildschirm anzeigt."
+          "description": "Was der Sperrbildschirm zeigt. public: alles; private: wie in den Systemeinstellungen festgelegt (vertrauliche Inhalte ein- oder ausgeblendet); secret: nichts."
         },
         "volume": {
           "name": "Lautstärke",

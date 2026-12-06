@@ -7,7 +7,6 @@
     "Action failed": "Action failed",
     "Actions": "Actions",
     "Add": "Add",
-    "Add option…": "Add option…",
     "All current subscribers": "All current subscribers",
     "Android Auto": "Android Auto",
     "Android companion app format, at most 3 per notification.": "Android companion app format, at most 3 per notification.",
@@ -30,7 +29,6 @@
     "Content": "Content",
     "Create devices first (tab Devices).": "Create devices first (tab Devices).",
     "Default": "Default",
-    "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Default buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
     "Default for messages of this category; a call can choose another one.": "Default for messages of this category; a call can choose another one.",
     "Delete": "Delete",
     "Delete this item?": "Delete this item?",
@@ -52,7 +50,6 @@
     "History size": "History size",
     "Home Assistant action": "Home Assistant action",
     "Icon": "Icon",
-    "Implementation per device profile": "Implementation per device profile",
     "Implemented by": "Implemented by",
     "Log level": "Log level",
     "Logging and history size": "Logging and history size",
@@ -74,14 +71,12 @@
     "Open URL": "Open URL",
     "Option sets like 'Critical', implemented per device profile": "Option sets like 'Critical', implemented per device profile",
     "Options": "Options",
-    "Options this device type uses for this notification profile. Empty = not implemented.": "Options this device type uses for this notification profile. Empty = not implemented.",
     "Overrides": "Overrides",
     "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.": "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profile < call.",
     "Owner": "Owner",
     "Progress": "Progress",
     "Recipient": "Recipient",
     "Rejected": "Rejected",
-    "Remove": "Remove",
     "Running": "Running",
     "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.": "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.",
     "Save": "Save",
@@ -111,16 +106,22 @@
     "Who receives which category": "Who receives which category",
     "off": "off",
     "on": "on",
-    "options": "options"
+    "options": "options",
+    "By the integration": "By the integration",
+    "On the device": "On the device",
+    "Implementation": "Implementation",
+    "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
+    "Options this device profile sends for this notification profile. None = not implemented.": "Options this device profile sends for this notification profile. None = not implemented.",
+    "Value": "Value"
   },
   "options": {
     "persistent": {
       "name": "Persistent",
-      "help": "Send the message again after it was dismissed, until the clear action runs. Needs a profile with clear command and tag."
+      "help": "Send the message again after it was swiped away, until it is cleared. Needs a profile with clear command and tag. Together with 'Not dismissible' (from Android 14 only on the lock screen) and 'Sticky' (stays after tapping) the message cannot get lost."
     },
     "auto_clear": {
       "name": "Auto clear",
-      "help": "Remove the message after this many seconds. Needs a profile with clear command and tag."
+      "help": "Remove the message after this many seconds. The device profile decides how: by the integration (clear command; needs clear command and tag, noted in the history) or by the device itself (also offline, not noted)."
     },
     "title": {
       "name": "Title",
@@ -156,7 +157,7 @@
     },
     "visibility": {
       "name": "Lock screen visibility",
-      "help": "What the lock screen shows."
+      "help": "What the lock screen shows. public: everything; private: as set in the system settings (sensitive content shown or hidden); secret: nothing."
     },
     "sticky": {
       "name": "Sticky",
@@ -164,11 +165,7 @@
     },
     "ongoing": {
       "name": "Not dismissible",
-      "help": "The device does not allow swiping it away (needs tag and sticky)."
-    },
-    "timeout": {
-      "name": "Device timeout",
-      "help": "The device itself removes the notification after this many seconds."
+      "help": "The message cannot be swiped away (needs a tag). From Android 14 only while the device is locked; a tap still removes it unless 'Sticky' is on."
     },
     "alert_once": {
       "name": "Alert once",
@@ -192,19 +189,19 @@
     },
     "icon_url": {
       "name": "Large icon",
-      "help": "Image URL for the large icon."
+      "help": "Image for the large icon: a public URL or a /local path. Not shown when an image is attached; the image takes its place."
     },
     "color": {
       "name": "Color",
-      "help": "Accent color as #RRGGBB or name."
+      "help": "Accent color as #RRGGBB or name. Newer Android versions only tint the small icon and app name."
     },
     "led_color": {
       "name": "LED color",
-      "help": "Notification LED color."
+      "help": "Color of the notification LED (devices with an LED only). Only applied when the channel is created."
     },
     "vibration_pattern": {
       "name": "Vibration pattern",
-      "help": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100."
+      "help": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100. Only applied when the channel is created."
     },
     "tts": {
       "name": "Speak (TTS)",
@@ -236,7 +233,7 @@
     },
     "progress_indeterminate": {
       "name": "Progress indeterminate",
-      "help": "Show an indeterminate progress bar."
+      "help": "Show a running animation instead of a specific progress. Only together with 'Progress' (any value); ignored for styled progress bars."
     },
     "car_ui": {
       "name": "Android Auto",
@@ -280,7 +277,7 @@
       },
       "actions": {
         "name": "Actions",
-        "description": "Buttons in the notification, in this order (admin panel). Replaces the category's actions; empty = none. Each device shows only the actions it may see, at most 3; the rest is noted in the history. ID or name."
+        "description": "Buttons in the notification, in this order (admin panel). Replaces the actions of the notification profile; empty = none. Each device shows only the actions it may see, at most 3; the rest is noted in the history. ID or name."
       },
       "clear_category": {
         "name": "Category",

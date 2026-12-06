@@ -120,6 +120,33 @@ def test_ios_critical_payload():
     assert ignored == []
 
 
+def test_auto_clear_by_integration_or_on_the_device():
+    eff, _ = resolver.effective_params(ANDROID, {}, {"auto_clear": 60})
+    assert "timeout" not in profiles.build_payload(ANDROID, eff, "m")["data"] and not profiles.on_device(ANDROID, "auto_clear")
+    device = profiles.sanitize_profile({**ANDROID, "options": {**ANDROID["options"], "auto_clear": {"enabled": True, "field": "data.timeout"}}})
+    assert profiles.on_device(device, "auto_clear")
+    assert profiles.build_payload(device, eff, "m")["data"]["timeout"] == 60
+
+
+def test_migrate_v4_moves_device_timeout_to_auto_clear():
+    data = migrations.migrate(4, {
+        "profiles": {"tv": {"options": {"timeout": {"enabled": True, "field": "data.timeout", "default": 30}, "auto_clear": {"enabled": False}}}},
+        "categories": {"door": {"overrides": {"timeout": 5}}},
+    })
+    assert data["profiles"]["tv"]["options"]["auto_clear"] == {"enabled": True, "field": "data.timeout", "default": 30}
+    assert "timeout" not in data["profiles"]["tv"]["options"] and data["categories"]["door"]["overrides"] == {"auto_clear": 5}
+
+
+def test_migrate_v4_moves_category_actions_to_the_notification_profile():
+    data = migrations.migrate(4, {
+        "notification_profiles": {"critical": {"id": "critical"}, "info": {"id": "info", "actions": ["x"]}},
+        "categories": {"door": {"notification_profile_id": "critical", "actions": ["open"]}, "bell": {"notification_profile_id": "info", "actions": ["y"]}},
+    })
+    assert data["notification_profiles"]["critical"]["actions"] == ["open"]
+    assert data["notification_profiles"]["info"]["actions"] == ["x"]  # already had actions
+    assert "actions" not in data["categories"]["door"]
+
+
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
     assert migrations.migrate(5, data) is data

@@ -7,10 +7,10 @@ Copy `custom_components/notification_subscription` to `config/custom_components/
 
 ## How it works
 1. **Device profiles** describe a device type: per option whether it is supported, the field it is sent in and its default. Shipped: Android, iOS, Basic (title and message only).
-2. **Notification profiles** are named option sets such as *Critical*. Each device profile decides what a notification profile means for its devices (e.g. Android: alarm channel, high priority, TTL 0) or leaves it out.
+2. **Notification profiles** are named option sets such as *Critical*. Each device profile decides what a notification profile means for its devices (e.g. Android: alarm channel, high priority, TTL 0) or leaves it out. A notification profile also brings its action buttons.
 3. **Devices**: notify action, device profile and optionally an owner (person). Companion app devices are suggested.
 4. **Actions**: buttons in notifications (event, open URL, text reply), optionally limited to some persons/standalone devices, with an optional Home Assistant action and "clear everywhere afterwards".
-5. **Categories**, optionally with option overrides, a default notification profile and default actions.
+5. **Categories**, optionally with option overrides and a default notification profile.
 6. **Subscriptions**: one switch (`switch.*`) per person/standalone device and category.
 7. Automations send to **one** category:
 
@@ -23,7 +23,7 @@ data:
   notification_profile: "{{ 'critical' if is_state('alarm_control_panel.home', 'armed_away') else '' }}"
   persistent: true
   tag: door
-  actions: [open_door, camera]   # replaces the category's actions; [] = none
+  actions: [open_door, camera]   # replaces the notification profile's actions; [] = none
 ```
 
 Order of option values: device profile default < category < notification profile < call. Leaving out `notification_profile` uses the category's default; an empty value sends without one.

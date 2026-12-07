@@ -167,6 +167,7 @@ async def ws_set_subscription(hass, manager, msg):
         vol.Optional("params", default={}): dict,
         vol.Optional("device_id"): str,
         vol.Optional("notification_profiles"): [str],
+        vol.Optional("replace_actions", default=False): bool,
     }
 )
 async def ws_test(hass, manager, msg):
@@ -177,6 +178,7 @@ async def ws_test(hass, manager, msg):
             msg["params"],
             only_device=msg.get("device_id"),
             notification_profiles=msg.get("notification_profiles"),
+            replace_actions=msg["replace_actions"],
         )
     except HomeAssistantError as err:  # e.g. unknown category: show it in the panel
         raise ValueError(str(err)) from err

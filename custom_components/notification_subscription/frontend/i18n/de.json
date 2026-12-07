@@ -104,7 +104,12 @@
     "Add device": "Gerät hinzufügen",
     "Script": "Skript",
     "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.": "Läuft nach dem Tippen auf den Button (nach dem Skript). Variablen: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.",
-    "Gets every value of the notification. Create it from the blueprint “Notification action”.": "Bekommt alle Werte der Benachrichtigung. Lege es aus dem Blueprint „Notification action“ an."
+    "Gets every value of the notification. Create it from the blueprint “Notification action”.": "Bekommt alle Werte der Benachrichtigung. Lege es aus dem Blueprint „Notification action“ an.",
+    "Action buttons": "Aktions-Buttons",
+    "Action buttons: combine or replace": "Aktions-Buttons: kombinieren oder ersetzen",
+    "Replace: only these buttons, none without any.": "Ersetzen: nur diese Buttons, ohne Auswahl gar keine.",
+    "Combine": "Kombinieren",
+    "Replace": "Ersetzen"
   },
   "options": {
     "persistent": {

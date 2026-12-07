@@ -372,10 +372,12 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   pageTest(id) {
     const c = this.byId("categories", id);
-    const d = this.draft(() => ({ message: "Test", device_id: NONE, notification_profiles: [] }));
+    const d = this.draft(() => ({ message: "Test", device_id: NONE, notification_profiles: [], actions: [], actions_mode: "combine" }));
     const schema = [
       { name: "message", label: "Message", required: true, selector: { text: {} } },
       { name: "notification_profiles", label: "Notification profiles", helper: "In this order; later ones win.", selector: this.npSelector() },
+      { name: "actions", label: "Action buttons", selector: this.optSelector(this.param("actions")) },
+      { name: "actions_mode", label: "Action buttons: combine or replace", helper: "Replace: only these buttons, none without any.", selector: { select: { mode: "box", options: [{ value: "combine", label: this.t("Combine") }, { value: "replace", label: this.t("Replace") }] } } },
       { name: "device_id", label: "Recipient", required: true, selector: { select: { mode: "dropdown", options: [{ value: NONE, label: this.t("All current subscribers") }, ...this.s.devices.map((x) => ({ value: x.id, label: x.name }))] } } },
     ];
     return this.page(`${this.t("Send test message")}: ${c?.name || id}`, `<ha-card><div class="form">${this.form(schema, d, 'data-form="main"')}</div></ha-card>`,
@@ -737,13 +739,15 @@ class NotificationSubscriptionPanel extends HTMLElement {
   }
 
   async _sendTest(categoryId) {
-    const { message, device_id, notification_profiles } = this._draft;
+    const { message, device_id, notification_profiles, actions, actions_mode } = this._draft;
     try {
       const r = await this.ws("test", {
         category_id: categoryId, message,
         ...(device_id !== NONE ? { device_id } : {}),
         // An empty choice explicitly sends without the category's default notification profiles.
         notification_profiles: notification_profiles || [],
+        params: actions?.length ? { actions } : {},
+        replace_actions: actions_mode === "replace",
       });
       this.error = "";
       this.notice = r.deliveries.length ? `${this.t("Sent")}: ${r.deliveries.map((x) => x.device_name).join(", ")}` : "";

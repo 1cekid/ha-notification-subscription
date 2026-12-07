@@ -717,3 +717,22 @@ async def test_script_from_the_blueprint_gets_the_values_of_the_notification(has
     await hass.async_block_till_done()
     assert fired == [{"m": "Laundry {{ done }}", "p": "person.anna", "r": "ok"}]  # the message is not rendered as a template
     assert manager.store.history[-1]["taps"][0]["status"] == "ok"
+
+
+async def test_panel_test_message_can_replace_the_action_buttons(hass, hass_ws_client, hass_admin_user, setup):
+    manager, phone, _ = setup
+    store = manager.store
+    snooze, done = _actions(store, {"name": "Snooze"}, {"name": "Done"})
+    store.profiles["android"]["options"]["actions"]["default"] = [snooze]
+    pixel = next(d["id"] for d in store.devices.values() if d["name"] == "Pixel")
+    client = await hass_ws_client(hass)
+    base = {"type": f"{DOMAIN}/test", "category_id": "door", "message": "hi", "device_id": pixel}
+    await client.send_json({"id": 1, **base, "params": {"actions": [done]}})
+    assert (await client.receive_json())["success"]
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Done"]
+    await client.send_json({"id": 2, **base, "params": {"actions": [done]}, "replace_actions": True})
+    assert (await client.receive_json())["success"]
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Done"]
+    await client.send_json({"id": 3, **base, "replace_actions": True})
+    assert (await client.receive_json())["success"]
+    assert "actions" not in phone[-1].data["data"]

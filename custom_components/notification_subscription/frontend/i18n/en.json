@@ -104,7 +104,12 @@
     "Add device": "Add device",
     "Script": "Script",
     "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.": "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.",
-    "Gets every value of the notification. Create it from the blueprint “Notification action”.": "Gets every value of the notification. Create it from the blueprint “Notification action”."
+    "Gets every value of the notification. Create it from the blueprint “Notification action”.": "Gets every value of the notification. Create it from the blueprint “Notification action”.",
+    "Action buttons": "Action buttons",
+    "Action buttons: combine or replace": "Action buttons: combine or replace",
+    "Replace: only these buttons, none without any.": "Replace: only these buttons, none without any.",
+    "Combine": "Combine",
+    "Replace": "Replace"
   },
   "options": {
     "persistent": {

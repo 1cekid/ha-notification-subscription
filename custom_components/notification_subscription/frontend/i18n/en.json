@@ -2,19 +2,16 @@
   "ui": {
     "(copy)": "(copy)",
     "0 recipients": "0 recipients",
-    "Action buttons": "Action buttons",
     "Action failed": "Action failed",
     "Actions": "Actions",
     "Add": "Add",
     "All current subscribers": "All current subscribers",
     "Android Auto": "Android Auto",
-    "Android companion app format, at most 3 per notification.": "Android companion app format, at most 3 per notification.",
     "Appearance": "Appearance",
     "Behaviour": "Behaviour",
     "Button text": "Button text",
     "Buttons in notifications and what they do": "Buttons in notifications and what they do",
     "Buttons shown in notifications. Categories choose their default buttons; a call can choose others.": "Buttons shown in notifications. Categories choose their default buttons; a call can choose others.",
-    "Categories": "Categories",
     "Clear command (message)": "Clear command (message)",
     "Clear everywhere afterwards": "Clear everywhere afterwards",
     "By the clear action": "by the clear action",
@@ -26,7 +23,6 @@
     "Cleared everywhere": "Cleared everywhere",
     "Clears everywhere": "Clears everywhere",
     "Content": "Content",
-    "Create devices first (tab Devices).": "Create devices first (tab Devices).",
     "Default": "Default",
     "Delete": "Delete",
     "Delete this item?": "Delete this item?",
@@ -59,12 +55,8 @@
     "New device profile": "New device profile",
     "New notification profile": "New notification profile",
     "No entries": "No entries",
-    "None": "None",
-    "Not implemented": "Not implemented",
     "Not implemented by any device profile": "Not implemented by any device profile",
-    "Notification profile": "Notification profile",
     "Notification profiles": "Notification profiles",
-    "Notification targets of persons and standalone devices": "Notification targets of persons and standalone devices",
     "Notify action": "Notify action",
     "Open URL": "Open URL",
     "Option sets like 'Critical', implemented per device profile": "Option sets like 'Critical', implemented per device profile",
@@ -75,7 +67,6 @@
     "Recipient": "Recipient",
     "Rejected": "Rejected",
     "Running": "Running",
-    "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.": "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.",
     "Save": "Save",
     "Saved": "Saved",
     "Send": "Send",
@@ -87,8 +78,6 @@
     "Sound": "Sound",
     "Speech": "Speech",
     "Standalone device": "Standalone device",
-    "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.": "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices.",
-    "Subscribers": "Subscribers",
     "Subscriptions": "Subscriptions",
     "Suggestions": "Suggestions",
     "Supported options, target fields and defaults per device type": "Supported options, target fields and defaults per device type",
@@ -99,20 +88,37 @@
     "Type": "Type",
     "URL": "URL",
     "Visible to": "Visible to",
-    "What can be notified, with option overrides": "What can be notified, with option overrides",
-    "Who receives which category": "Who receives which category",
     "off": "off",
     "on": "on",
     "options": "options",
     "By the integration": "By the integration",
     "On the device": "On the device",
     "Implementation": "Implementation",
-    "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.": "Buttons, in this order; a call can choose others. Each device shows at most 3 of those it may see.",
     "Options this device profile sends for this notification profile. None = not implemented.": "Options this device profile sends for this notification profile. None = not implemented.",
     "Value": "Value",
     "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.": "Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.",
     "In this order; later ones win.": "In this order; later ones win.",
-    "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order.": "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order."
+    "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order.": "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order.",
+    "Categories, persons and devices: who receives what": "Categories, persons and devices: who receives what",
+    "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices. Tap a category, person or device to edit it.": "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices. Tap a category, person or device to edit it.",
+    "Add device": "Add device",
+    "Script": "Script",
+    "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.": "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.",
+    "Gets every value of the notification. Create it from the blueprint “Notification action”.": "Gets every value of the notification. Create it from the blueprint “Notification action”.",
+    "Action buttons": "Action buttons",
+    "Action buttons: combine or replace": "Action buttons: combine or replace",
+    "Replace: only these buttons, none without any.": "Replace: only these buttons, none without any.",
+    "Combine": "Combine",
+    "Replace": "Replace",
+    "Proxies": "Proxies",
+    "Notify services for other integrations, passed on to a category or an automation": "Notify services for other integrations, passed on to a category or an automation",
+    "only the event": "only the event",
+    "Notify service": "Notify service",
+    "Becomes notify.<name>, e.g. kid1_proxy.": "Becomes notify.<name>, e.g. kid1_proxy.",
+    "Pass on to category": "Pass on to category",
+    "Every call fires the event notification_subscription_proxy with message, title, target and data, as the other integration sent them. Use it in an automation to map them, or pass message and title on to a category.": "Every call fires the event notification_subscription_proxy with message, title, target and data, as the other integration sent them. Use it in an automation to map them, or pass message and title on to a category.",
+    "Proxy": "Proxy",
+    "New proxy": "New proxy"
   },
   "options": {
     "persistent": {
@@ -286,11 +292,23 @@
       "clear_tag": {
         "name": "Tag",
         "description": "Only clear messages with this tag."
+      },
+      "actions_mode": {
+        "name": "Action buttons: combine or replace",
+        "description": "Combine: the call's buttons are added to those of the device profile, category and notification profiles. Replace: only the call's buttons are shown; without any, the notification has none."
       }
     },
     "subentries": {
       "categories": "Categories",
       "subscribers": "Subscribers"
+    },
+    "selector": {
+      "actions_mode": {
+        "options": {
+          "combine": "Combine",
+          "replace": "Replace"
+        }
+      }
     }
   }
 }

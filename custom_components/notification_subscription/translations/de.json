@@ -10,6 +10,14 @@
       "single_instance_allowed": "Bereits eingerichtet. Es ist nur eine Instanz erlaubt."
     }
   },
+  "selector": {
+    "actions_mode": {
+      "options": {
+        "combine": "Kombinieren",
+        "replace": "Ersetzen"
+      }
+    }
+  },
   "services": {
     "send": {
       "name": "Benachrichtigung senden",
@@ -30,6 +38,10 @@
         "actions": {
           "name": "Aktions-Buttons",
           "description": "Buttons in der Benachrichtigung (Admin-Panel: Aktionen), in dieser Reihenfolge. Über alle Ebenen ohne Doppelte kombiniert: Geräteprofil, Kategorie, Benachrichtigungsprofile, Aufruf. Jedes Gerät zeigt nur die, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
+        },
+        "actions_mode": {
+          "name": "Aktions-Buttons: kombinieren oder ersetzen",
+          "description": "Kombinieren: Die Buttons des Aufrufs kommen zu denen von Geräteprofil, Kategorie und Benachrichtigungsprofilen hinzu. Ersetzen: Nur die Buttons des Aufrufs werden gezeigt; ohne welche hat die Benachrichtigung keine."
         },
         "alert_once": {
           "name": "Nur einmal melden",

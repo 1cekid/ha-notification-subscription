@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import shutil
 from types import MappingProxyType
 
 from homeassistant.components import frontend, panel_custom
@@ -68,7 +69,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_setup_device_cleanup(hass, entry, manager)
+    await hass.async_add_executor_job(_install_blueprints, hass.config.path("blueprints", "script", DOMAIN))
     return True
+
+
+def _install_blueprints(target: str) -> None:
+    """Put the shipped script blueprints where Home Assistant finds them; existing files are kept."""
+    source = Path(__file__).parent / "blueprints"
+    folder = Path(target)
+    for blueprint in source.glob("*.yaml"):
+        dest = folder / blueprint.name
+        if not dest.exists():
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(blueprint, dest)
 
 
 def _subentry_titles(language: str) -> dict[str, str]:

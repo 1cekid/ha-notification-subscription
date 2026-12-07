@@ -119,6 +119,7 @@ def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
         "categories": list(store.categories.values()),
         "devices": list(store.devices.values()),
         "actions": list(store.actions.values()),
+        "proxies": list(store.proxies.values()),
         "subscribers": [_subscriber(hass, store, s, person_names) for s in store.subscribers()],
         "subscriptions": [{"key": key, **sub} for key, sub in store.subscriptions.items()],
         "history": list(reversed(store.history[-100:])),
@@ -127,7 +128,7 @@ def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
             "field_hint": "title | message:prefix | data.<name>",
             "persons": [{"id": p["id"], "name": p["name"]} for p in _persons(hass)],
             "suggestions": _suggestions(hass, manager),
-            "notify_services": sorted(hass.services.async_services().get("notify", {})),
+            "notify_services": sorted(set(hass.services.async_services().get("notify", {})) - store.proxy_services()),
         },
     }
 
@@ -167,6 +168,7 @@ async def ws_set_subscription(hass, manager, msg):
         vol.Optional("params", default={}): dict,
         vol.Optional("device_id"): str,
         vol.Optional("notification_profiles"): [str],
+        vol.Optional("replace_actions", default=False): bool,
     }
 )
 async def ws_test(hass, manager, msg):
@@ -177,6 +179,7 @@ async def ws_test(hass, manager, msg):
             msg["params"],
             only_device=msg.get("device_id"),
             notification_profiles=msg.get("notification_profiles"),
+            replace_actions=msg["replace_actions"],
         )
     except HomeAssistantError as err:  # e.g. unknown category: show it in the panel
         raise ValueError(str(err)) from err

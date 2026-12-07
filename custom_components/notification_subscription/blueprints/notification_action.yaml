@@ -1,0 +1,73 @@
+blueprint:
+  name: Notification action
+  description: >-
+    Script for a button of Notification Subscription. Choose the script in the
+    action's editor: when the button is tapped, the integration calls it with
+    the values of the notification, available in the actions as
+    {{ message }}, {{ title }}, {{ person }} and so on.
+  domain: script
+  source_url: https://github.com/1cekid/ha-notification-subscription/blob/main/custom_components/notification_subscription/blueprints/notification_action.yaml
+  input:
+    actions:
+      name: Actions
+      description: >-
+        What to do. Values: message, title, category, tag, notification_id,
+        person, device, device_id, action, action_name, reply_text.
+      selector:
+        action: {}
+mode: parallel
+fields:
+  message:
+    name: Message
+    selector:
+      text:
+        multiline: true
+  title:
+    name: Title
+    selector:
+      text: {}
+  category:
+    name: Category
+    description: ID of the category.
+    selector:
+      text: {}
+  tag:
+    name: Tag
+    selector:
+      text: {}
+  notification_id:
+    name: Notification ID
+    description: The message in the integration's history.
+    selector:
+      text: {}
+  person:
+    name: Person
+    description: Owner of the device the button was tapped on (empty for standalone devices).
+    selector:
+      entity:
+        domain: person
+  device:
+    name: Device
+    description: Name of the device the button was tapped on.
+    selector:
+      text: {}
+  device_id:
+    name: Device ID
+    description: ID of the device in the integration.
+    selector:
+      text: {}
+  action:
+    name: Action
+    description: ID of the tapped action.
+    selector:
+      text: {}
+  action_name:
+    name: Button text
+    selector:
+      text: {}
+  reply_text:
+    name: Reply
+    description: Text of a text reply.
+    selector:
+      text: {}
+sequence: !input actions

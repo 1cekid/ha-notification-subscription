@@ -598,6 +598,10 @@ async def test_actions_of_call_add_to_the_other_layers(hass, setup):
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open", "Done"]
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": []}, blocking=True)
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions": ["Done"], "actions_mode": "replace"}, blocking=True)
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Done"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions_mode": "replace"}, blocking=True)
+    assert "actions" not in phone[-1].data["data"]
     with pytest.raises(ServiceValidationError, match="Unknown action"):
         await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": ["nope"]}, blocking=True)
 
@@ -686,3 +690,75 @@ async def test_frontend_told_when_send_choices_change(hass, setup):
     manager.async_changed()
     await hass.async_block_till_done()
     assert [e.data for e in events] == [{"domain": DOMAIN, "service": "send"}]
+
+
+async def test_script_from_the_blueprint_gets_the_values_of_the_notification(hass, setup):
+    from pathlib import Path
+
+    from homeassistant.setup import async_setup_component
+
+    manager, phone, _ = setup
+    blueprint = Path(hass.config.path("blueprints", "script", DOMAIN, "notification_action.yaml"))
+    assert blueprint.is_file()  # installed when the integration is set up
+    assert await async_setup_component(hass, "script", {"script": {"delegate": {"use_blueprint": {
+        "path": f"{DOMAIN}/notification_action.yaml",
+        "input": {"actions": [{"event": "delegated", "event_data": {"m": "{{ message }}", "p": "{{ person }}", "r": "{{ reply_text }}"}}]},
+    }}}})
+    fired = []
+    hass.bus.async_listen("delegated", lambda ev: fired.append(ev.data))
+    with pytest.raises(ValueError, match="script"):
+        manager.store.upsert("action", {"name": "Bad", "script": "light.kitchen"})
+    manager.store.devices[next(iter(manager.store.devices))]["ha_device_id"] = _app_device(hass, "app-pixel")
+    action_id = manager.store.upsert("action", {"name": "Delegate", "type": "reply", "script": "script.delegate"})["id"]
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Laundry {{ done }}", "actions": [action_id]}, blocking=True)
+    key = phone[-1].data["data"]["actions"][0]["action"]
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "reply_text": "ok", "device_id": "app-pixel"})
+    await hass.async_block_till_done()
+    assert fired == [{"m": "Laundry {{ done }}", "p": "person.anna", "r": "ok"}]  # the message is not rendered as a template
+    assert manager.store.history[-1]["taps"][0]["status"] == "ok"
+
+
+async def test_panel_test_message_can_replace_the_action_buttons(hass, hass_ws_client, hass_admin_user, setup):
+    manager, phone, _ = setup
+    store = manager.store
+    snooze, done = _actions(store, {"name": "Snooze"}, {"name": "Done"})
+    store.profiles["android"]["options"]["actions"]["default"] = [snooze]
+    pixel = next(d["id"] for d in store.devices.values() if d["name"] == "Pixel")
+    client = await hass_ws_client(hass)
+    base = {"type": f"{DOMAIN}/test", "category_id": "door", "message": "hi", "device_id": pixel}
+    await client.send_json({"id": 1, **base, "params": {"actions": [done]}})
+    assert (await client.receive_json())["success"]
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Done"]
+    await client.send_json({"id": 2, **base, "params": {"actions": [done]}, "replace_actions": True})
+    assert (await client.receive_json())["success"]
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Done"]
+    await client.send_json({"id": 3, **base, "replace_actions": True})
+    assert (await client.receive_json())["success"]
+    assert "actions" not in phone[-1].data["data"]
+
+
+async def test_proxy_notify_service_fires_event_and_passes_on(hass, setup):
+    manager, phone, _ = setup
+    store = manager.store
+    events = []
+    hass.bus.async_listen(f"{DOMAIN}_proxy", lambda ev: events.append(ev.data))
+    store.upsert("proxy", {"name": "Kid 1", "service": "notify.kid1_proxy"})
+    manager.async_changed()
+    assert hass.services.has_service("notify", "kid1_proxy")
+    await hass.services.async_call("notify", "kid1_proxy", {"message": "Chore", "title": "TaskMate", "data": {"tag": "x", "actions": [{"action": "A"}]}}, blocking=True)
+    assert events == [{"proxy": "kid_1", "name": "Kid 1", "service": "notify.kid1_proxy", "message": "Chore", "title": "TaskMate", "target": None, "data": {"tag": "x", "actions": [{"action": "A"}]}}]
+    assert not phone  # only the event
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    store.upsert("proxy", {"id": "kid_1", "name": "Kid 1", "service": "kid1_proxy", "category_id": "door", "notification_profiles": ["critical"]})
+    await hass.services.async_call("notify", "kid1_proxy", {"message": "Chore", "title": "TaskMate"}, blocking=True)
+    assert phone[-1].data["message"] == "Chore" and phone[-1].data["title"] == "TaskMate"
+    assert store.history[-1]["notification_profiles"] == ["Critical"]
+    with pytest.raises(ValueError, match="proxy"):
+        store.upsert("device", {"name": "Loop", "notify_service": "kid1_proxy", "profile_id": "android"})
+    with pytest.raises(ValueError, match="device"):
+        store.upsert("proxy", {"name": "Taken", "service": "mobile_app_pixel"})
+    await manager.async_delete("category", "door")
+    assert store.proxies["kid_1"]["category_id"] is None
+    await manager.async_delete("proxy", "kid_1")
+    assert not hass.services.has_service("notify", "kid1_proxy")

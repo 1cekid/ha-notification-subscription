@@ -41,6 +41,7 @@ from .const import (
 )
 from .params import sanitize
 from .profiles import MAX_BUTTONS, build_buttons, build_clear, build_payload, can_clear, can_resend, on_device
+from .proxies import ProxyServices
 from .resolver import effective_params, may_see, resolve_recipients, select_buttons
 from .store import NotificationStore
 
@@ -67,12 +68,14 @@ class NotificationManager:
         self._unsub: list[CALLBACK_TYPE] = []
         self._timers: dict[str, CALLBACK_TYPE] = {}
         self.subentry_ids: dict[str, str] = {}  # SUBENTRY_* -> config subentry id
+        self.proxies = ProxyServices(hass, self)
 
     # ---- lifecycle ---------------------------------------------------------------
 
     async def async_start(self) -> None:
         self.apply_log_level()
         self.store.sync_subscriptions()
+        self.proxies.sync()
         self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_CLEARED, self._handle_cleared))
         self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_ACTION, self._handle_action))
         for nid, act in self.store.active.items():
@@ -80,6 +83,7 @@ class NotificationManager:
 
     @callback
     def async_stop(self) -> None:
+        self.proxies.stop()
         for unsub in self._unsub:
             unsub()
         self._unsub.clear()
@@ -103,6 +107,7 @@ class NotificationManager:
     def async_changed(self) -> None:
         """Structure changed (categories, devices, subscriptions): resync and notify entities."""
         self.store.sync_subscriptions()
+        self.proxies.sync()
         async_dispatcher_send(self.hass, SIGNAL_CHANGED)
 
     async def async_delete(self, kind: str, item_id: str) -> None:
@@ -188,11 +193,12 @@ class NotificationManager:
         params: dict[str, Any],
         only_device: str | None = None,
         notification_profiles: str | list[str] | None = None,
+        replace_actions: bool = False,
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
         The notification profiles apply in the given order (later ones win). Action buttons of all
-        layers are combined; the call's may be given by name.
+        layers are combined, or the call's replace them all (replace_actions); the call's may be given by name.
         """
         cat = self.resolve_category(category_ref)
         nps = self.resolve_notification_profiles(notification_profiles)
@@ -235,7 +241,7 @@ class NotificationManager:
         for device in recipients:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
-            effective, ignored = effective_params(profile, cat["overrides"], call_params, np_ids)
+            effective, ignored = effective_params(profile, cat["overrides"], call_params, np_ids, replace_actions)
             chosen = [self.store.actions[a] for a in effective.get("actions", []) if a in self.store.actions]
             shown, hidden, over = select_buttons(device, chosen)
             clearable = can_clear(profile)
@@ -504,7 +510,7 @@ class NotificationManager:
         async_dispatcher_send(
             self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_ACTION, "category_id": button["category_id"], **variables}
         )
-        if action.get("ha_action"):
+        if action.get("script") or action.get("ha_action"):
             tap["status"] = STATUS_RUNNING
             self.hass.async_create_task(
                 self._async_run_action(action, variables, event.context, tap), f"{DOMAIN} action {action['id']}"
@@ -519,12 +525,18 @@ class NotificationManager:
         self, action: dict[str, Any], variables: dict[str, Any], context: Any, tap: dict[str, Any]
     ) -> None:
         try:
-            sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(action["ha_action"]))
-            script = Script(
-                self.hass, sequence, f"Notification action {action['name']}", DOMAIN,
-                script_mode=SCRIPT_MODE_PARALLEL, logger=_LOGGER,
-            )
-            await script.async_run(variables, context)
+            if script_id := action.get("script"):
+                # Every value goes to the script; it uses those it has fields for (see the blueprint).
+                await self.hass.services.async_call(
+                    "script", script_id.removeprefix("script."), variables, blocking=True, context=context
+                )
+            if action.get("ha_action"):
+                sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(action["ha_action"]))
+                script = Script(
+                    self.hass, sequence, f"Notification action {action['name']}", DOMAIN,
+                    script_mode=SCRIPT_MODE_PARALLEL, logger=_LOGGER,
+                )
+                await script.async_run(variables, context)
         except (vol.Invalid, HomeAssistantError) as err:
             self._log("error", "Action '%s' failed: %s", action["name"], err)
             tap.update(status=STATUS_FAILED, detail=str(err))

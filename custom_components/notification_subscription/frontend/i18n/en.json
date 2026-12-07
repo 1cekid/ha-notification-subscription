@@ -278,11 +278,23 @@
       "clear_tag": {
         "name": "Tag",
         "description": "Only clear messages with this tag."
+      },
+      "actions_mode": {
+        "name": "Action buttons: combine or replace",
+        "description": "Combine: the call's buttons are added to those of the device profile, category and notification profiles. Replace: only the call's buttons are shown; without any, the notification has none."
       }
     },
     "subentries": {
       "categories": "Categories",
       "subscribers": "Subscribers"
+    },
+    "selector": {
+      "actions_mode": {
+        "options": {
+          "combine": "Combine",
+          "replace": "Replace"
+        }
+      }
     }
   }
 }

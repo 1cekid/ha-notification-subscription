@@ -188,11 +188,12 @@ class NotificationManager:
         params: dict[str, Any],
         only_device: str | None = None,
         notification_profiles: str | list[str] | None = None,
+        replace_actions: bool = False,
     ) -> dict[str, Any]:
         """Send to the category's subscribers, or (test) only to one device regardless of subscriptions.
 
         The notification profiles apply in the given order (later ones win). Action buttons of all
-        layers are combined; the call's may be given by name.
+        layers are combined, or the call's replace them all (replace_actions); the call's may be given by name.
         """
         cat = self.resolve_category(category_ref)
         nps = self.resolve_notification_profiles(notification_profiles)
@@ -235,7 +236,7 @@ class NotificationManager:
         for device in recipients:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
-            effective, ignored = effective_params(profile, cat["overrides"], call_params, np_ids)
+            effective, ignored = effective_params(profile, cat["overrides"], call_params, np_ids, replace_actions)
             chosen = [self.store.actions[a] for a in effective.get("actions", []) if a in self.store.actions]
             shown, hidden, over = select_buttons(device, chosen)
             clearable = can_clear(profile)

@@ -22,6 +22,14 @@ send:
           multiple: true
           custom_value: true
           options: []
+    actions_mode:
+      default: combine
+      selector:
+        select:
+          translation_key: actions_mode
+          options:
+            - combine
+            - replace
     alert_once:
       selector:
         boolean:

@@ -64,6 +64,14 @@ lines = [
     "          multiple: true",
     "          custom_value: true",
     "          options: []",
+    "    actions_mode:",
+    "      default: combine",
+    "      selector:",
+    "        select:",
+    "          translation_key: actions_mode",
+    "          options:",
+    "            - combine",
+    "            - replace",
 ]
 OPTIONS = sorted((p for p in params.PARAMS if p.key != "actions"), key=lambda q: q.key)  # actions: right after the profiles
 for p in OPTIONS:
@@ -96,6 +104,7 @@ for lang in ("en", "de"):
 
     doc = {
         "config": texts["config"],
+        "selector": texts["selector"],
         "services": {
             "send": {
                 **texts["services"]["send"],
@@ -104,6 +113,7 @@ for lang in ("en", "de"):
                     "message": fields["message"],
                     "notification_profile": fields["notification_profile"],
                     "actions": option_text(params.PARAM_BY_KEY["actions"]),
+                    "actions_mode": fields["actions_mode"],
                     **{p.key: option_text(p) for p in OPTIONS},
                 },
             },

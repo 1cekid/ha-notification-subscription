@@ -598,6 +598,10 @@ async def test_actions_of_call_add_to_the_other_layers(hass, setup):
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open", "Done"]
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": []}, blocking=True)
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions": ["Done"], "actions_mode": "replace"}, blocking=True)
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Done"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions_mode": "replace"}, blocking=True)
+    assert "actions" not in phone[-1].data["data"]
     with pytest.raises(ServiceValidationError, match="Unknown action"):
         await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": ["nope"]}, blocking=True)
 

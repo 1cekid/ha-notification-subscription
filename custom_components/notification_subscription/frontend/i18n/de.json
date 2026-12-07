@@ -294,11 +294,23 @@
       "clear_tag": {
         "name": "Tag",
         "description": "Nur Nachrichten mit diesem Tag löschen."
+      },
+      "actions_mode": {
+        "name": "Aktions-Buttons: kombinieren oder ersetzen",
+        "description": "Kombinieren: Die Buttons des Aufrufs kommen zu denen von Geräteprofil, Kategorie und Benachrichtigungsprofilen hinzu. Ersetzen: Nur die Buttons des Aufrufs werden gezeigt; ohne welche hat die Benachrichtigung keine."
       }
     },
     "subentries": {
       "categories": "Kategorien",
       "subscribers": "Abonnenten"
+    },
+    "selector": {
+      "actions_mode": {
+        "options": {
+          "combine": "Kombinieren",
+          "replace": "Ersetzen"
+        }
+      }
     }
   }
 }

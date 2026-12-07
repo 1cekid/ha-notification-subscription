@@ -50,15 +50,21 @@ def effective_params(
     category_overrides: dict[str, Any],
     call_params: dict[str, Any],
     notification_profile_ids: list[str] | None = None,
+    replace_actions: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     """Device profile default < category < notification profiles (in the given order) < call.
 
     The notification profile layers are the device profile's own implementations of them (may be empty).
+    With replace_actions, only the call's action buttons are used (none if it has none).
     Returns the values the device supports and the asked-for options it does not support.
     """
     implementations = profile.get("notification_profiles", {})
     layers = [implementations.get(np_id, {}) for np_id in notification_profile_ids or []]
     merged = merge_params(defaults(profile), category_overrides, *layers, call_params)
+    if replace_actions:  # only the call's buttons, none if it has none
+        merged.pop("actions", None)
+        if call_params.get("actions"):
+            merged["actions"] = list(call_params["actions"])
     effective = {k: v for k, v in merged.items() if supports(profile, k)}
     asked = set(category_overrides) | set(call_params)
     ignored = sorted(

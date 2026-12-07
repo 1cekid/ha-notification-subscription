@@ -67,7 +67,6 @@
     "Recipient": "Recipient",
     "Rejected": "Rejected",
     "Running": "Running",
-    "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.": "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.",
     "Save": "Save",
     "Saved": "Saved",
     "Send": "Send",
@@ -102,7 +101,10 @@
     "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order.": "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order.",
     "Categories, persons and devices: who receives what": "Categories, persons and devices: who receives what",
     "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices. Tap a category, person or device to edit it.": "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices. Tap a category, person or device to edit it.",
-    "Add device": "Add device"
+    "Add device": "Add device",
+    "Script": "Script",
+    "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.": "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.",
+    "Gets every value of the notification. Create it from the blueprint “Notification action”.": "Gets every value of the notification. Create it from the blueprint “Notification action”."
   },
   "options": {
     "persistent": {

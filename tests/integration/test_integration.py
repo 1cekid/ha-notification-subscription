@@ -686,3 +686,30 @@ async def test_frontend_told_when_send_choices_change(hass, setup):
     manager.async_changed()
     await hass.async_block_till_done()
     assert [e.data for e in events] == [{"domain": DOMAIN, "service": "send"}]
+
+
+async def test_script_from_the_blueprint_gets_the_values_of_the_notification(hass, setup):
+    from pathlib import Path
+
+    from homeassistant.setup import async_setup_component
+
+    manager, phone, _ = setup
+    blueprint = Path(hass.config.path("blueprints", "script", DOMAIN, "notification_action.yaml"))
+    assert blueprint.is_file()  # installed when the integration is set up
+    assert await async_setup_component(hass, "script", {"script": {"delegate": {"use_blueprint": {
+        "path": f"{DOMAIN}/notification_action.yaml",
+        "input": {"actions": [{"event": "delegated", "event_data": {"m": "{{ message }}", "p": "{{ person }}", "r": "{{ reply_text }}"}}]},
+    }}}})
+    fired = []
+    hass.bus.async_listen("delegated", lambda ev: fired.append(ev.data))
+    with pytest.raises(ValueError, match="script"):
+        manager.store.upsert("action", {"name": "Bad", "script": "light.kitchen"})
+    manager.store.devices[next(iter(manager.store.devices))]["ha_device_id"] = _app_device(hass, "app-pixel")
+    action_id = manager.store.upsert("action", {"name": "Delegate", "type": "reply", "script": "script.delegate"})["id"]
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Laundry {{ done }}", "actions": [action_id]}, blocking=True)
+    key = phone[-1].data["data"]["actions"][0]["action"]
+    hass.bus.async_fire("mobile_app_notification_action", {"action": key, "reply_text": "ok", "device_id": "app-pixel"})
+    await hass.async_block_till_done()
+    assert fired == [{"m": "Laundry {{ done }}", "p": "person.anna", "r": "ok"}]  # the message is not rendered as a template
+    assert manager.store.history[-1]["taps"][0]["status"] == "ok"

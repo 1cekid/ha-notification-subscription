@@ -411,16 +411,17 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   pageAction(id) {
     const a = this.draft(() => (id === "new"
-      ? { name: "", type: "event", uri: "", clear: false, ha_action: [], visible_to: [] }
-      : { ...this.byId("actions", id), uri: this.byId("actions", id).uri || "", ha_action: this.byId("actions", id).ha_action || [] }));
+      ? { name: "", type: "event", uri: "", clear: false, script: "", ha_action: [], visible_to: [] }
+      : { ...this.byId("actions", id), uri: this.byId("actions", id).uri || "", script: this.byId("actions", id).script || "", ha_action: this.byId("actions", id).ha_action || [] }));
     const schema = [
       { name: "name", label: "Button text", required: true, selector: { text: {} } },
       { name: "type", label: "Type", required: true, selector: { select: { mode: "dropdown", options: Object.entries(this.actionTypes()).map(([value, label]) => ({ value, label })) } } },
       ...(a.type === "uri" ? [{ name: "uri", label: "URL", required: true, selector: { text: {} } }] : []),
-      ...(a.type === "uri" ? [] : [{ name: "clear", label: "Clear everywhere afterwards", selector: { boolean: {} } }]),
+      ...(a.type === "uri" ? [] : [{ name: "clear", label: "Clear everywhere afterwards", selector: { boolean: {} } },
+        { name: "script", label: "Script", helper: "Gets every value of the notification. Create it from the blueprint “Notification action”.", selector: { entity: { domain: "script" } } }]),
       { name: "visible_to", label: "Visible to", helper: "Empty = everyone.", selector: { select: { multiple: true, mode: "dropdown", options: this.audienceOptions() } } },
     ];
-    const help = this._help.has("ha_action") ? `<div class="intro" style="margin:0 16px 8px">${this.t("Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.")}</div>` : "";
+    const help = this._help.has("ha_action") ? `<div class="intro" style="margin:0 16px 8px">${this.t("Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.")}</div>` : "";
     const body = `<ha-card><div class="form">${this.form(schema, a, 'data-form="main"')}</div></ha-card>
       ${a.type === "uri" ? `<div class="intro">${this.t("The app opens the URL itself and does not report the tap, so nothing else can run.")}</div>` : `<ha-card><div class="opt-head" style="padding:0 4px 0 16px"><span class="name">${this.t("Home Assistant action")}</span>${this.helpButton("ha_action")}</div>${help}
       <div class="form">${this.selector({ action: {} }, a.ha_action, 'data-field="ha_action"')}</div></ha-card>`}`;

@@ -504,7 +504,7 @@ class NotificationManager:
         async_dispatcher_send(
             self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_ACTION, "category_id": button["category_id"], **variables}
         )
-        if action.get("ha_action"):
+        if action.get("script") or action.get("ha_action"):
             tap["status"] = STATUS_RUNNING
             self.hass.async_create_task(
                 self._async_run_action(action, variables, event.context, tap), f"{DOMAIN} action {action['id']}"
@@ -519,12 +519,18 @@ class NotificationManager:
         self, action: dict[str, Any], variables: dict[str, Any], context: Any, tap: dict[str, Any]
     ) -> None:
         try:
-            sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(action["ha_action"]))
-            script = Script(
-                self.hass, sequence, f"Notification action {action['name']}", DOMAIN,
-                script_mode=SCRIPT_MODE_PARALLEL, logger=_LOGGER,
-            )
-            await script.async_run(variables, context)
+            if script_id := action.get("script"):
+                # Every value goes to the script; it uses those it has fields for (see the blueprint).
+                await self.hass.services.async_call(
+                    "script", script_id.removeprefix("script."), variables, blocking=True, context=context
+                )
+            if action.get("ha_action"):
+                sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(action["ha_action"]))
+                script = Script(
+                    self.hass, sequence, f"Notification action {action['name']}", DOMAIN,
+                    script_mode=SCRIPT_MODE_PARALLEL, logger=_LOGGER,
+                )
+                await script.async_run(variables, context)
         except (vol.Invalid, HomeAssistantError) as err:
             self._log("error", "Action '%s' failed: %s", action["name"], err)
             tap.update(status=STATUS_FAILED, detail=str(err))

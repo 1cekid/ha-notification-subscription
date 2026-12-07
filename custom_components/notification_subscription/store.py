@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Any
 
@@ -215,11 +216,15 @@ class NotificationStore:
                 cv.SCRIPT_SCHEMA(ha_action)
             except vol.Invalid as err:
                 raise ValueError(f"invalid action: {err}") from err
+        script = str(item.get("script") or "").strip() or None
+        if script is not None and not re.fullmatch(r"script\.[a-z0-9_]+", script):
+            raise ValueError("script must be a script entity (script.<name>)")
         is_uri = action_type == "uri"  # the app opens the URL itself and reports nothing back
         record.update(
             type=action_type,
             uri=uri if is_uri else None,
             clear=bool(item.get("clear")) and not is_uri,
+            script=None if is_uri else script,
             ha_action=None if is_uri else ha_action,
             visible_to=[str(x) for x in item.get("visible_to") or [] if x],
         )

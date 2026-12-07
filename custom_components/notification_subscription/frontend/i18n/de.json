@@ -73,7 +73,6 @@
     "Everyone": "Alle",
     "Home Assistant action": "Home-Assistant-Aktion",
     "New action": "Neue Aktion",
-    "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.": "Läuft, nachdem der Button getippt wurde. Variablen: action, action_name, notification_id, category, person, device, tag, reply_text, message, title.",
     "Type": "Typ",
     "URL": "URL",
     "Visible to": "Sichtbar für",
@@ -102,7 +101,10 @@
     "Notification profiles are preset values chosen per call, several at once. Each device profile decides which options they mean for its devices. When two set the same option, the later one in the call wins; their action buttons are combined in the same order.": "Benachrichtigungsprofile sind vorbelegte Werte, die pro Aufruf gewählt werden, auch mehrere. Jedes Geräteprofil legt fest, welche Optionen sie für seine Geräte bedeuten. Setzen zwei dieselbe Option, gewinnt das im Aufruf spätere; ihre Aktions-Buttons werden in derselben Reihenfolge kombiniert.",
     "Categories, persons and devices: who receives what": "Kategorien, Personen und Geräte: wer was erhält",
     "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices. Tap a category, person or device to edit it.": "Personen oder eigenständige Geräte für Kategorien abonnieren. Personen erhalten jede Nachricht auf allen aktiven Geräten. Zum Bearbeiten auf Kategorie, Person oder Gerät tippen.",
-    "Add device": "Gerät hinzufügen"
+    "Add device": "Gerät hinzufügen",
+    "Script": "Skript",
+    "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.": "Läuft nach dem Tippen auf den Button (nach dem Skript). Variablen: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.",
+    "Gets every value of the notification. Create it from the blueprint “Notification action”.": "Bekommt alle Werte der Benachrichtigung. Lege es aus dem Blueprint „Notification action“ an."
   },
   "options": {
     "persistent": {

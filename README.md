@@ -8,10 +8,10 @@ Copy `custom_components/notification_subscription` to `config/custom_components/
 ## How it works
 1. **Device profiles** describe a device type: per option whether it is supported, the field it is sent in and its default. Shipped: Android, iOS, Basic (title and message only).
 2. **Notification profiles** are named option sets such as *Critical*. Each device profile decides what a notification profile means for its devices (e.g. Android: alarm channel, high priority, TTL 0) or leaves it out. Action buttons are an option like any other, so a device profile, a category or a notification profile's implementation can add them. A call picks one or several; they act as preset values per device.
-3. **Devices**: notify action, device profile and optionally an owner (person). Companion app devices are suggested.
+3. **Devices**: notify action, device profile and optionally an owner (person). Companion app devices are suggested below the subscriptions.
 4. **Actions**: buttons in notifications (event, open URL, text reply), optionally limited to some persons/standalone devices, with an optional Home Assistant action and "clear everywhere afterwards".
 5. **Categories** decide who gets a message, optionally with option overrides (must-haves such as channel or title).
-6. **Subscriptions**: one switch (`switch.*`) per person/standalone device and category.
+6. **Subscriptions**: one switch (`switch.*`) per person/standalone device and category. In the panel the subscription table is the hub: tap a category, person or device to edit it; new categories and devices are added below the table.
 7. Automations send to **one** category:
 
 ```yaml

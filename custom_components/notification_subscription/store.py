@@ -30,7 +30,7 @@ from .params import sanitize
 from .migrations import migrate
 from .profiles import implementable, normalize_profile, sanitize_profile, seed_notification_profiles, seed_profiles
 
-KINDS = ("category", "profile", "device", "notification_profile", "action")
+KINDS = ("category", "profile", "device", "notification_profile", "action", "proxy")
 ACTION_TYPES = ("event", "uri", "reply")
 
 
@@ -53,6 +53,7 @@ class NotificationStore:
         self.categories: dict[str, dict[str, Any]] = {}
         self.devices: dict[str, dict[str, Any]] = {}
         self.actions: dict[str, dict[str, Any]] = {}
+        self.proxies: dict[str, dict[str, Any]] = {}  # notify services that pass messages on
         self.subscriptions: dict[str, dict[str, Any]] = {}
         self.active: dict[str, dict[str, Any]] = {}
         self.buttons: dict[str, dict[str, Any]] = {}  # token -> what one device received
@@ -73,6 +74,7 @@ class NotificationStore:
                 cat["overrides"] = sanitize(cat.get("overrides"))  # options removed from the catalog
             self.devices = data.get("devices", {})
             self.actions = data.get("actions", {})
+            self.proxies = data.get("proxies", {})
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
             self.buttons = data.get("buttons", {})
@@ -98,6 +100,7 @@ class NotificationStore:
             "categories": self.categories,
             "devices": self.devices,
             "actions": self.actions,
+            "proxies": self.proxies,
             "subscriptions": self.subscriptions,
             "active": self.active,
             "buttons": self.buttons,
@@ -125,6 +128,7 @@ class NotificationStore:
             "device": self.devices,
             "notification_profile": self.notification_profiles,
             "action": self.actions,
+            "proxy": self.proxies,
         }[kind]
 
     def upsert(self, kind: str, item: dict[str, Any]) -> dict[str, Any]:
@@ -146,6 +150,7 @@ class NotificationStore:
             "device": self._fill_device,
             "notification_profile": self._fill_notification_profile,
             "action": self._fill_action,
+            "proxy": self._fill_proxy,
         }[kind]
         fill(record, item)
         collection[item_id] = record
@@ -229,10 +234,31 @@ class NotificationStore:
             visible_to=[str(x) for x in item.get("visible_to") or [] if x],
         )
 
+    def _fill_proxy(self, record: dict[str, Any], item: dict[str, Any]) -> None:
+        service = str(item.get("service", "")).strip().removeprefix("notify.")
+        if not re.fullmatch(r"[a-z0-9_]+", service):
+            raise ValueError("service: lower case letters, digits and _ only")
+        if any(p["service"] == service and p["id"] != record["id"] for p in self.proxies.values()):
+            raise ValueError(f"notify.{service} is already a proxy")
+        if any(d["notify_service"] == service for d in self.devices.values()):
+            raise ValueError(f"notify.{service} is used by a device")
+        category_id = item.get("category_id") or None
+        if category_id is not None and category_id not in self.categories:
+            raise ValueError("unknown category")
+        nps = [n for n in item.get("notification_profiles") or [] if n]
+        if unknown := [n for n in nps if n not in self.notification_profiles]:
+            raise ValueError(f"unknown notification profile: {', '.join(unknown)}")
+        record.update(service=service, category_id=category_id, notification_profiles=nps)
+
+    def proxy_services(self) -> set[str]:
+        return {p["service"] for p in self.proxies.values()}
+
     def _fill_device(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         service = str(item.get("notify_service", "")).strip().removeprefix("notify.")
         if not service:
             raise ValueError("notify_service is required")
+        if service in self.proxy_services():
+            raise ValueError("a device cannot send to a proxy")
         profile_id = item.get("profile_id")
         if profile_id not in self.profiles:
             raise ValueError("unknown profile")
@@ -255,6 +281,12 @@ class NotificationStore:
         if kind == "notification_profile":
             for profile in self.profiles.values():
                 profile["notification_profiles"].pop(item_id, None)
+            for proxy in self.proxies.values():
+                proxy["notification_profiles"] = [n for n in proxy["notification_profiles"] if n != item_id]
+        if kind == "category":
+            for proxy in self.proxies.values():
+                if proxy["category_id"] == item_id:
+                    proxy["category_id"] = None
         if kind == "action":  # remove the button from every option layer
             def drop(bag: dict[str, Any], key: str) -> None:
                 if item_id in (bag.get(key) or []):

@@ -109,7 +109,16 @@
     "Action buttons: combine or replace": "Action buttons: combine or replace",
     "Replace: only these buttons, none without any.": "Replace: only these buttons, none without any.",
     "Combine": "Combine",
-    "Replace": "Replace"
+    "Replace": "Replace",
+    "Proxies": "Proxies",
+    "Notify services for other integrations, passed on to a category or an automation": "Notify services for other integrations, passed on to a category or an automation",
+    "only the event": "only the event",
+    "Notify service": "Notify service",
+    "Becomes notify.<name>, e.g. kid1_proxy.": "Becomes notify.<name>, e.g. kid1_proxy.",
+    "Pass on to category": "Pass on to category",
+    "Every call fires the event notification_subscription_proxy with message, title, target and data, as the other integration sent them. Use it in an automation to map them, or pass message and title on to a category.": "Every call fires the event notification_subscription_proxy with message, title, target and data, as the other integration sent them. Use it in an automation to map them, or pass message and title on to a category.",
+    "Proxy": "Proxy",
+    "New proxy": "New proxy"
   },
   "options": {
     "persistent": {

@@ -41,6 +41,7 @@ from .const import (
 )
 from .params import sanitize
 from .profiles import MAX_BUTTONS, build_buttons, build_clear, build_payload, can_clear, can_resend, on_device
+from .proxies import ProxyServices
 from .resolver import effective_params, may_see, resolve_recipients, select_buttons
 from .store import NotificationStore
 
@@ -67,12 +68,14 @@ class NotificationManager:
         self._unsub: list[CALLBACK_TYPE] = []
         self._timers: dict[str, CALLBACK_TYPE] = {}
         self.subentry_ids: dict[str, str] = {}  # SUBENTRY_* -> config subentry id
+        self.proxies = ProxyServices(hass, self)
 
     # ---- lifecycle ---------------------------------------------------------------
 
     async def async_start(self) -> None:
         self.apply_log_level()
         self.store.sync_subscriptions()
+        self.proxies.sync()
         self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_CLEARED, self._handle_cleared))
         self._unsub.append(self.hass.bus.async_listen(EVENT_MOBILE_ACTION, self._handle_action))
         for nid, act in self.store.active.items():
@@ -80,6 +83,7 @@ class NotificationManager:
 
     @callback
     def async_stop(self) -> None:
+        self.proxies.stop()
         for unsub in self._unsub:
             unsub()
         self._unsub.clear()
@@ -103,6 +107,7 @@ class NotificationManager:
     def async_changed(self) -> None:
         """Structure changed (categories, devices, subscriptions): resync and notify entities."""
         self.store.sync_subscriptions()
+        self.proxies.sync()
         async_dispatcher_send(self.hass, SIGNAL_CHANGED)
 
     async def async_delete(self, kind: str, item_id: str) -> None:

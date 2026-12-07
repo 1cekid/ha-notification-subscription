@@ -119,6 +119,7 @@ def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
         "categories": list(store.categories.values()),
         "devices": list(store.devices.values()),
         "actions": list(store.actions.values()),
+        "proxies": list(store.proxies.values()),
         "subscribers": [_subscriber(hass, store, s, person_names) for s in store.subscribers()],
         "subscriptions": [{"key": key, **sub} for key, sub in store.subscriptions.items()],
         "history": list(reversed(store.history[-100:])),
@@ -127,7 +128,7 @@ def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
             "field_hint": "title | message:prefix | data.<name>",
             "persons": [{"id": p["id"], "name": p["name"]} for p in _persons(hass)],
             "suggestions": _suggestions(hass, manager),
-            "notify_services": sorted(hass.services.async_services().get("notify", {})),
+            "notify_services": sorted(set(hass.services.async_services().get("notify", {})) - store.proxy_services()),
         },
     }
 

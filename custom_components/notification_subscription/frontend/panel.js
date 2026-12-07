@@ -13,6 +13,7 @@ const SECTIONS = [
   { page: "actions", icon: "mdi:gesture-tap-button", color: "#00bcd4", title: "Actions", text: "Buttons in notifications and what they do" },
   { page: "profiles", icon: "mdi:tune-variant", color: "#9c27b0", title: "Device profiles", text: "Supported options, target fields and defaults per device type" },
   { page: "nprofiles", icon: "mdi:bell-badge", color: "#f44336", title: "Notification profiles", text: "Option sets like 'Critical', implemented per device profile" },
+  { page: "proxies", icon: "mdi:transit-connection-variant", color: "#3f51b5", title: "Proxies", text: "Notify services for other integrations, passed on to a category or an automation" },
   { page: "history", icon: "mdi:history", color: "#607d8b", title: "History", text: "Sent notifications and their deliveries" },
   { page: "settings", icon: "mdi:cog", color: "#795548", title: "Settings", text: "Logging and history size" },
 ];
@@ -77,7 +78,7 @@ ha-alert{display:block;margin-bottom:16px}
 `;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const LISTS = { category: "subscriptions", profile: "profiles", device: "subscriptions", notification_profile: "nprofiles", action: "actions" };
+const LISTS = { category: "subscriptions", profile: "profiles", device: "subscriptions", notification_profile: "nprofiles", action: "actions", proxy: "proxies" };
 const NONE = "_none"; // select value for "nothing chosen" (ha-select cannot show an empty value with a label)
 const GROUP_NAMES = {
   content: "Content", actions: "Actions", delivery: "Delivery", behaviour: "Behaviour", appearance: "Appearance",
@@ -278,6 +279,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
         persons: () => this.pagePerson(id),
         profiles: () => (id ? this.pageProfile(id) : this.pageProfiles()),
         nprofiles: () => (id ? this.pageNotificationProfile(id) : this.pageNotificationProfiles()),
+        proxies: () => (id ? this.pageProxy(id) : this.pageProxies()),
         history: () => this.pageHistory(),
         settings: () => this.pageSettings(),
       }[page] || (() => this.pageOverview());
@@ -429,6 +431,34 @@ class NotificationSubscriptionPanel extends HTMLElement {
       <div class="form">${this.selector({ action: {} }, a.ha_action, 'data-field="ha_action"')}</div></ha-card>`}`;
     return this.page(id === "new" ? this.t("New action") : a.name, body,
       { back: "actions", actions: this.editorActions("action", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="action"') });
+  }
+
+  pageProxies() {
+    const rows = this.s.proxies.map((p) => this.listRow({
+      icon: "mdi:transit-connection-variant",
+      primary: p.name,
+      secondary: `notify.${p.service} → ${p.category_id ? this.byId("categories", p.category_id)?.name || p.category_id : this.t("only the event")}`,
+      path: `proxies/${p.id}`,
+    })).join("");
+    return this.page(this.t("Proxies"), `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`,
+      { back: "", fab: this.fab("Add", "mdi:plus", 'data-act="nav" data-path="proxies/new"') });
+  }
+
+  pageProxy(id) {
+    const p = this.draft(() => (id === "new"
+      ? { name: "", service: "", category_id: NONE, notification_profiles: [] }
+      : { ...this.byId("proxies", id), category_id: this.byId("proxies", id).category_id || NONE }));
+    const schema = [
+      { name: "name", label: "Name", required: true, selector: { text: {} } },
+      { name: "service", label: "Notify service", required: true, helper: "Becomes notify.<name>, e.g. kid1_proxy.", selector: { text: { prefix: "notify." } } },
+      { name: "category_id", label: "Pass on to category", required: true, selector: { select: { mode: "dropdown", options: [{ value: NONE, label: this.t("only the event") }, ...this.s.categories.map((c) => ({ value: c.id, label: c.name }))] } } },
+      ...(p.category_id !== NONE ? [{ name: "notification_profiles", label: "Notification profiles", helper: "In this order; later ones win.", selector: this.npSelector() }] : []),
+    ];
+    const help = this._help.has("proxy") ? `<div class="intro" style="margin:0 16px 8px">${esc(this.t("Every call fires the event notification_subscription_proxy with message, title, target and data, as the other integration sent them. Use it in an automation to map them, or pass message and title on to a category."))}</div>` : "";
+    const body = `<ha-card><div class="opt-head" style="padding:0 4px 0 16px"><span class="name">${this.t("Proxy")}</span>${this.helpButton("proxy")}</div>${help}
+      <div class="form">${this.form(schema, p, 'data-form="main"')}</div></ha-card>`;
+    return this.page(id === "new" ? this.t("New proxy") : p.name, body,
+      { back: "proxies", actions: this.editorActions("proxy", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="proxy"') });
   }
 
   /** Picture of a subscriber; persons without picture get their initials, standalone devices their icon. */
@@ -644,7 +674,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const value = ev.detail?.value;
     const d = el.dataset || {};
     if (d.form === "main") {
-      const typeChanged = "type" in value && value.type !== this._draft.type;
+      const typeChanged = ["type", "category_id"].some((k) => k in value && value[k] !== this._draft[k]); // fields depend on them
       Object.assign(this._draft, value);
       el.data = { ...this._draft }; // controlled element: keep it on the new value when hass updates
       if (typeChanged) this._render();
@@ -726,6 +756,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const item = clone(this._draft);
     if (id !== "new") item.id = id;
     if (item.person_id === NONE) item.person_id = null;
+    if (item.category_id === NONE) item.category_id = null;
     try {
       await this.ws("upsert", { kind, item });
       this._draft = null;

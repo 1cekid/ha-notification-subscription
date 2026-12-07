@@ -109,7 +109,16 @@
     "Action buttons: combine or replace": "Aktions-Buttons: kombinieren oder ersetzen",
     "Replace: only these buttons, none without any.": "Ersetzen: nur diese Buttons, ohne Auswahl gar keine.",
     "Combine": "Kombinieren",
-    "Replace": "Ersetzen"
+    "Replace": "Ersetzen",
+    "Proxies": "Proxys",
+    "Notify services for other integrations, passed on to a category or an automation": "Notify-Dienste für andere Integrationen, weitergeleitet an eine Kategorie oder Automation",
+    "only the event": "nur das Event",
+    "Notify service": "Notify-Dienst",
+    "Becomes notify.<name>, e.g. kid1_proxy.": "Wird zu notify.<name>, z. B. kind1_proxy.",
+    "Pass on to category": "Weiterleiten an Kategorie",
+    "Every call fires the event notification_subscription_proxy with message, title, target and data, as the other integration sent them. Use it in an automation to map them, or pass message and title on to a category.": "Jeder Aufruf löst das Event notification_subscription_proxy mit message, title, target und data aus, so wie die andere Integration sie geschickt hat. Nutze es in einer Automation zum Umschlüsseln, oder leite Nachricht und Titel an eine Kategorie weiter.",
+    "Proxy": "Proxy",
+    "New proxy": "Neuer Proxy"
   },
   "options": {
     "persistent": {

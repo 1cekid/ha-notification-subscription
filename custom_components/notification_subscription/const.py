@@ -15,6 +15,7 @@ SIGNAL_NOTIFICATION = f"{DOMAIN}_notification"
 
 # Fired by the Android companion app when the user swipes a notification away.
 EVENT_MOBILE_CLEARED = "mobile_app_notification_cleared"
+EVENT_PROXY = f"{DOMAIN}_proxy"  # a proxy notify service was called
 
 SUBSCRIBER_PERSON = "person"
 SUBSCRIBER_DEVICE = "device"

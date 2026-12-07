@@ -9,6 +9,7 @@
 | Notification profile | `notification_profiles`: name, icon. The values live in the device profiles; the panel edits them on the notification profile (`implementations` on upsert) |
 | Category | `categories`: name, icon, overrides |
 | Action | `actions`: name (button text), `type` (`event`, `uri`, `reply`), `uri`, `clear` (everywhere afterwards), `ha_action` (script sequence), `visible_to` (person entity ids / standalone device ids; empty = everyone) |
+| Proxy | `proxies`: name, notify service (`notify.<service>`, registered by `proxies.py`; no device may send to it), optional category and notification profiles to pass message and title on to. Every call fires `notification_subscription_proxy` with what came in |
 | Sent button | `buttons`: token → message, device, action, category, tag (limited; dropped when the message is cleared) |
 | Subscription | `subscriptions`: exactly one row per category × subscriber (creates the switch) |
 | Override layers | device profile default < category overrides < notification profiles (device profile's implementations, in the call's order) < call options. None per device |

@@ -61,7 +61,10 @@ ha-expansion-panel .opt:first-child{border-top:none}
 :host([narrow]) .opt-body{grid-template-columns:1fr}
 .opt-value{padding:0 12px 8px 0}
 .add{padding:8px 16px 16px}
-.matrix{overflow:auto}
+.matrix{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.matrix table{width:auto;min-width:100%}
+.matrix td:first-child{min-width:7em;max-width:12em}
+.matrix th:not(:first-child),.matrix td:not(:first-child){min-width:48px}
 .matrix-actions{display:flex;justify-content:space-between;gap:8px;padding:8px 8px 12px}
 .matrix .cat{display:inline-flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;color:var(--primary-color)}
 .matrix th .avatar{cursor:pointer}

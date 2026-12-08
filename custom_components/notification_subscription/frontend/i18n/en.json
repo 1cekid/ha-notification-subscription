@@ -115,9 +115,9 @@
     "Becomes notify.<name>, e.g. kid1_proxy.": "Becomes notify.<name>, e.g. kid1_proxy.",
     "Proxy": "Proxy",
     "New proxy": "New proxy",
-    "Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send.": "Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send.",
     "Runs when the proxy is called. Variables: message, title, target, data, extra, proxy, name, service.": "Runs when the proxy is called. Variables: message, title, target, data, extra, proxy, name, service.",
-    "Notify services for other integrations, passed on to a Home Assistant action": "Notify services for other integrations, passed on to a Home Assistant action"
+    "Notify services for other integrations, passed on to a Home Assistant action": "Notify services for other integrations, passed on to a Home Assistant action",
+    "Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send, or hand them to a script made from the blueprint “Notification proxy”.": "Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send, or hand them to a script made from the blueprint “Notification proxy”."
   },
   "options": {
     "persistent": {

@@ -751,8 +751,15 @@ async def test_proxy_notify_service_fires_event_and_runs_the_action(hass, setup)
     assert events == [{"proxy": "kid_1", "name": "Kid 1", "service": "notify.kid1_proxy", "target": None, **sent}]
     assert not phone  # only the event
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "script", {"script": {"map_kid": {"use_blueprint": {
+        "path": f"{DOMAIN}/notification_proxy.yaml",
+        "input": {"actions": [{"action": "notification_subscription.send", "data": {
+            "category": "door", "message": "{{ message }}", "title": "{{ title }}", "tag": "{{ data.tag }}"}}]},
+    }}}})
     store.upsert("proxy", {"id": "kid_1", "name": "Kid 1", "service": "kid1_proxy", "ha_action": [
-        {"action": "notification_subscription.send", "data": {"category": "door", "message": "{{ message }}", "title": "{{ title }}", "tag": "{{ data.tag }}"}},
+        {"action": "script.map_kid", "data": {"message": "{{ message }}", "title": "{{ title }}", "data": "{{ data }}"}},
         {"action": "test.ran", "data": {"tag": "{{ data.tag }}"}}]})
     await hass.services.async_call("notify", "kid1_proxy", sent, blocking=True)
     assert phone[-1].data["message"] == "Chore" and phone[-1].data["title"] == "TaskMate"

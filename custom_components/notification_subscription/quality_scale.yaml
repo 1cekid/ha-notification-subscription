@@ -1,0 +1,94 @@
+rules:
+  # Bronze
+  action-setup: done
+  appropriate-polling:
+    status: exempt
+    comment: Nothing is polled; entities are updated when something happens.
+  brands: done
+  common-modules: done
+  config-flow: done
+  config-flow-test-coverage: done
+  dependency-transparency: done
+  docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
+  docs-high-level-description: done
+  docs-installation-instructions: done
+  docs-removal-instructions: done
+  docs-triggers: done
+  entity-event-setup: done
+  entity-unique-id: done
+  has-entity-name: done
+  runtime-data: done
+  test-before-configure:
+    status: exempt
+    comment: No connection or credentials to test.
+  test-before-setup:
+    status: exempt
+    comment: No connection or credentials to test.
+  unique-config-entry: done
+
+  # Silver
+  action-exceptions: done
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: exempt
+    comment: No options flow; everything is configured in the admin panel, described in the README.
+  docs-installation-parameters:
+    status: exempt
+    comment: Setup asks for nothing.
+  entity-unavailable:
+    status: exempt
+    comment: Local data only; entities cannot become unavailable.
+  integration-owner: done
+  log-when-unavailable:
+    status: exempt
+    comment: No connection that could become unavailable; failed deliveries are logged and kept in the history.
+  parallel-updates: done
+  reauthentication-flow:
+    status: exempt
+    comment: No credentials.
+  test-coverage: done
+
+  # Gold
+  devices: done
+  diagnostics: done
+  discovery:
+    status: exempt
+    comment: A service integration; there is nothing to discover.
+  discovery-update-info:
+    status: exempt
+    comment: A service integration; there is nothing to discover.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices: done
+  entity-category: done
+  entity-device-class: done
+  entity-disabled-by-default:
+    status: exempt
+    comment: Every entity is meant to be used.
+  entity-translations: done
+  exception-translations: done
+  icon-translations: done
+  reconfiguration-flow:
+    status: exempt
+    comment: Setup asks for nothing.
+  repair-issues:
+    status: exempt
+    comment: Problems show per delivery in the history and in the log; nothing needs a repair flow.
+  stale-devices: done
+
+  # Platinum
+  async-dependency:
+    status: exempt
+    comment: No dependencies.
+  inject-websession:
+    status: exempt
+    comment: No HTTP requests.
+  strict-typing: todo

@@ -111,14 +111,14 @@
     "Combine": "Combine",
     "Replace": "Replace",
     "Proxies": "Proxies",
-    "Notify services for other integrations, passed on to a category or an automation": "Notify services for other integrations, passed on to a category or an automation",
-    "only the event": "only the event",
     "Notify service": "Notify service",
     "Becomes notify.<name>, e.g. kid1_proxy.": "Becomes notify.<name>, e.g. kid1_proxy.",
-    "Pass on to category": "Pass on to category",
-    "Every call fires the event notification_subscription_proxy with message, title, target and data, as the other integration sent them. Use it in an automation to map them, or pass message and title on to a category.": "Every call fires the event notification_subscription_proxy with message, title, target and data, as the other integration sent them. Use it in an automation to map them, or pass message and title on to a category.",
     "Proxy": "Proxy",
-    "New proxy": "New proxy"
+    "New proxy": "New proxy",
+    "Notify services for other integrations, passed on to a script": "Notify services for other integrations, passed on to a script",
+    "Gets everything that was sent. Create it from the blueprint “Notification proxy”.": "Gets everything that was sent. Create it from the blueprint “Notification proxy”.",
+    "Every call fires the event notification_subscription_proxy and runs the script and the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send.": "Every call fires the event notification_subscription_proxy and runs the script and the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send.",
+    "Runs after the script. Variables: message, title, target, data, extra, proxy, name, service.": "Runs after the script. Variables: message, title, target, data, extra, proxy, name, service."
   },
   "options": {
     "persistent": {

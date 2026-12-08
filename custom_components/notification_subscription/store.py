@@ -75,6 +75,11 @@ class NotificationStore:
             self.devices = data.get("devices", {})
             self.actions = data.get("actions", {})
             self.proxies = data.get("proxies", {})
+            for proxy in self.proxies.values():  # 0.5 passed messages on to a category instead
+                proxy.pop("category_id", None)
+                proxy.pop("notification_profiles", None)
+                proxy.setdefault("script", None)
+                proxy.setdefault("ha_action", None)
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
             self.buttons = data.get("buttons", {})
@@ -215,15 +220,7 @@ class NotificationStore:
         uri = str(item.get("uri") or "").strip()
         if action_type == "uri" and not uri:
             raise ValueError("uri is required")
-        ha_action = item.get("ha_action") or None
-        if ha_action is not None:
-            try:
-                cv.SCRIPT_SCHEMA(ha_action)
-            except vol.Invalid as err:
-                raise ValueError(f"invalid action: {err}") from err
-        script = str(item.get("script") or "").strip() or None
-        if script is not None and not re.fullmatch(r"script\.[a-z0-9_]+", script):
-            raise ValueError("script must be a script entity (script.<name>)")
+        script, ha_action = self._script_targets(item)
         is_uri = action_type == "uri"  # the app opens the URL itself and reports nothing back
         record.update(
             type=action_type,
@@ -242,13 +239,22 @@ class NotificationStore:
             raise ValueError(f"notify.{service} is already a proxy")
         if any(d["notify_service"] == service for d in self.devices.values()):
             raise ValueError(f"notify.{service} is used by a device")
-        category_id = item.get("category_id") or None
-        if category_id is not None and category_id not in self.categories:
-            raise ValueError("unknown category")
-        nps = [n for n in item.get("notification_profiles") or [] if n]
-        if unknown := [n for n in nps if n not in self.notification_profiles]:
-            raise ValueError(f"unknown notification profile: {', '.join(unknown)}")
-        record.update(service=service, category_id=category_id, notification_profiles=nps)
+        script, ha_action = self._script_targets(item)
+        record.update(service=service, script=script, ha_action=ha_action)
+
+    @staticmethod
+    def _script_targets(item: dict[str, Any]) -> tuple[str | None, list | None]:
+        """A script entity and/or a Home Assistant action to run (actions, proxies)."""
+        ha_action = item.get("ha_action") or None
+        if ha_action is not None:
+            try:
+                cv.SCRIPT_SCHEMA(ha_action)
+            except vol.Invalid as err:
+                raise ValueError(f"invalid action: {err}") from err
+        script = str(item.get("script") or "").strip() or None
+        if script is not None and not re.fullmatch(r"script\.[a-z0-9_]+", script):
+            raise ValueError("script must be a script entity (script.<name>)")
+        return script, ha_action
 
     def proxy_services(self) -> set[str]:
         return {p["service"] for p in self.proxies.values()}
@@ -281,12 +287,6 @@ class NotificationStore:
         if kind == "notification_profile":
             for profile in self.profiles.values():
                 profile["notification_profiles"].pop(item_id, None)
-            for proxy in self.proxies.values():
-                proxy["notification_profiles"] = [n for n in proxy["notification_profiles"] if n != item_id]
-        if kind == "category":
-            for proxy in self.proxies.values():
-                if proxy["category_id"] == item_id:
-                    proxy["category_id"] = None
         if kind == "action":  # remove the button from every option layer
             def drop(bag: dict[str, Any], key: str) -> None:
                 if item_id in (bag.get(key) or []):

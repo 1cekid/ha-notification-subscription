@@ -738,16 +738,9 @@ async def test_panel_test_message_can_replace_the_action_buttons(hass, hass_ws_c
     assert "actions" not in phone[-1].data["data"]
 
 
-async def test_proxy_notify_service_fires_event_and_runs_the_script(hass, setup):
-    from homeassistant.setup import async_setup_component
-
+async def test_proxy_notify_service_fires_event_and_runs_the_action(hass, setup):
     manager, phone, _ = setup
     store = manager.store
-    assert await async_setup_component(hass, "script", {"script": {"map_kid": {"use_blueprint": {
-        "path": f"{DOMAIN}/notification_proxy.yaml",
-        "input": {"actions": [{"action": "notification_subscription.send", "data": {
-            "category": "door", "message": "{{ message }}", "title": "{{ title }}", "tag": "{{ data.tag }}"}}]},
-    }}}})
     events, ran = [], async_mock_service(hass, "test", "ran")
     hass.bus.async_listen(f"{DOMAIN}_proxy", lambda ev: events.append(ev.data))
     store.upsert("proxy", {"name": "Kid 1", "service": "notify.kid1_proxy"})
@@ -758,8 +751,9 @@ async def test_proxy_notify_service_fires_event_and_runs_the_script(hass, setup)
     assert events == [{"proxy": "kid_1", "name": "Kid 1", "service": "notify.kid1_proxy", "target": None, **sent}]
     assert not phone  # only the event
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
-    store.upsert("proxy", {"id": "kid_1", "name": "Kid 1", "service": "kid1_proxy", "script": "script.map_kid",
-                           "ha_action": [{"action": "test.ran", "data": {"tag": "{{ data.tag }}"}}]})
+    store.upsert("proxy", {"id": "kid_1", "name": "Kid 1", "service": "kid1_proxy", "ha_action": [
+        {"action": "notification_subscription.send", "data": {"category": "door", "message": "{{ message }}", "title": "{{ title }}", "tag": "{{ data.tag }}"}},
+        {"action": "test.ran", "data": {"tag": "{{ data.tag }}"}}]})
     await hass.services.async_call("notify", "kid1_proxy", sent, blocking=True)
     assert phone[-1].data["message"] == "Chore" and phone[-1].data["title"] == "TaskMate"
     assert phone[-1].data["data"]["tag"] == "x" and ran[-1].data == {"tag": "x"}

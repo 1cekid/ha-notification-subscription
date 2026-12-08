@@ -1,7 +1,7 @@
 """Proxy notify services: other integrations send to notify.<name>; we pass it on.
 
-Every call fires EVENT_PROXY with everything that came in (message, title, target, data) and calls
-the proxy's script and Home Assistant action with the same values, so they can map it.
+Every call fires EVENT_PROXY with everything that came in (message, title, target, data) and runs
+the proxy's Home Assistant action with the same values, so they can map it.
 """
 
 from __future__ import annotations
@@ -81,5 +81,5 @@ class ProxyServices:
         try:
             await self.manager.async_run_script(proxy, variables, call.context)
         except (vol.Invalid, HomeAssistantError) as err:
-            _LOGGER.error("Proxy notify.%s: script failed: %s", call.service, err)
+            _LOGGER.error("Proxy notify.%s: action failed: %s", call.service, err)
             raise HomeAssistantError(f"notify.{call.service}: {err}") from err

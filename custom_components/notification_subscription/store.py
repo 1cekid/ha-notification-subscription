@@ -78,7 +78,6 @@ class NotificationStore:
             for proxy in self.proxies.values():  # 0.5 passed messages on to a category instead
                 proxy.pop("category_id", None)
                 proxy.pop("notification_profiles", None)
-                proxy.setdefault("script", None)
                 proxy.setdefault("ha_action", None)
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
@@ -239,8 +238,8 @@ class NotificationStore:
             raise ValueError(f"notify.{service} is already a proxy")
         if any(d["notify_service"] == service for d in self.devices.values()):
             raise ValueError(f"notify.{service} is used by a device")
-        script, ha_action = self._script_targets(item)
-        record.update(service=service, script=script, ha_action=ha_action)
+        _, ha_action = self._script_targets({"ha_action": item.get("ha_action")})
+        record.update(service=service, ha_action=ha_action)
 
     @staticmethod
     def _script_targets(item: dict[str, Any]) -> tuple[str | None, list | None]:

@@ -115,10 +115,9 @@
     "Becomes notify.<name>, e.g. kid1_proxy.": "Wird zu notify.<name>, z. B. kind1_proxy.",
     "Proxy": "Proxy",
     "New proxy": "Neuer Proxy",
-    "Notify services for other integrations, passed on to a script": "Notify-Dienste für andere Integrationen, weitergereicht an ein Skript",
-    "Gets everything that was sent. Create it from the blueprint “Notification proxy”.": "Bekommt alles, was geschickt wurde. Lege es aus dem Blueprint „Notification proxy“ an.",
-    "Every call fires the event notification_subscription_proxy and runs the script and the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send.": "Jeder Aufruf löst das Event notification_subscription_proxy aus und führt Skript und Home-Assistant-Aktion mit message, title, target und data aus, so wie die andere Integration sie geschickt hat. Dort schlüsselst du sie um, z. B. mit notification_subscription.send.",
-    "Runs after the script. Variables: message, title, target, data, extra, proxy, name, service.": "Läuft nach dem Skript. Variablen: message, title, target, data, extra, proxy, name, service."
+    "Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send.": "Jeder Aufruf löst das Event notification_subscription_proxy aus und führt die Home-Assistant-Aktion mit message, title, target und data aus, so wie die andere Integration sie geschickt hat. Dort schlüsselst du sie um, z. B. mit notification_subscription.send.",
+    "Runs when the proxy is called. Variables: message, title, target, data, extra, proxy, name, service.": "Läuft, wenn der Proxy aufgerufen wird. Variablen: message, title, target, data, extra, proxy, name, service.",
+    "Notify services for other integrations, passed on to a Home Assistant action": "Notify-Dienste für andere Integrationen, weitergereicht an eine Home-Assistant-Aktion"
   },
   "options": {
     "persistent": {

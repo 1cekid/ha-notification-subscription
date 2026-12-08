@@ -13,7 +13,7 @@ const SECTIONS = [
   { page: "actions", icon: "mdi:gesture-tap-button", color: "#00bcd4", title: "Actions", text: "Buttons in notifications and what they do" },
   { page: "profiles", icon: "mdi:tune-variant", color: "#9c27b0", title: "Device profiles", text: "Supported options, target fields and defaults per device type" },
   { page: "nprofiles", icon: "mdi:bell-badge", color: "#f44336", title: "Notification profiles", text: "Option sets like 'Critical', implemented per device profile" },
-  { page: "proxies", icon: "mdi:transit-connection-variant", color: "#3f51b5", title: "Proxies", text: "Notify services for other integrations, passed on to a script" },
+  { page: "proxies", icon: "mdi:transit-connection-variant", color: "#3f51b5", title: "Proxies", text: "Notify services for other integrations, passed on to a Home Assistant action" },
   { page: "history", icon: "mdi:history", color: "#607d8b", title: "History", text: "Sent notifications and their deliveries" },
   { page: "settings", icon: "mdi:cog", color: "#795548", title: "Settings", text: "Logging and history size" },
 ];
@@ -437,7 +437,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const rows = this.s.proxies.map((p) => this.listRow({
       icon: "mdi:transit-connection-variant",
       primary: p.name,
-      secondary: `notify.${p.service}${p.script ? ` → ${p.script}` : ""}`,
+      secondary: `notify.${p.service}`,
       path: `proxies/${p.id}`,
     })).join("");
     return this.page(this.t("Proxies"), `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`,
@@ -447,18 +447,17 @@ class NotificationSubscriptionPanel extends HTMLElement {
   pageProxy(id) {
     const p = this.draft(() => {
       const x = id === "new" ? { name: "", service: "" } : this.byId("proxies", id);
-      return { ...x, script: x.script || "", ha_action: x.ha_action || [] };
+      return { ...x, ha_action: x.ha_action || [] };
     });
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "service", label: "Notify service", required: true, helper: "Becomes notify.<name>, e.g. kid1_proxy.", selector: { text: { prefix: "notify." } } },
-      { name: "script", label: "Script", helper: "Gets everything that was sent. Create it from the blueprint “Notification proxy”.", selector: { entity: { domain: "script" } } },
     ];
-    const help = this._help.has("proxy") ? `<div class="intro" style="margin:0 16px 8px">${esc(this.t("Every call fires the event notification_subscription_proxy and runs the script and the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send."))}</div>` : "";
+    const help = this._help.has("proxy") ? `<div class="intro" style="margin:0 16px 8px">${esc(this.t("Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send."))}</div>` : "";
     const body = `<ha-card><div class="opt-head" style="padding:0 4px 0 16px"><span class="name">${this.t("Proxy")}</span>${this.helpButton("proxy")}</div>${help}
       <div class="form">${this.form(schema, p, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="opt-head" style="padding:0 4px 0 16px"><span class="name">${this.t("Home Assistant action")}</span>${this.helpButton("proxy_action")}</div>
-      ${this._help.has("proxy_action") ? `<div class="intro" style="margin:0 16px 8px">${esc(this.t("Runs after the script. Variables: message, title, target, data, extra, proxy, name, service."))}</div>` : ""}
+      ${this._help.has("proxy_action") ? `<div class="intro" style="margin:0 16px 8px">${esc(this.t("Runs when the proxy is called. Variables: message, title, target, data, extra, proxy, name, service."))}</div>` : ""}
       <div class="form">${this.selector({ action: {} }, p.ha_action, 'data-field="ha_action"')}</div></ha-card>`;
     return this.page(id === "new" ? this.t("New proxy") : p.name, body,
       { back: "proxies", actions: this.editorActions("proxy", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="proxy"') });

@@ -706,16 +706,17 @@ async def test_script_from_the_blueprint_gets_the_values_of_the_notification(has
     }}}})
     fired = []
     hass.bus.async_listen("delegated", lambda ev: fired.append(ev.data))
-    with pytest.raises(ValueError, match="script"):
-        manager.store.upsert("action", {"name": "Bad", "script": "light.kitchen"})
     manager.store.devices[next(iter(manager.store.devices))]["ha_device_id"] = _app_device(hass, "app-pixel")
-    action_id = manager.store.upsert("action", {"name": "Delegate", "type": "reply", "script": "script.delegate"})["id"]
+    action_id = manager.store.upsert("action", {"name": "Delegate to the kids", "title": "Delegate", "type": "reply", "ha_action": [
+        {"action": "script.delegate", "data": {"message": "{{ message }}", "person": "{{ person }}", "reply_text": "{{ reply_text }}"}}]})["id"]
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Laundry {{ done }}", "actions": [action_id]}, blocking=True)
-    key = phone[-1].data["data"]["actions"][0]["action"]
+    button = phone[-1].data["data"]["actions"][0]
+    assert button["title"] == "Delegate"  # the button text, not the name
+    key = button["action"]
     hass.bus.async_fire("mobile_app_notification_action", {"action": key, "reply_text": "ok", "device_id": "app-pixel"})
     await hass.async_block_till_done()
-    assert fired == [{"m": "Laundry {{ done }}", "p": "person.anna", "r": "ok"}]  # the message is not rendered as a template
+    assert fired == [{"m": "Laundry {{ done }}", "p": "person.anna", "r": "ok"}]  # the message is not rendered twice
     assert manager.store.history[-1]["taps"][0]["status"] == "ok"
 
 

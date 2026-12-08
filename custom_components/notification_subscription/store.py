@@ -74,6 +74,8 @@ class NotificationStore:
                 cat["overrides"] = sanitize(cat.get("overrides"))  # options removed from the catalog
             self.devices = data.get("devices", {})
             self.actions = data.get("actions", {})
+            for action in self.actions.values():
+                action.pop("script", None)  # interim builds; use the Home Assistant action
             self.proxies = data.get("proxies", {})
             for proxy in self.proxies.values():  # 0.5 passed messages on to a category instead
                 proxy.pop("category_id", None)
@@ -219,13 +221,13 @@ class NotificationStore:
         uri = str(item.get("uri") or "").strip()
         if action_type == "uri" and not uri:
             raise ValueError("uri is required")
-        script, ha_action = self._script_targets(item)
+        ha_action = self._ha_action(item)
         is_uri = action_type == "uri"  # the app opens the URL itself and reports nothing back
         record.update(
             type=action_type,
             uri=uri if is_uri else None,
             clear=bool(item.get("clear")) and not is_uri,
-            script=None if is_uri else script,
+            title=str(item.get("title") or "").strip() or None,
             ha_action=None if is_uri else ha_action,
             visible_to=[str(x) for x in item.get("visible_to") or [] if x],
         )
@@ -238,22 +240,19 @@ class NotificationStore:
             raise ValueError(f"notify.{service} is already a proxy")
         if any(d["notify_service"] == service for d in self.devices.values()):
             raise ValueError(f"notify.{service} is used by a device")
-        _, ha_action = self._script_targets({"ha_action": item.get("ha_action")})
+        ha_action = self._ha_action(item)
         record.update(service=service, ha_action=ha_action)
 
     @staticmethod
-    def _script_targets(item: dict[str, Any]) -> tuple[str | None, list | None]:
-        """A script entity and/or a Home Assistant action to run (actions, proxies)."""
+    def _ha_action(item: dict[str, Any]) -> list | None:
+        """The Home Assistant action to run (actions, proxies)."""
         ha_action = item.get("ha_action") or None
         if ha_action is not None:
             try:
                 cv.SCRIPT_SCHEMA(ha_action)
             except vol.Invalid as err:
                 raise ValueError(f"invalid action: {err}") from err
-        script = str(item.get("script") or "").strip() or None
-        if script is not None and not re.fullmatch(r"script\.[a-z0-9_]+", script):
-            raise ValueError("script must be a script entity (script.<name>)")
-        return script, ha_action
+        return ha_action
 
     def proxy_services(self) -> set[str]:
         return {p["service"] for p in self.proxies.values()}

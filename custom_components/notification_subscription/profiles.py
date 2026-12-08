@@ -186,11 +186,11 @@ def build_buttons(buttons: list[tuple[str, dict[str, Any]]]) -> list[dict[str, A
     result = []
     for key, action in buttons:
         if action["type"] == "uri":
-            result.append({"action": "URI", "title": action["name"], "uri": action["uri"]})
+            result.append({"action": "URI", "title": action.get("title") or action["name"], "uri": action["uri"]})
         elif action["type"] == "reply":
-            result.append({"action": key, "title": action["name"], "behavior": "textInput"})
+            result.append({"action": key, "title": action.get("title") or action["name"], "behavior": "textInput"})
         else:
-            result.append({"action": key, "title": action["name"]})
+            result.append({"action": key, "title": action.get("title") or action["name"]})
     return result
 
 

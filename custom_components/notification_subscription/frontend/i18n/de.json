@@ -102,9 +102,6 @@
     "Categories, persons and devices: who receives what": "Kategorien, Personen und Geräte: wer was erhält",
     "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices. Tap a category, person or device to edit it.": "Personen oder eigenständige Geräte für Kategorien abonnieren. Personen erhalten jede Nachricht auf allen aktiven Geräten. Zum Bearbeiten auf Kategorie, Person oder Gerät tippen.",
     "Add device": "Gerät hinzufügen",
-    "Script": "Skript",
-    "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.": "Läuft nach dem Tippen auf den Button (nach dem Skript). Variablen: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.",
-    "Gets every value of the notification. Create it from the blueprint “Notification action”.": "Bekommt alle Werte der Benachrichtigung. Lege es aus dem Blueprint „Notification action“ an.",
     "Action buttons": "Aktions-Buttons",
     "Action buttons: combine or replace": "Aktions-Buttons: kombinieren oder ersetzen",
     "Replace: only these buttons, none without any.": "Ersetzen: nur diese Buttons, ohne Auswahl gar keine.",
@@ -117,7 +114,9 @@
     "New proxy": "Neuer Proxy",
     "Runs when the proxy is called. Variables: message, title, target, data, extra, proxy, name, service.": "Läuft, wenn der Proxy aufgerufen wird. Variablen: message, title, target, data, extra, proxy, name, service.",
     "Notify services for other integrations, passed on to a Home Assistant action": "Notify-Dienste für andere Integrationen, weitergereicht an eine Home-Assistant-Aktion",
-    "Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send, or hand them to a script made from the blueprint “Notification proxy”.": "Jeder Aufruf löst das Event notification_subscription_proxy aus und führt die Home-Assistant-Aktion mit message, title, target und data aus, so wie die andere Integration sie geschickt hat. Dort schlüsselst du sie um, z. B. mit notification_subscription.send, oder übergibst sie an ein Skript aus dem Blueprint „Notification proxy“."
+    "Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send, or hand them to a script made from the blueprint “Notification proxy”.": "Jeder Aufruf löst das Event notification_subscription_proxy aus und führt die Home-Assistant-Aktion mit message, title, target und data aus, so wie die andere Integration sie geschickt hat. Dort schlüsselst du sie um, z. B. mit notification_subscription.send, oder übergibst sie an ein Skript aus dem Blueprint „Notification proxy“.",
+    "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title. A script made from the blueprint “Notification action” takes them as fields.": "Läuft nach dem Tippen auf den Button. Variablen: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title. Ein Skript aus dem Blueprint „Notification action“ nimmt sie als Felder.",
+    "Shown in the notification. Empty = the name.": "Wird in der Benachrichtigung angezeigt. Leer = der Name."
   },
   "options": {
     "persistent": {

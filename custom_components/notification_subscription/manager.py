@@ -510,7 +510,7 @@ class NotificationManager:
         async_dispatcher_send(
             self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_ACTION, "category_id": button["category_id"], **variables}
         )
-        if action.get("script") or action.get("ha_action"):
+        if action.get("ha_action"):
             tap["status"] = STATUS_RUNNING
             self.hass.async_create_task(
                 self._async_run_action(action, variables, event.context, tap), f"{DOMAIN} action {action['id']}"
@@ -525,7 +525,7 @@ class NotificationManager:
         self, action: dict[str, Any], variables: dict[str, Any], context: Any, tap: dict[str, Any]
     ) -> None:
         try:
-            await self.async_run_script(action, variables, context)
+            await self.async_run_ha_action(action, variables, context)
         except (vol.Invalid, HomeAssistantError) as err:
             self._log("error", "Action '%s' failed: %s", action["name"], err)
             tap.update(status=STATUS_FAILED, detail=str(err))
@@ -533,13 +533,8 @@ class NotificationManager:
             tap["status"] = STATUS_OK
         self.store.schedule_history_save()
 
-    async def async_run_script(self, item: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
-        """Call the item's script with every value, then run its Home Assistant action (actions, proxies)."""
-        if script_id := item.get("script"):
-            # Every value goes to the script; it uses those it has fields for (see the blueprints).
-            await self.hass.services.async_call(
-                "script", script_id.removeprefix("script."), variables, blocking=True, context=context
-            )
+    async def async_run_ha_action(self, item: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
+        """Run the item's Home Assistant action with the given variables (actions, proxies)."""
         if item.get("ha_action"):
             sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(item["ha_action"]))
             script = Script(

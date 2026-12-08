@@ -173,16 +173,20 @@ async def test_notification_profile_makes_messages_persistent(hass, setup):
 
 
 async def test_migrates_stored_data(hass, hass_storage):
-    hass_storage["notification_subscription"] = {"version": 4, "key": "notification_subscription", "data": {
-        "profiles": {"lg_tv": {**seed_profiles()["lg_tv"], "name": "LG TV"}},
+    lg = seed_profiles()["lg_tv"]
+    lg["options"]["title"]["field"] = "message:prefix"
+    for key in ("title_template", "message_template"):
+        lg.pop(key)
+    hass_storage["notification_subscription"] = {"version": 7, "key": "notification_subscription", "data": {
+        "profiles": {"lg_tv": lg},
     }}
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     store = get_manager(hass).store
-    assert store.profiles["lg_tv"]["name"] == "Basic"
+    assert store.profiles["lg_tv"]["message_template"] == "{% if title %}{{ title }}: {% endif %}{{ message }}"
     await store.async_flush()
-    assert hass_storage[DOMAIN]["version"] == 7  # migrated once, stored as the current version
+    assert hass_storage[DOMAIN]["version"] == 8  # migrated once, stored as the current version
 
 
 async def test_send_action_offers_notification_profiles(hass, setup):
@@ -546,11 +550,8 @@ async def test_action_crud_and_validation(hass, setup):
     with pytest.raises(ValueError, match="type"):
         store.upsert("action", {"name": "Odd", "type": "sms"})
     store.upsert("notification_profile", {"id": "critical", "name": "Critical", "implementations": {"android": {"actions": ["open_door"]}}})
-    store.profiles["android"]["options"]["actions"]["default"] = ["open_door"]
-    store.categories["door"]["overrides"]["actions"] = ["open_door"]
     store.delete("action", "open_door")
     assert "actions" not in store.profiles["android"]["notification_profiles"]["critical"]
-    assert not store.profiles["android"]["options"]["actions"]["default"] and "actions" not in store.categories["door"]["overrides"]
     with pytest.raises(ValueError, match="nope"):
         store.upsert("notification_profile", {"id": "critical", "name": "Critical", "implementations": {"android": {"actions": ["nope"]}}})
 
@@ -591,13 +592,15 @@ async def test_actions_of_call_add_to_the_other_layers(hass, setup):
     manager, phone, _ = setup
     store = manager.store
     open_, snooze, done = _actions(store, {"name": "Open"}, {"name": "Snooze"}, {"name": "Done"})
-    store.profiles["android"]["options"]["actions"]["default"] = [snooze]
-    store.profiles["android"]["notification_profiles"]["critical"]["actions"] = [open_]
+    store.categories["door"]["overrides"]["actions"] = [done]  # old data: categories add no buttons
+    store.profiles["android"]["notification_profiles"]["critical"]["actions"] = [snooze, open_]
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions": ["Done", "open"]}, blocking=True)
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open", "Done"]
-    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": []}, blocking=True)
-    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions": []}, blocking=True)
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x"}, blocking=True)
+    assert "actions" not in phone[-1].data["data"]
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions": ["Done"], "actions_mode": "replace"}, blocking=True)
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Done"]
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions_mode": "replace"}, blocking=True)
@@ -612,7 +615,7 @@ async def test_send_action_offers_actions_in_order(hass, setup):
     manager.async_changed()
     from homeassistant.helpers.service import SERVICE_DESCRIPTION_CACHE
 
-    selector = hass.data[SERVICE_DESCRIPTION_CACHE][(DOMAIN, "send")]["fields"]["actions"]["selector"]["select"]
+    selector = hass.data[SERVICE_DESCRIPTION_CACHE][(DOMAIN, "send")]["fields"]["actions_options"]["fields"]["actions"]["selector"]["select"]
     assert selector["reorder"] and selector["multiple"] and selector["options"] == [{"value": "open", "label": "Open"}]
 
 
@@ -706,16 +709,17 @@ async def test_script_from_the_blueprint_gets_the_values_of_the_notification(has
     }}}})
     fired = []
     hass.bus.async_listen("delegated", lambda ev: fired.append(ev.data))
-    with pytest.raises(ValueError, match="script"):
-        manager.store.upsert("action", {"name": "Bad", "script": "light.kitchen"})
     manager.store.devices[next(iter(manager.store.devices))]["ha_device_id"] = _app_device(hass, "app-pixel")
-    action_id = manager.store.upsert("action", {"name": "Delegate", "type": "reply", "script": "script.delegate"})["id"]
+    action_id = manager.store.upsert("action", {"name": "Delegate to the kids", "title": "Delegate", "type": "reply", "ha_action": [
+        {"action": "script.delegate", "data": {"message": "{{ message }}", "person": "{{ person }}", "reply_text": "{{ reply_text }}"}}]})["id"]
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "Laundry {{ done }}", "actions": [action_id]}, blocking=True)
-    key = phone[-1].data["data"]["actions"][0]["action"]
+    button = phone[-1].data["data"]["actions"][0]
+    assert button["title"] == "Delegate"  # the button text, not the name
+    key = button["action"]
     hass.bus.async_fire("mobile_app_notification_action", {"action": key, "reply_text": "ok", "device_id": "app-pixel"})
     await hass.async_block_till_done()
-    assert fired == [{"m": "Laundry {{ done }}", "p": "person.anna", "r": "ok"}]  # the message is not rendered as a template
+    assert fired == [{"m": "Laundry {{ done }}", "p": "person.anna", "r": "ok"}]  # the message is not rendered twice
     assert manager.store.history[-1]["taps"][0]["status"] == "ok"
 
 
@@ -723,10 +727,10 @@ async def test_panel_test_message_can_replace_the_action_buttons(hass, hass_ws_c
     manager, phone, _ = setup
     store = manager.store
     snooze, done = _actions(store, {"name": "Snooze"}, {"name": "Done"})
-    store.profiles["android"]["options"]["actions"]["default"] = [snooze]
+    store.profiles["android"]["notification_profiles"]["critical"]["actions"] = [snooze]
     pixel = next(d["id"] for d in store.devices.values() if d["name"] == "Pixel")
     client = await hass_ws_client(hass)
-    base = {"type": f"{DOMAIN}/test", "category_id": "door", "message": "hi", "device_id": pixel}
+    base = {"type": f"{DOMAIN}/test", "category_id": "door", "message": "hi", "device_id": pixel, "notification_profiles": ["critical"]}
     await client.send_json({"id": 1, **base, "params": {"actions": [done]}})
     assert (await client.receive_json())["success"]
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Done"]
@@ -770,3 +774,53 @@ async def test_proxy_notify_service_fires_event_and_runs_the_action(hass, setup)
         store.upsert("proxy", {"name": "Taken", "service": "mobile_app_pixel"})
     await manager.async_delete("proxy", "kid_1")
     assert not hass.services.has_service("notify", "kid1_proxy")
+
+
+async def test_media_picker_values_are_sent_as_urls(hass, setup):
+    from unittest.mock import AsyncMock, patch
+
+    from homeassistant.components.media_source import PlayMedia
+
+    manager, phone, _ = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    picked = {"media_content_id": "media-source://media_source/local/door.jpg", "media_content_type": "image/jpeg"}
+    with patch("homeassistant.components.media_source.async_resolve_media",
+               AsyncMock(return_value=PlayMedia("/media/local/door.jpg?authSig=x", "image/jpeg"))):
+        await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "image": picked, "color": [0, 128, 255]}, blocking=True)
+    assert phone[-1].data["data"]["image"] == "/media/local/door.jpg?authSig=x"
+    assert phone[-1].data["data"]["color"] == "#0080ff"
+
+
+async def test_shipped_device_profile_can_be_reset(hass, hass_ws_client, hass_admin_user, setup):
+    manager, _, _ = setup
+    store = manager.store
+    store.upsert("notification_profile", {"name": "Quiet", "implementations": {"android": {"importance": "low"}}})
+    android = store.profiles["android"]
+    android["name"] = "Fiddled"
+    android["options"]["title"]["enabled"] = False
+    android["notification_profiles"]["critical"] = {"ttl": 5}
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/reset_profile", "profile_id": "android"})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    android = store.profiles["android"]
+    assert android["name"] == "Android" and android["options"]["title"]["enabled"]
+    assert android["notification_profiles"]["critical"]["channel"] == "alarm_stream"  # shipped implementation
+    assert android["notification_profiles"]["quiet"] == {"importance": "low"}  # own ones are kept
+    with pytest.raises(ValueError, match="shipped"):
+        store.reset_profile(store.upsert("profile", {"name": "Mine", "options": {}})["id"])
+
+
+async def test_device_profile_templates(hass, setup):
+    manager, phone, tv = setup
+    store = manager.store
+    tv_id = next(d["id"] for d in store.devices.values() if d["name"] == "TV")
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    manager.async_set_subscription(subscription_key("door", "device", tv_id), True)
+    store.profiles["android"]["title_template"] = "{{ category }} · {{ title }}"
+    store.profiles["android"]["message_template"] = "{{ broken"
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "open", "title": "Front"}, blocking=True)
+    assert phone[-1].data["title"] == "Door · Front" and phone[-1].data["message"] == "open"  # failed template: plain message
+    assert tv[-1].data["message"] == "Front: open"  # Basic puts the title in front
+    pixel = next(d for d in store.history[-1]["deliveries"] if d["device_name"] == "Pixel")
+    assert "template error" in pixel["detail"]

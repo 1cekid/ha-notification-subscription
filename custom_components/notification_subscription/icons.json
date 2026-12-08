@@ -1,0 +1,38 @@
+{
+  "entity": {
+    "button": {
+      "clear": {
+        "default": "mdi:bell-off"
+      }
+    },
+    "event": {
+      "notification": {
+        "default": "mdi:bell"
+      }
+    },
+    "sensor": {
+      "last_notification": {
+        "default": "mdi:bell-badge"
+      },
+      "active_notifications": {
+        "default": "mdi:bell-alert"
+      }
+    },
+    "switch": {
+      "subscription": {
+        "default": "mdi:bell-ring",
+        "state": {
+          "off": "mdi:bell-off-outline"
+        }
+      }
+    }
+  },
+  "services": {
+    "send": {
+      "service": "mdi:bell-ring"
+    },
+    "clear": {
+      "service": "mdi:bell-cancel"
+    }
+  }
+}

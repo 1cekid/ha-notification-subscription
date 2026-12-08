@@ -75,10 +75,6 @@ class NotificationStore:
             self.devices = data.get("devices", {})
             self.actions = data.get("actions", {})
             self.proxies = data.get("proxies", {})
-            for proxy in self.proxies.values():  # 0.5 passed messages on to a category instead
-                proxy.pop("category_id", None)
-                proxy.pop("notification_profiles", None)
-                proxy.setdefault("ha_action", None)
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
             self.buttons = data.get("buttons", {})
@@ -173,11 +169,12 @@ class NotificationStore:
 
     def _fill_category(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell")
-        record["overrides"] = self._known_actions(sanitize(item.get("overrides")))
+        overrides = sanitize(item.get("overrides"))
+        overrides.pop("actions", None)  # buttons come from notification profiles and the call
+        record["overrides"] = overrides
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         clean = sanitize_profile(item, set(self.notification_profiles))
-        self._known_actions({"actions": clean["options"]["actions"]["default"]})
         for values in clean["notification_profiles"].values():
             self._known_actions(values)
         record.update(clean)
@@ -219,13 +216,13 @@ class NotificationStore:
         uri = str(item.get("uri") or "").strip()
         if action_type == "uri" and not uri:
             raise ValueError("uri is required")
-        script, ha_action = self._script_targets(item)
+        ha_action = self._ha_action(item)
         is_uri = action_type == "uri"  # the app opens the URL itself and reports nothing back
         record.update(
             type=action_type,
             uri=uri if is_uri else None,
             clear=bool(item.get("clear")) and not is_uri,
-            script=None if is_uri else script,
+            title=str(item.get("title") or "").strip() or None,
             ha_action=None if is_uri else ha_action,
             visible_to=[str(x) for x in item.get("visible_to") or [] if x],
         )
@@ -238,22 +235,36 @@ class NotificationStore:
             raise ValueError(f"notify.{service} is already a proxy")
         if any(d["notify_service"] == service for d in self.devices.values()):
             raise ValueError(f"notify.{service} is used by a device")
-        _, ha_action = self._script_targets({"ha_action": item.get("ha_action")})
+        ha_action = self._ha_action(item)
         record.update(service=service, ha_action=ha_action)
 
     @staticmethod
-    def _script_targets(item: dict[str, Any]) -> tuple[str | None, list | None]:
-        """A script entity and/or a Home Assistant action to run (actions, proxies)."""
+    def _ha_action(item: dict[str, Any]) -> list | None:
+        """The Home Assistant action to run (actions, proxies)."""
         ha_action = item.get("ha_action") or None
         if ha_action is not None:
             try:
                 cv.SCRIPT_SCHEMA(ha_action)
             except vol.Invalid as err:
                 raise ValueError(f"invalid action: {err}") from err
-        script = str(item.get("script") or "").strip() or None
-        if script is not None and not re.fullmatch(r"script\.[a-z0-9_]+", script):
-            raise ValueError("script must be a script entity (script.<name>)")
-        return script, ha_action
+        return ha_action
+
+    def reset_profile(self, profile_id: str) -> dict[str, Any]:
+        """Back to the shipped version; implementations of own notification profiles are kept."""
+        seed = seed_profiles().get(profile_id)
+        if seed is None or profile_id not in self.profiles:
+            raise ValueError("only shipped device profiles can be reset")
+        own = {
+            np_id: values
+            for np_id, values in self.profiles[profile_id]["notification_profiles"].items()
+            if np_id not in seed["notification_profiles"] and np_id in self.notification_profiles
+        }
+        seed["notification_profiles"] = {
+            np_id: values for np_id, values in seed["notification_profiles"].items() if np_id in self.notification_profiles
+        } | own
+        self.profiles[profile_id] = normalize_profile(seed)
+        self.schedule_save()
+        return self.profiles[profile_id]
 
     def proxy_services(self) -> set[str]:
         return {p["service"] for p in self.proxies.values()}
@@ -293,10 +304,7 @@ class NotificationStore:
                     if bag[key] is None and key == "actions":
                         del bag[key]
 
-            for cat in self.categories.values():
-                drop(cat["overrides"], "actions")
             for profile in self.profiles.values():
-                drop(profile["options"]["actions"], "default")
                 for values in profile["notification_profiles"].values():
                     drop(values, "actions")
         if kind == "device":

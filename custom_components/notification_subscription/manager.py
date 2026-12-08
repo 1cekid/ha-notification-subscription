@@ -5,18 +5,20 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, TemplateError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.template import Template
 from homeassistant.helpers.script import SCRIPT_MODE_PARALLEL, Script, async_validate_actions_config
 from homeassistant.util import dt as dt_util
 
@@ -39,7 +41,7 @@ from .const import (
     STATUS_SENT,
     category_id_from_uid,
 )
-from .params import sanitize
+from .params import MEDIA_KEYS, sanitize
 from .profiles import MAX_BUTTONS, build_buttons, build_clear, build_payload, can_clear, can_resend, on_device
 from .proxies import ProxyServices
 from .resolver import effective_params, may_see, resolve_recipients, select_buttons
@@ -136,7 +138,9 @@ class NotificationManager:
         for cat in self.store.categories.values():
             if cat["name"].casefold() == ref.casefold():
                 return cat
-        raise ServiceValidationError(f"Unknown notification category: {ref}")
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="unknown_category", translation_placeholders={"ref": ref}
+        )
 
     def resolve_notification_profiles(self, refs: str | list[str] | None) -> list[dict[str, Any]]:
         """Accept notification profile ids or names (empty ones are skipped).
@@ -153,7 +157,10 @@ class NotificationManager:
                 continue
             match = next((np for np in self.store.notification_profiles.values() if np["name"].casefold() == ref.casefold()), None)
             if match is None:
-                raise ServiceValidationError(f"Unknown notification profile: {ref}")
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="unknown_notification_profile",
+                    translation_placeholders={"ref": ref},
+                )
             wanted[match["id"]] = None
         return [self.store.notification_profiles[np_id] for np_id in wanted]
 
@@ -168,7 +175,9 @@ class NotificationManager:
                 (a for a in self.store.actions.values() if a["name"].casefold() == ref.casefold()), None
             )
             if action is None:
-                raise ServiceValidationError(f"Unknown action: {ref}")
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="unknown_action", translation_placeholders={"ref": ref}
+                )
             if action not in result:
                 result.append(action)
         return result
@@ -211,7 +220,9 @@ class NotificationManager:
         generated_tag = f"ns-{cat['id']}-{nid}"
         if only_device:
             if only_device not in self.store.devices:
-                raise ServiceValidationError(f"Unknown device: {only_device}")
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="unknown_device", translation_placeholders={"ref": only_device}
+                )
             recipients = [self.store.devices[only_device]]
         else:
             recipients = resolve_recipients(cat["id"], self.store.devices, self.store.subscriptions)
@@ -238,10 +249,12 @@ class NotificationManager:
 
         # Prepare every delivery, send them concurrently, then record results in recipient order.
         jobs = []
+        media: dict[str, str] = {}
         for device in recipients:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
             effective, ignored = effective_params(profile, cat["overrides"], call_params, np_ids, replace_actions)
+            await self._async_resolve_media(effective, media)
             chosen = [self.store.actions[a] for a in effective.get("actions", []) if a in self.store.actions]
             shown, hidden, over = select_buttons(device, chosen)
             clearable = can_clear(profile)
@@ -251,11 +264,20 @@ class NotificationManager:
             tag = effective.get("tag") or (generated_tag if needs_tag else None)
             if tag and clearable:
                 effective["tag"] = tag
-            payload = build_payload(profile, effective, message)
+            template_errors: list[str] = []
+            variables = {
+                **effective,
+                "message": message,
+                "category": cat["name"],
+                "notification_profiles": [np["name"] for np in nps],
+                "device": device["name"],
+                "person": device.get("person_id"),
+            }
+            payload = build_payload(profile, effective, message, self._renderer(variables, template_errors))
             buttons = [(f"{BUTTON_PREFIX}{uuid.uuid4().hex[:16]}", a) for a in shown]
             if buttons:
                 payload.setdefault("data", {})["actions"] = build_buttons(buttons)
-            notes = []
+            notes = [f"template error: {err}" for err in template_errors]
             if ignored:
                 notes.append(f"ignored unsupported: {', '.join(ignored)}")
                 self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
@@ -510,7 +532,7 @@ class NotificationManager:
         async_dispatcher_send(
             self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_ACTION, "category_id": button["category_id"], **variables}
         )
-        if action.get("script") or action.get("ha_action"):
+        if action.get("ha_action"):
             tap["status"] = STATUS_RUNNING
             self.hass.async_create_task(
                 self._async_run_action(action, variables, event.context, tap), f"{DOMAIN} action {action['id']}"
@@ -525,7 +547,7 @@ class NotificationManager:
         self, action: dict[str, Any], variables: dict[str, Any], context: Any, tap: dict[str, Any]
     ) -> None:
         try:
-            await self.async_run_script(action, variables, context)
+            await self.async_run_ha_action(action, variables, context)
         except (vol.Invalid, HomeAssistantError) as err:
             self._log("error", "Action '%s' failed: %s", action["name"], err)
             tap.update(status=STATUS_FAILED, detail=str(err))
@@ -533,13 +555,37 @@ class NotificationManager:
             tap["status"] = STATUS_OK
         self.store.schedule_history_save()
 
-    async def async_run_script(self, item: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
-        """Call the item's script with every value, then run its Home Assistant action (actions, proxies)."""
-        if script_id := item.get("script"):
-            # Every value goes to the script; it uses those it has fields for (see the blueprints).
-            await self.hass.services.async_call(
-                "script", script_id.removeprefix("script."), variables, blocking=True, context=context
-            )
+    def _renderer(self, variables: dict[str, Any], errors: list[str]) -> Callable[[str], Any]:
+        """Render device profile templates with the message's values; failures are noted, not raised."""
+
+        def render(source: str) -> Any:
+            try:
+                return Template(source, self.hass).async_render(variables, parse_result=False)
+            except TemplateError as err:
+                errors.append(str(err))
+                self._log("error", "Template %r failed: %s", source, err)
+                return None
+
+        return render
+
+    async def _async_resolve_media(self, values: dict[str, Any], cache: dict[str, str]) -> None:
+        """Turn media picker values (media-source://…) into URLs the app can load."""
+        for key in MEDIA_KEYS & values.keys():
+            ref = values[key]
+            if not (isinstance(ref, str) and ref.startswith("media-source://")):
+                continue
+            if ref not in cache:
+                try:
+                    from homeassistant.components import media_source  # noqa: PLC0415
+
+                    cache[ref] = (await media_source.async_resolve_media(self.hass, ref, None)).url
+                except HomeAssistantError as err:
+                    self._log("warning", "Cannot resolve %s: %s", ref, err)
+                    cache[ref] = ref
+            values[key] = cache[ref]
+
+    async def async_run_ha_action(self, item: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
+        """Run the item's Home Assistant action with the given variables (actions, proxies)."""
         if item.get("ha_action"):
             sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(item["ha_action"]))
             script = Script(

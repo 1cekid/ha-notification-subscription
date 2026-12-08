@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
-from .const import EVENT_PROXY
+from .const import DOMAIN, EVENT_PROXY
 
 if TYPE_CHECKING:
     from .manager import NotificationManager
@@ -79,7 +79,11 @@ class ProxyServices:
         _LOGGER.info("Proxy notify.%s received: %s", call.service, call.data)
         self.hass.bus.async_fire(EVENT_PROXY, variables, context=call.context)
         try:
-            await self.manager.async_run_script(proxy, variables, call.context)
+            await self.manager.async_run_ha_action(proxy, variables, call.context)
         except (vol.Invalid, HomeAssistantError) as err:
             _LOGGER.error("Proxy notify.%s: action failed: %s", call.service, err)
-            raise HomeAssistantError(f"notify.{call.service}: {err}") from err
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="proxy_action_failed",
+                translation_placeholders={"service": call.service, "error": str(err)},
+            ) from err

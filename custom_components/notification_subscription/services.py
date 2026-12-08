@@ -56,7 +56,7 @@ CLEAR_SCHEMA = vol.Schema(
 def _manager(hass: HomeAssistant) -> NotificationManager:
     manager = get_manager(hass)
     if manager is None:
-        raise ServiceValidationError("Notification Subscription is not set up")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_set_up")
     return manager
 
 
@@ -104,7 +104,7 @@ async def async_setup_send_schema(hass: HomeAssistant, manager: NotificationMana
             "select": {"mode": "dropdown", "multiple": True, "reorder": True, "custom_value": True, "options": options}
         }
         actions = [{"value": a["id"], "label": a["name"]} for a in manager.store.actions.values()]
-        description["fields"]["actions"]["selector"] = {
+        description["fields"]["actions_options"]["fields"]["actions"]["selector"] = {
             "select": {"mode": "dropdown", "multiple": True, "reorder": True, "custom_value": True, "options": actions}
         }
         if description == (last[0] if last else None):

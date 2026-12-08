@@ -3,6 +3,7 @@
   "name": "Notification Subscription",
   "after_dependencies": [
     "group",
+    "media_source",
     "mobile_app",
     "notify",
     "person"

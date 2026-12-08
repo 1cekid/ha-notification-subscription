@@ -18,6 +18,55 @@
       }
     }
   },
+  "entity": {
+    "button": {
+      "clear": {
+        "name": "Clear"
+      }
+    },
+    "event": {
+      "notification": {
+        "name": "Notification",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "sent": "Sent",
+              "cleared": "Cleared",
+              "action": "Action"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "last_notification": {
+        "name": "Last notification"
+      },
+      "active_notifications": {
+        "name": "Active notifications"
+      }
+    }
+  },
+  "exceptions": {
+    "not_set_up": {
+      "message": "Notification Subscription is not set up"
+    },
+    "unknown_category": {
+      "message": "Unknown notification category: {ref}"
+    },
+    "unknown_notification_profile": {
+      "message": "Unknown notification profile: {ref}"
+    },
+    "unknown_action": {
+      "message": "Unknown action: {ref}"
+    },
+    "unknown_device": {
+      "message": "Unknown device: {ref}"
+    },
+    "proxy_action_failed": {
+      "message": "notify.{service}: {error}"
+    }
+  },
   "services": {
     "send": {
       "name": "Send notification",
@@ -35,45 +84,81 @@
           "name": "Notification profiles",
           "description": "Preset values such as 'Critical', implemented per device profile, with their action buttons (admin panel). Several possible: they apply in this order, later ones win; their buttons are combined. ID or name; empty = none."
         },
-        "actions": {
-          "name": "Action buttons",
-          "description": "Buttons in the notification (admin panel: Actions), in this order. Combined over all layers without duplicates: device profile, category, notification profiles, call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name."
-        },
         "actions_mode": {
           "name": "Action buttons: combine or replace",
-          "description": "Combine: the call's buttons are added to those of the device profile, category and notification profiles. Replace: only the call's buttons are shown; without any, the notification has none."
+          "description": "Combine: the call's buttons are added to those of the notification profiles. Replace: only the call's buttons are shown; without any, the notification has none."
         },
-        "alert_once": {
-          "name": "Alert once",
-          "description": "Sound/vibrate only for the first message with this tag, not for updates."
+        "persistent": {
+          "name": "Persistent",
+          "description": "Send the message again after it was swiped away, until it is cleared. Needs a profile with clear command and tag. Together with 'Not dismissible' (from Android 14 only on the lock screen) and 'Sticky' (stays after tapping) the message cannot get lost."
         },
         "auto_clear": {
           "name": "Auto clear",
           "description": "Remove the message after this many seconds. The device profile decides how: by the integration (clear command; needs clear command and tag, noted in the history) or by the device itself (also offline, not noted)."
         },
-        "car_ui": {
-          "name": "Android Auto",
-          "description": "Also show the notification in the car."
+        "actions": {
+          "name": "Action buttons",
+          "description": "Buttons in the notification (admin panel: Actions), in this order. Combined without duplicates: notification profiles, then the call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Title of the notification."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "Identifier. A new message with the same tag replaces the old one; also used to clear it."
+        },
+        "group": {
+          "name": "Group",
+          "description": "Stacks notifications of the same group."
+        },
+        "subject": {
+          "name": "Subject (long text)",
+          "description": "Longer text shown when the notification is expanded."
         },
         "channel": {
           "name": "Channel",
           "description": "Notification channel; created on first use with the given importance."
         },
-        "chronometer": {
-          "name": "Chronometer",
-          "description": "Show a count-down/up timer to the timestamp."
+        "importance": {
+          "name": "Importance",
+          "description": "Importance of the channel (only applied when the channel is created)."
         },
-        "color": {
-          "name": "Color",
-          "description": "Accent color as #RRGGBB or name. Newer Android versions only tint the small icon and app name."
+        "priority": {
+          "name": "Priority",
+          "description": "Delivery priority. 'high' wakes the device immediately, also in power saving."
         },
-        "critical_sound": {
-          "name": "Critical sound",
-          "description": "Play the sound even when muted or in Do Not Disturb (needs the critical alerts permission)."
+        "ttl": {
+          "name": "Time to live",
+          "description": "How long delivery is attempted. 0 = deliver now or drop; together with priority 'high' the fastest delivery."
         },
-        "group": {
-          "name": "Group",
-          "description": "Stacks notifications of the same group."
+        "visibility": {
+          "name": "Lock screen visibility",
+          "description": "What the lock screen shows. public: everything; private: as set in the system settings (sensitive content shown or hidden); secret: nothing."
+        },
+        "sticky": {
+          "name": "Sticky",
+          "description": "Keep the notification after tapping it."
+        },
+        "ongoing": {
+          "name": "Not dismissible",
+          "description": "The message cannot be swiped away (needs a tag). From Android 14 only while the device is locked; a tap still removes it unless 'Sticky' is on."
+        },
+        "alert_once": {
+          "name": "Alert once",
+          "description": "Sound/vibrate only for the first message with this tag, not for updates."
+        },
+        "url": {
+          "name": "Tap target",
+          "description": "Opens when tapped, e.g. /lovelace/cameras, https://… or app://…"
+        },
+        "image": {
+          "name": "Image",
+          "description": "Image URL or /local path."
+        },
+        "video": {
+          "name": "Video",
+          "description": "Video URL or /local path."
         },
         "icon": {
           "name": "Status bar icon",
@@ -83,69 +168,17 @@
           "name": "Large icon",
           "description": "Image for the large icon: a public URL or a /local path. Not shown when an image is attached; the image takes its place."
         },
-        "image": {
-          "name": "Image",
-          "description": "Image URL or /local path."
-        },
-        "importance": {
-          "name": "Importance",
-          "description": "Importance of the channel (only applied when the channel is created)."
-        },
-        "interruption_level": {
-          "name": "Interruption level",
-          "description": "How strongly the notification interrupts: 'time-sensitive' breaks through Focus, 'critical' also through mute and Do Not Disturb (needs the critical alerts permission)."
+        "color": {
+          "name": "Color",
+          "description": "Accent color as #RRGGBB or name. Newer Android versions only tint the small icon and app name."
         },
         "led_color": {
           "name": "LED color",
           "description": "Color of the notification LED (devices with an LED only). Only applied when the channel is created."
         },
-        "ongoing": {
-          "name": "Not dismissible",
-          "description": "The message cannot be swiped away (needs a tag). From Android 14 only while the device is locked; a tap still removes it unless 'Sticky' is on."
-        },
-        "persistent": {
-          "name": "Persistent",
-          "description": "Send the message again after it was swiped away, until it is cleared. Needs a profile with clear command and tag. Together with 'Not dismissible' (from Android 14 only on the lock screen) and 'Sticky' (stays after tapping) the message cannot get lost."
-        },
-        "priority": {
-          "name": "Priority",
-          "description": "Delivery priority. 'high' wakes the device immediately, also in power saving."
-        },
-        "progress": {
-          "name": "Progress",
-          "description": "Current progress value."
-        },
-        "progress_indeterminate": {
-          "name": "Progress indeterminate",
-          "description": "Show a running animation instead of a specific progress. Only together with 'Progress' (any value); ignored for styled progress bars."
-        },
-        "progress_max": {
-          "name": "Progress max",
-          "description": "Maximum progress value."
-        },
-        "sound": {
-          "name": "Sound",
-          "description": "Name of the sound, e.g. default or none."
-        },
-        "sticky": {
-          "name": "Sticky",
-          "description": "Keep the notification after tapping it."
-        },
-        "subject": {
-          "name": "Subject (long text)",
-          "description": "Longer text shown when the notification is expanded."
-        },
-        "tag": {
-          "name": "Tag",
-          "description": "Identifier. A new message with the same tag replaces the old one; also used to clear it."
-        },
-        "title": {
-          "name": "Title",
-          "description": "Title of the notification."
-        },
-        "ttl": {
-          "name": "Time to live",
-          "description": "How long delivery is attempted. 0 = deliver now or drop; together with priority 'high' the fastest delivery."
+        "vibration_pattern": {
+          "name": "Vibration pattern",
+          "description": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100. Only applied when the channel is created."
         },
         "tts": {
           "name": "Speak (TTS)",
@@ -155,26 +188,6 @@
           "name": "TTS audio stream",
           "description": "Audio stream for TTS; alarm_stream_max plays at full volume."
         },
-        "url": {
-          "name": "Tap target",
-          "description": "Opens when tapped, e.g. /lovelace/cameras, https://… or app://…"
-        },
-        "vibration_pattern": {
-          "name": "Vibration pattern",
-          "description": "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100. Only applied when the channel is created."
-        },
-        "video": {
-          "name": "Video",
-          "description": "Video URL or /local path."
-        },
-        "visibility": {
-          "name": "Lock screen visibility",
-          "description": "What the lock screen shows. public: everything; private: as set in the system settings (sensitive content shown or hidden); secret: nothing."
-        },
-        "volume": {
-          "name": "Sound volume",
-          "description": "Volume of a critical sound, from 0 to 1."
-        },
         "when": {
           "name": "Timestamp",
           "description": "Unix timestamp shown as notification time (and chronometer target)."
@@ -182,6 +195,74 @@
         "when_relative": {
           "name": "Timestamp relative",
           "description": "Treat the timestamp as seconds from now."
+        },
+        "chronometer": {
+          "name": "Chronometer",
+          "description": "Show a count-down/up timer to the timestamp."
+        },
+        "progress": {
+          "name": "Progress",
+          "description": "Current progress value."
+        },
+        "progress_max": {
+          "name": "Progress max",
+          "description": "Maximum progress value."
+        },
+        "progress_indeterminate": {
+          "name": "Progress indeterminate",
+          "description": "Show a running animation instead of a specific progress. Only together with 'Progress' (any value); ignored for styled progress bars."
+        },
+        "interruption_level": {
+          "name": "Interruption level",
+          "description": "How strongly the notification interrupts: 'time-sensitive' breaks through Focus, 'critical' also through mute and Do Not Disturb (needs the critical alerts permission)."
+        },
+        "sound": {
+          "name": "Sound",
+          "description": "Name of the sound, e.g. default or none."
+        },
+        "critical_sound": {
+          "name": "Critical sound",
+          "description": "Play the sound even when muted or in Do Not Disturb (needs the critical alerts permission)."
+        },
+        "volume": {
+          "name": "Sound volume",
+          "description": "Volume of a critical sound, from 0 to 1."
+        },
+        "car_ui": {
+          "name": "Android Auto",
+          "description": "Also show the notification in the car."
+        }
+      },
+      "sections": {
+        "content_options": {
+          "name": "Content"
+        },
+        "actions_options": {
+          "name": "Actions"
+        },
+        "delivery_options": {
+          "name": "Delivery"
+        },
+        "behaviour_options": {
+          "name": "Behaviour"
+        },
+        "appearance_options": {
+          "name": "Appearance"
+        },
+        "sound_options": {
+          "name": "Sound"
+        },
+        "speech_options": {
+          "name": "Speech"
+        },
+        "time_options": {
+          "name": "Time"
+        },
+        "progress_options": {
+          "name": "Progress"
+        },
+        "car_options": {
+          "name": "Android Auto"
         }
       }
     },

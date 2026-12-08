@@ -30,6 +30,7 @@ class Param:
     step: float | None = None  # number step; None = whole numbers
     as_int: bool = False  # send a bool as 1/0 (the receiving app expects a number)
     device_field: str | None = None  # integration option a device can do itself, in this field
+    ui: str | None = None  # input aid of the send action: icon | color | image | video (text when templated)
 
 
 def _p(key, type_, name, help_, field=None, **kw) -> Param:
@@ -39,7 +40,7 @@ def _p(key, type_, name, help_, field=None, **kw) -> Param:
 PARAMS: tuple[Param, ...] = (
     _p('persistent', 'bool', 'Persistent', "Send the message again after it was swiped away, until it is cleared. Needs a profile with clear command and tag. Together with 'Not dismissible' (from Android 14 only on the lock screen) and 'Sticky' (stays after tapping) the message cannot get lost."),
     _p('auto_clear', 'number', 'Auto clear', "Remove the message after this many seconds. The device profile decides how: by the integration (clear command; needs clear command and tag, noted in the history) or by the device itself (also offline, not noted).", minimum=1, maximum=604800, unit='s', device_field='data.timeout'),
-    _p('actions', 'actions', 'Action buttons', "Buttons in the notification (admin panel: Actions), in this order. Combined over all layers without duplicates: device profile, category, notification profiles, call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name.", 'data.actions'),
+    _p('actions', 'actions', 'Action buttons', "Buttons in the notification (admin panel: Actions), in this order. Combined without duplicates: notification profiles, then the call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name.", 'data.actions'),
     _p('title', 'text', 'Title', 'Title of the notification.', 'title'),
     _p('tag', 'text', 'Tag', 'Identifier. A new message with the same tag replaces the old one; also used to clear it.', 'data.tag'),
     _p('group', 'text', 'Group', 'Stacks notifications of the same group.', 'data.group'),
@@ -53,12 +54,12 @@ PARAMS: tuple[Param, ...] = (
     _p('ongoing', 'bool', 'Not dismissible', "The message cannot be swiped away (needs a tag). From Android 14 only while the device is locked; a tap still removes it unless 'Sticky' is on.", 'data.persistent'),
     _p('alert_once', 'bool', 'Alert once', 'Sound/vibrate only for the first message with this tag, not for updates.', 'data.alert_once'),
     _p('url', 'text', 'Tap target', 'Opens when tapped, e.g. /lovelace/cameras, https://… or app://…', 'data.clickAction'),
-    _p('image', 'text', 'Image', 'Image URL or /local path.', 'data.image'),
-    _p('video', 'text', 'Video', 'Video URL or /local path.', 'data.video'),
-    _p('icon', 'text', 'Status bar icon', 'Small icon as mdi:name, e.g. mdi:door-open.', 'data.notification_icon'),
-    _p('icon_url', 'text', 'Large icon', "Image for the large icon: a public URL or a /local path. Not shown when an image is attached; the image takes its place.", 'data.icon_url'),
-    _p('color', 'text', 'Color', "Accent color as #RRGGBB or name. Newer Android versions only tint the small icon and app name.", 'data.color'),
-    _p('led_color', 'text', 'LED color', "Color of the notification LED (devices with an LED only). Only applied when the channel is created.", 'data.ledColor'),
+    _p('image', 'text', 'Image', 'Image URL or /local path.', 'data.image', ui='image'),
+    _p('video', 'text', 'Video', 'Video URL or /local path.', 'data.video', ui='video'),
+    _p('icon', 'text', 'Status bar icon', 'Small icon as mdi:name, e.g. mdi:door-open.', 'data.notification_icon', ui='icon'),
+    _p('icon_url', 'text', 'Large icon', "Image for the large icon: a public URL or a /local path. Not shown when an image is attached; the image takes its place.", 'data.icon_url', ui='image'),
+    _p('color', 'text', 'Color', "Accent color as #RRGGBB or name. Newer Android versions only tint the small icon and app name.", 'data.color', ui='color'),
+    _p('led_color', 'text', 'LED color', "Color of the notification LED (devices with an LED only). Only applied when the channel is created.", 'data.ledColor', ui='color'),
     _p('vibration_pattern', 'text', 'Vibration pattern', "Milliseconds pause/vibrate, comma separated, e.g. 100, 1000, 100. Only applied when the channel is created.", 'data.vibrationPattern'),
     _p('tts', 'bool', 'Speak (TTS)', "Speak the message instead of showing it. The text goes into this field, the message is replaced by the profile's TTS placeholder.", 'data.tts_text'),
     _p('tts_stream', 'select', 'TTS audio stream', 'Audio stream for TTS; alarm_stream_max plays at full volume.', 'data.media_stream', options=('alarm_stream', 'alarm_stream_max')),
@@ -90,6 +91,7 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("progress", ("progress", "progress_max", "progress_indeterminate")),
     ("car", ("car_ui",)),
 )
+MEDIA_KEYS = frozenset(p.key for p in PARAMS if p.ui in ("image", "video"))
 GROUP_OF: dict[str, str] = {key: group for group, keys in GROUPS for key in keys}
 
 # Options with integration behaviour; they have no target field.
@@ -128,6 +130,10 @@ def coerce(param: Param, value: Any) -> Any:
         if param.maximum is not None and num > param.maximum:
             raise ValueError(f"{param.key}: must be <= {param.maximum:g}")
         return int(num) if num == int(num) else num
+    if isinstance(value, dict) and "media_content_id" in value:  # media picker
+        value = value["media_content_id"]
+    elif param.ui == "color" and isinstance(value, (list, tuple)) and len(value) == 3:  # color picker
+        value = "#{:02x}{:02x}{:02x}".format(*(int(c) for c in value))
     value = str(value)
     if param.type == "select":
         value = value.strip().lower()
@@ -165,6 +171,7 @@ def meta() -> list[dict[str, Any]]:
             "unit": p.unit,
             "step": p.step,
             "device_field": p.device_field,
+            "ui": p.ui,
             "group": GROUP_OF[p.key],
         }
         for p in PARAMS

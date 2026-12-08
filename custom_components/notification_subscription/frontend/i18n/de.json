@@ -20,7 +20,12 @@
     "Empty = device cannot clear messages.": "Leer = Gerät kann keine Nachrichten löschen.",
     "Enabled": "Aktiv",
     "Field": "Zielfeld",
-    "Field: title, message:prefix (put in front of the message) or data.<name>.": "Zielfeld: title, message:prefix (wird der Nachricht vorangestellt) oder data.<name>.",
+    "Field: title or data.<name>; empty = only for templates. Templates see all option values plus message, category, notification_profiles, device and person.": "Zielfeld: title oder data.<name>; leer = nur für Vorlagen. Vorlagen sehen alle Optionswerte sowie message, category, notification_profiles, device und person.",
+    "Title template": "Vorlage für den Titel",
+    "Message template": "Vorlage für die Nachricht",
+    "Template": "Vorlage",
+    "Empty = the title as sent.": "Leer = Titel wie gesendet.",
+    "Empty = the message as sent.": "Leer = Nachricht wie gesendet.",
     "Handled by the integration": "von der Integration umgesetzt",
     "History": "Verlauf",
     "History size": "Verlaufsgröße",
@@ -102,22 +107,24 @@
     "Categories, persons and devices: who receives what": "Kategorien, Personen und Geräte: wer was erhält",
     "Subscribe persons or standalone devices to categories. Persons get every message on all their enabled devices. Tap a category, person or device to edit it.": "Personen oder eigenständige Geräte für Kategorien abonnieren. Personen erhalten jede Nachricht auf allen aktiven Geräten. Zum Bearbeiten auf Kategorie, Person oder Gerät tippen.",
     "Add device": "Gerät hinzufügen",
-    "Script": "Skript",
-    "Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.": "Läuft nach dem Tippen auf den Button (nach dem Skript). Variablen: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.",
-    "Gets every value of the notification. Create it from the blueprint “Notification action”.": "Bekommt alle Werte der Benachrichtigung. Lege es aus dem Blueprint „Notification action“ an.",
     "Action buttons": "Aktions-Buttons",
     "Action buttons: combine or replace": "Aktions-Buttons: kombinieren oder ersetzen",
     "Replace: only these buttons, none without any.": "Ersetzen: nur diese Buttons, ohne Auswahl gar keine.",
     "Combine": "Kombinieren",
     "Replace": "Ersetzen",
-    "Proxies": "Proxys",
+    "Proxies": "Weiterleitungen",
     "Notify service": "Notify-Dienst",
     "Becomes notify.<name>, e.g. kid1_proxy.": "Wird zu notify.<name>, z. B. kind1_proxy.",
-    "Proxy": "Proxy",
-    "New proxy": "Neuer Proxy",
-    "Runs when the proxy is called. Variables: message, title, target, data, extra, proxy, name, service.": "Läuft, wenn der Proxy aufgerufen wird. Variablen: message, title, target, data, extra, proxy, name, service.",
+    "Proxy": "Weiterleitung",
+    "New proxy": "Neue Weiterleitung",
+    "Runs when the proxy is called. Variables: message, title, target, data, extra, proxy, name, service.": "Läuft, wenn die Weiterleitung aufgerufen wird. Variablen: message, title, target, data, extra, proxy, name, service.",
     "Notify services for other integrations, passed on to a Home Assistant action": "Notify-Dienste für andere Integrationen, weitergereicht an eine Home-Assistant-Aktion",
-    "Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send, or hand them to a script made from the blueprint “Notification proxy”.": "Jeder Aufruf löst das Event notification_subscription_proxy aus und führt die Home-Assistant-Aktion mit message, title, target und data aus, so wie die andere Integration sie geschickt hat. Dort schlüsselst du sie um, z. B. mit notification_subscription.send, oder übergibst sie an ein Skript aus dem Blueprint „Notification proxy“."
+    "Every call fires the event notification_subscription_proxy and runs the Home Assistant action with message, title, target and data, as the other integration sent them. Map them there, e.g. with notification_subscription.send, or hand them to a script made from the blueprint “Notification proxy”.": "Jeder Aufruf löst das Event notification_subscription_proxy aus und führt die Home-Assistant-Aktion mit message, title, target und data aus, so wie die andere Integration sie geschickt hat. Dort schlüsselst du sie um, z. B. mit notification_subscription.send, oder übergibst sie an ein Skript aus dem Blueprint „Notification proxy“.",
+    "Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title. A script made from the blueprint “Notification action” takes them as fields.": "Läuft nach dem Tippen auf den Button. Variablen: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title. Ein Skript aus dem Blueprint „Notification action“ nimmt sie als Felder.",
+    "Shown in the notification. Empty = the name.": "Wird in der Benachrichtigung angezeigt. Leer = der Name.",
+    "Reset to default": "Auf Standard zurücksetzen",
+    "Reset this device profile to its default? Your changes to it are lost.": "Dieses Geräteprofil auf den Standard zurücksetzen? Deine Änderungen daran gehen verloren.",
+    "Reset": "Zurückgesetzt"
   },
   "options": {
     "persistent": {
@@ -262,7 +269,7 @@
     },
     "actions": {
       "name": "Aktions-Buttons",
-      "help": "Buttons in der Benachrichtigung (Admin-Panel: Aktionen), in dieser Reihenfolge. Über alle Ebenen ohne Doppelte kombiniert: Geräteprofil, Kategorie, Benachrichtigungsprofile, Aufruf. Jedes Gerät zeigt nur die, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
+      "help": "Buttons in der Benachrichtigung (Admin-Panel: Aktionen), in dieser Reihenfolge. Ohne Doppelte kombiniert: Benachrichtigungsprofile, dann der Aufruf. Jedes Gerät zeigt nur die, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
     }
   },
   "integration": {
@@ -310,7 +317,7 @@
       },
       "actions_mode": {
         "name": "Aktions-Buttons: kombinieren oder ersetzen",
-        "description": "Kombinieren: Die Buttons des Aufrufs kommen zu denen von Geräteprofil, Kategorie und Benachrichtigungsprofilen hinzu. Ersetzen: Nur die Buttons des Aufrufs werden gezeigt; ohne welche hat die Benachrichtigung keine."
+        "description": "Kombinieren: Die Buttons des Aufrufs kommen zu denen der Benachrichtigungsprofile hinzu. Ersetzen: Nur die Buttons des Aufrufs werden gezeigt; ohne welche hat die Benachrichtigung keine."
       }
     },
     "subentries": {
@@ -323,6 +330,67 @@
           "combine": "Kombinieren",
           "replace": "Ersetzen"
         }
+      }
+    },
+    "groups": {
+      "content": "Inhalt",
+      "actions": "Aktionen",
+      "delivery": "Zustellung",
+      "behaviour": "Verhalten",
+      "appearance": "Darstellung",
+      "sound": "Ton",
+      "speech": "Sprachausgabe",
+      "time": "Zeit",
+      "progress": "Fortschritt",
+      "car": "Android Auto"
+    },
+    "entity": {
+      "button": {
+        "clear": {
+          "name": "Entfernen"
+        }
+      },
+      "event": {
+        "notification": {
+          "name": "Benachrichtigung",
+          "state_attributes": {
+            "event_type": {
+              "state": {
+                "sent": "Gesendet",
+                "cleared": "Entfernt",
+                "action": "Aktion"
+              }
+            }
+          }
+        }
+      },
+      "sensor": {
+        "last_notification": {
+          "name": "Letzte Benachrichtigung"
+        },
+        "active_notifications": {
+          "name": "Aktive Benachrichtigungen"
+        }
+      }
+    },
+    "exceptions": {
+      "not_set_up": {
+        "message": "Notification Subscription ist nicht eingerichtet"
+      },
+      "unknown_category": {
+        "message": "Unbekannte Benachrichtigungskategorie: {ref}"
+      },
+      "unknown_notification_profile": {
+        "message": "Unbekanntes Benachrichtigungsprofil: {ref}"
+      },
+      "unknown_action": {
+        "message": "Unbekannte Aktion: {ref}"
+      },
+      "unknown_device": {
+        "message": "Unbekanntes Gerät: {ref}"
+      },
+      "proxy_action_failed": {
+        "message": "notify.{service}: {error}"
       }
     }
   }

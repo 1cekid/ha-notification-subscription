@@ -61,7 +61,10 @@ ha-expansion-panel .opt:first-child{border-top:none}
 :host([narrow]) .opt-body{grid-template-columns:1fr}
 .opt-value{padding:0 12px 8px 0}
 .add{padding:8px 16px 16px}
-.matrix{overflow:auto}
+.matrix{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.matrix table{width:auto;min-width:100%}
+.matrix td:first-child{min-width:7em;max-width:12em}
+.matrix th:not(:first-child),.matrix td:not(:first-child){min-width:48px}
 .matrix-actions{display:flex;justify-content:space-between;gap:8px;padding:8px 8px 12px}
 .matrix .cat{display:inline-flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;color:var(--primary-color)}
 .matrix th .avatar{cursor:pointer}
@@ -340,7 +343,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const body = `<ha-card><div class="form">${this.form(schema, c, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Overrides")}</div>
       <div class="intro" style="margin:0 16px 8px">${this.t("Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.")}</div>
-      ${this.groupedBag("overrides", c.overrides, this.s.meta.params.map((p) => p.key))}</ha-card>`;
+      ${this.groupedBag("overrides", c.overrides, this.s.meta.params.map((p) => p.key).filter((k) => k !== "actions"))}</ha-card>`;
     return this.page(id === "new" ? this.t("New category") : c.name, body,
       { back: "subscriptions", actions: (id === "new" ? "" : this.iconButton("mdi:send", "Send test message", `data-act="nav" data-path="categories/${esc(id)}/test"`)
           + this.iconButton("mdi:content-copy", "Duplicate", `data-act="dup" data-id="${esc(id)}"`)) + this.editorActions("category", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="category"') });
@@ -415,17 +418,17 @@ class NotificationSubscriptionPanel extends HTMLElement {
 
   pageAction(id) {
     const a = this.draft(() => (id === "new"
-      ? { name: "", type: "event", uri: "", clear: false, script: "", ha_action: [], visible_to: [] }
-      : { ...this.byId("actions", id), uri: this.byId("actions", id).uri || "", script: this.byId("actions", id).script || "", ha_action: this.byId("actions", id).ha_action || [] }));
+      ? { name: "", title: "", type: "event", uri: "", clear: false, ha_action: [], visible_to: [] }
+      : { ...this.byId("actions", id), title: this.byId("actions", id).title || "", uri: this.byId("actions", id).uri || "", ha_action: this.byId("actions", id).ha_action || [] }));
     const schema = [
-      { name: "name", label: "Button text", required: true, selector: { text: {} } },
+      { name: "name", label: "Name", required: true, selector: { text: {} } },
+      { name: "title", label: "Button text", helper: "Shown in the notification. Empty = the name.", selector: { text: {} } },
       { name: "type", label: "Type", required: true, selector: { select: { mode: "dropdown", options: Object.entries(this.actionTypes()).map(([value, label]) => ({ value, label })) } } },
       ...(a.type === "uri" ? [{ name: "uri", label: "URL", required: true, selector: { text: {} } }] : []),
-      ...(a.type === "uri" ? [] : [{ name: "clear", label: "Clear everywhere afterwards", selector: { boolean: {} } },
-        { name: "script", label: "Script", helper: "Gets every value of the notification. Create it from the blueprint “Notification action”.", selector: { entity: { domain: "script" } } }]),
+      ...(a.type === "uri" ? [] : [{ name: "clear", label: "Clear everywhere afterwards", selector: { boolean: {} } }]),
       { name: "visible_to", label: "Visible to", helper: "Empty = everyone.", selector: { select: { multiple: true, mode: "dropdown", options: this.audienceOptions() } } },
     ];
-    const help = this._help.has("ha_action") ? `<div class="intro" style="margin:0 16px 8px">${this.t("Runs after the button was tapped (after the script). Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title.")}</div>` : "";
+    const help = this._help.has("ha_action") ? `<div class="intro" style="margin:0 16px 8px">${this.t("Runs after the button was tapped. Variables: action, action_name, notification_id, category, person, device, device_id, tag, reply_text, message, title. A script made from the blueprint “Notification action” takes them as fields.")}</div>` : "";
     const body = `<ha-card><div class="form">${this.form(schema, a, 'data-form="main"')}</div></ha-card>
       ${a.type === "uri" ? `<div class="intro">${this.t("The app opens the URL itself and does not report the tap, so nothing else can run.")}</div>` : `<ha-card><div class="opt-head" style="padding:0 4px 0 16px"><span class="name">${this.t("Home Assistant action")}</span>${this.helpButton("ha_action")}</div>${help}
       <div class="form">${this.selector({ action: {} }, a.ha_action, 'data-field="ha_action"')}</div></ha-card>`}`;
@@ -542,23 +545,32 @@ class NotificationSubscriptionPanel extends HTMLElement {
   }
 
   blankProfile() {
-    const options = Object.fromEntries(this.s.meta.params.map((p) => [p.key, { enabled: false, field: p.field, default: null }]));
-    return { name: "", options, clear_message: "", tts_message: "", notification_profiles: {} };
+    const options = Object.fromEntries(this.s.meta.params.map((p) => [p.key, { enabled: false, field: p.field, default: null, template: null }]));
+    return { name: "", options, clear_message: "", tts_message: "", title_template: "", message_template: "", notification_profiles: {} };
   }
 
   pageProfile(id) {
-    const p = this.draft(() => (id === "new" ? this.blankProfile() : this.byId("profiles", id)));
+    const p = this.draft(() => {
+      if (id !== "new") return this.byId("profiles", id);
+      const copy = this._copyProfile;
+      this._copyProfile = null;
+      return copy || this.blankProfile();
+    });
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "clear_message", label: "Clear command (message)", helper: "Empty = device cannot clear messages.", selector: { text: {} } },
       { name: "tts_message", label: "TTS placeholder (message)", selector: { text: {} } },
+      { name: "title_template", label: "Title template", helper: "Empty = the title as sent.", selector: { template: {} } },
+      { name: "message_template", label: "Message template", helper: "Empty = the message as sent.", selector: { template: {} } },
     ];
     const body = `<ha-card><div class="form">${this.form(schema, p, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Options")}</div>
-      <div class="intro" style="margin:0 16px 8px">${esc(this.t("Field: title, message:prefix (put in front of the message) or data.<name>."))}</div>
+      <div class="intro" style="margin:0 16px 8px">${esc(this.t("Field: title or data.<name>; empty = only for templates. Templates see all option values plus message, category, notification_profiles, device and person."))}</div>
       ${this.optionGroups(p)}</ha-card>`;
+    const tools = id === "new" ? "" : this.iconButton("mdi:content-copy", "Duplicate", `data-act="dupprofile" data-id="${esc(id)}"`)
+      + (this.s.meta.shipped_profiles.includes(id) ? this.iconButton("mdi:restore", "Reset to default", `data-act="resetprofile" data-id="${esc(id)}"`) : "");
     return this.page(id === "new" ? this.t("New device profile") : p.name, body,
-      { back: "profiles", actions: this.editorActions("profile", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="profile"') });
+      { back: "profiles", actions: tools + this.editorActions("profile", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="profile"') });
   }
 
   /** Multiple choice of notification profiles; they apply in the chosen order. */
@@ -603,8 +615,9 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const body = !o.enabled ? "" : `<div class="opt-body">
       ${p.device_field ? this.selector({ select: { mode: "dropdown", options: [{ value: "integration", label: this.t("By the integration") }, { value: "device", label: this.t("On the device") }] } },
           o.field ? "device" : "integration", `data-opt="${k}" data-part="mode"`, this.t("Implementation")) : ""}
-      ${p.type === "actions" ? "" : p.integration && !o.field ? (p.device_field ? "" : `<div class="secondary">${this.t("Handled by the integration")}</div>`) : this.selector({ text: {} }, o.field, `data-opt="${k}" data-part="field"`, this.t("Field"))}
-      ${this.selector(this.optSelector(p, true), p.type === "actions" ? o.default || [] : o.default === null || o.default === undefined ? "" : p.type === "bool" ? String(o.default) : o.default, `data-opt="${k}" data-part="default"`, this.t("Default"))}</div>`;
+      ${p.type === "actions" ? "" : p.integration && !o.field ? (p.device_field ? "" : `<div class="secondary">${this.t("Handled by the integration")}</div>`) : this.selector({ text: {} }, o.field || "", `data-opt="${k}" data-part="field"`, this.t("Field"))}
+      ${p.type === "actions" || p.integration ? "" : this.selector({ template: {} }, o.template || "", `data-opt="${k}" data-part="template"`, this.t("Template"))}
+      ${p.type === "actions" ? "" : this.selector(this.optSelector(p, true), o.default === null || o.default === undefined ? "" : p.type === "bool" ? String(o.default) : o.default, `data-opt="${k}" data-part="default"`, this.t("Default"))}</div>`;
     return `<div class="opt"><div class="opt-head"><ha-switch data-opt="${k}" data-part="enabled" ${o.enabled ? "checked" : ""}></ha-switch>
       <span class="name">${esc(this.optName(k))}${p.unit ? ` (${p.unit})` : ""}</span>${this.helpButton(`opt:${k}`)}</div>
       ${this.helpText(`opt:${k}`, k)}${body}</div>`;
@@ -694,6 +707,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
         this._draft.options[d.opt].field = value === "device" ? p.device_field : null;
         return this._render();
       }
+      if (d.part === "field" || d.part === "template") v = String(v ?? "").trim() ? v : null;
       if (d.part === "default") v = v === "" || v === undefined ? null : p.type === "bool" ? v === "true" : v;
       this._draft.options[d.opt][d.part] = v;
       el.value = value;
@@ -731,6 +745,18 @@ class NotificationSubscriptionPanel extends HTMLElement {
         this._draft = null;
         return this.navigate("categories/new");
       }
+      case "dupprofile": {
+        const p = clone(this.byId("profiles", d.id));
+        delete p.id;
+        this._copyProfile = { ...p, name: `${p.name} ${this.t("(copy)")}` };
+        this._draft = null;
+        return this.navigate("profiles/new");
+      }
+      case "resetprofile":
+        if (confirm(this.t("Reset this device profile to its default? Your changes to it are lost."))) {
+          this._run(async () => { await this.ws("reset_profile", { profile_id: d.id }); this._draft = null; this.notice = this.t("Reset"); });
+        }
+        return;
       case "help": this._help.has(d.help) ? this._help.delete(d.help) : this._help.add(d.help); return this._render();
       case "save": return this._save(d.kind);
       case "del":

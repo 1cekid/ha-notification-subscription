@@ -12,6 +12,8 @@ from .devices import subscriber_identifier
 from .entity import NSEntity, track_new
 
 
+PARALLEL_UPDATES = 0  # nothing is polled; actions run in parallel
+
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     manager = entry.runtime_data
     track_new(
@@ -24,7 +26,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
 
 
 class SubscriptionSwitch(NSEntity, SwitchEntity):
-    _attr_icon = "mdi:bell-ring"
+    _attr_translation_key = "subscription"  # icon only; the name is the category's
 
     def __init__(self, manager, key: str) -> None:
         super().__init__(manager)

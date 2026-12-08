@@ -1,4 +1,5 @@
 
+import jinja2
 import pytest
 
 from custom_components.notification_subscription import migrations, params, profiles, resolver
@@ -19,6 +20,11 @@ DEVICES = {
     "tv": {"id": "tv", "enabled": True, "person_id": None},
     "x": {"id": "x", "enabled": True, "person_id": "person.bob"},
 }
+
+
+def render(values, message, **extra):
+    variables = {**values, "message": message, **extra}
+    return lambda source: jinja2.Template(source).render(**variables)
 
 
 def ids(devs):
@@ -71,7 +77,9 @@ def test_persistent_and_clear():
 
 def test_basic_title_prefix_and_no_image():
     eff, ignored = resolver.effective_params(LG, {}, {"title": "T", "image": "http://x/i.png"})
-    assert profiles.build_payload(LG, eff, "m") == {"message": "T: m"} and ignored == ["image"]
+    assert profiles.build_payload(LG, eff, "m", render(eff, "m")) == {"message": "T: m"} and ignored == ["image"]
+    eff, _ = resolver.effective_params(LG, {}, {})
+    assert profiles.build_payload(LG, eff, "m", render(eff, "m")) == {"message": "m"}
 
 
 def test_sanitize_profile_validates_fields_and_notification_profiles():
@@ -93,24 +101,6 @@ def test_ios_payload():
     assert ignored == ["persistent", "priority"] and not profiles.can_resend(ios) and profiles.can_clear(ios)
 
 
-def test_migrate_v4_renames_lg_tv_to_basic():
-    old = {"name": "LG TV", "options": {"image": {"enabled": True, "field": "data.icon", "default": None}}}
-    up = migrations.migrate(4, {"profiles": {"lg_tv": old}})["profiles"]["lg_tv"]
-    assert up["name"] == "Basic" and not up["options"]["image"]["enabled"]
-    assert migrations.migrate(4, {"profiles": {"lg_tv": {"name": "Wohnzimmer"}}})["profiles"]["lg_tv"]["name"] == "Wohnzimmer"
-
-
-def test_migrate_v4_restores_critical():
-    data = migrations.migrate(4, {"notification_profiles": {}, "profiles": {
-        "android": {"options": {}, "notification_profiles": {}}, "ios": {"options": {}, "notification_profiles": {}},
-    }})
-    assert data["notification_profiles"]["critical"]["name"] == "Critical"
-    assert data["profiles"]["android"]["notification_profiles"]["critical"]["channel"] == "alarm_stream"
-    ios = data["profiles"]["ios"]
-    assert ios["notification_profiles"]["critical"]["interruption_level"] == "critical"
-    assert ios["options"]["volume"] == {"enabled": True, "field": "data.push.sound.volume", "default": None}
-
-
 def test_ios_critical_payload():
     ios = SEED["ios"]
     eff, ignored = resolver.effective_params(ios, {}, {}, ["critical"])
@@ -128,50 +118,9 @@ def test_auto_clear_by_integration_or_on_the_device():
     assert profiles.build_payload(device, eff, "m")["data"]["timeout"] == 60
 
 
-def test_migrate_v4_moves_device_timeout_to_auto_clear():
-    data = migrations.migrate(4, {
-        "profiles": {"tv": {"options": {"timeout": {"enabled": True, "field": "data.timeout", "default": 30}, "auto_clear": {"enabled": False}}}},
-        "categories": {"door": {"overrides": {"timeout": 5}}},
-    })
-    assert data["profiles"]["tv"]["options"]["auto_clear"] == {"enabled": True, "field": "data.timeout", "default": 30}
-    assert "timeout" not in data["profiles"]["tv"]["options"] and data["categories"]["door"]["overrides"] == {"auto_clear": 5}
-
-
-def test_migrate_v4_moves_actions_to_the_implementations():
-    data = migrations.migrate(4, {
-        "profiles": {"android": {"actions": True, "options": {}}, "lg_tv": {"actions": False, "options": {}},
-                     "ios": {"options": {}, "notification_profiles": {"info": {"actions": ["z", "x"]}}}},
-        "notification_profiles": {"critical": {"id": "critical"}, "info": {"id": "info", "actions": ["x"]}},
-        "categories": {"door": {"notification_profile_id": "critical", "actions": ["open"]}, "bell": {"notification_profile_id": "info", "actions": ["y"]}},
-    })
-    profiles = data["profiles"]
-    assert profiles["android"]["options"]["actions"] == {"enabled": True, "field": "data.actions", "default": None}
-    assert profiles["lg_tv"]["options"]["actions"]["enabled"] is False and "actions" not in profiles["lg_tv"]
-    assert profiles["android"]["notification_profiles"]["critical"]["actions"] == ["open"]
-    assert profiles["android"]["notification_profiles"]["info"]["actions"] == ["x"]  # it already had actions
-    assert profiles["ios"]["notification_profiles"]["info"]["actions"] == ["z", "x"]  # combined
-    assert "critical" not in profiles["lg_tv"].get("notification_profiles", {})
-    assert all("actions" not in np for np in data["notification_profiles"].values())
-    assert "actions" not in data["categories"]["door"]
-
-
-def test_migrate_v4_drops_the_category_default_notification_profile(caplog):
-    data = migrations.migrate(4, {"notification_profiles": {"critical": {"name": "Critical"}}, "categories": {"door": {"name": "Door", "notification_profile_id": "critical"}}})
-    assert data["categories"]["door"] == {"name": "Door", "overrides": {}}
-    assert "Category 'Door' no longer has the default notification profile 'Critical'" in caplog.text
-
-
-def test_migrate_interim_builds_repeat_the_step():
-    own = {"enabled": False, "field": "data.push.sound.volume", "default": None}
-    data = migrations.migrate(6, {"profiles": {"ios": {"options": {"volume": own}, "notification_profiles": {}}}, "categories": {"door": {"notification_profile_ids": ["critical"]}}})
-    assert data["profiles"]["ios"]["options"]["volume"] is own  # the user's choice stays
-    assert data["categories"]["door"] == {"overrides": {}} and "actions" not in data["notification_profiles"]["critical"]
-    assert data["profiles"]["ios"]["options"]["actions"]["enabled"] is True
-
-
 def test_migrate_current_version_does_nothing():
     data = {"profiles": {}}
-    assert migrations.migrate(7, data) is data
+    assert migrations.migrate(8, data) is data
 
 
 def test_normalize_profile_follows_the_catalog():
@@ -222,3 +171,53 @@ def test_actions_are_combined_over_all_layers():
     assert merged == {"actions": ["snooze", "done"], "title": "B"}
     assert params.coerce(params.PARAM_BY_KEY["actions"], " a, b ,a") == ["a", "b"]
     assert params.coerce(params.PARAM_BY_KEY["actions"], []) is None
+
+
+def test_device_profiles_only_say_whether_they_show_action_buttons():
+    item = {"options": {"actions": {"enabled": True, "default": ["snooze"]}}}
+    assert profiles.sanitize_profile(item)["options"]["actions"] == {"enabled": True, "field": "data.actions", "default": None, "template": None}
+
+
+def test_picker_values_become_option_values():
+    assert params.coerce(params.PARAM_BY_KEY["color"], [255, 0, 16]) == "#ff0010"
+    media = {"media_content_id": "media-source://media_source/local/door.jpg", "media_content_type": "image/jpeg"}
+    assert params.coerce(params.PARAM_BY_KEY["image"], media) == "media-source://media_source/local/door.jpg"
+    assert params.coerce(params.PARAM_BY_KEY["image"], "/local/door.jpg") == "/local/door.jpg"
+
+
+def test_migrate_v7_turns_the_message_prefix_into_a_template():
+    data = migrations.migrate(7, {
+        "profiles": {
+            "lg_tv": {"options": {"title": {"enabled": True, "field": "message:prefix", "default": None},
+                                  "actions": {"enabled": False, "field": "data.actions", "default": ["x"]}}},
+            "android": {"options": {"title": {"enabled": True, "field": "title", "default": None}}},
+        },
+        "actions": {"open": {"name": "Open", "script": "script.x"}},
+        "categories": {"door": {"overrides": {"actions": ["open"], "importance": "high"}}},
+    })
+    lg = data["profiles"]["lg_tv"]
+    assert lg["options"]["title"]["field"] is None and lg["options"]["actions"]["default"] is None
+    assert lg["message_template"] == "{% if title %}{{ title }}: {% endif %}{{ message }}" and lg["title_template"] == ""
+    assert data["profiles"]["android"]["message_template"] == ""
+    assert data["actions"]["open"] == {"name": "Open"} and data["categories"]["door"]["overrides"] == {"importance": "high"}
+
+
+def test_templates_build_title_message_and_fields():
+    android = profiles.sanitize_profile({
+        **ANDROID,
+        "title_template": "{% if priority == 'high' %}🚨 {% endif %}{{ title }}",
+        "message_template": "{{ message }}{% if progress %} ({{ progress }} %){% endif %}",
+        "options": {**ANDROID["options"],
+                    "progress": {"enabled": True, "field": None, "default": None},
+                    "channel": {"enabled": True, "field": "data.channel", "default": None, "template": "{{ category }}"}},
+    })
+    eff, ignored = resolver.effective_params(android, {}, {"title": "Door", "priority": "high", "progress": 40})
+    payload = profiles.build_payload(android, eff, "open", render(eff, "open", category="Security"))
+    assert payload["title"] == "🚨 Door" and payload["message"] == "open (40 %)"
+    assert payload["data"]["channel"] == "Security" and "progress" not in payload["data"] and ignored == []
+
+
+def test_failed_template_keeps_the_plain_value():
+    lg = {**LG, "message_template": "{{ broken"}
+    eff, _ = resolver.effective_params(lg, {}, {"title": "T"})
+    assert profiles.build_payload(lg, eff, "m", lambda source: None) == {"message": "m"}

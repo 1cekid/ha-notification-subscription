@@ -1,10 +1,10 @@
 blueprint:
   name: Notification action
   description: >-
-    Script for a button of Notification Subscription. Choose the script in the
-    action's editor: when the button is tapped, the integration calls it with
-    the values of the notification, available in the actions as
-    {{ message }}, {{ title }}, {{ person }} and so on.
+    Script for a button of Notification Subscription. Call it from the
+    action's Home Assistant action and hand over the values of the
+    notification, e.g. data: {message: "{{ message }}", person: "{{ person }}"}.
+    In the script they are available as {{ message }}, {{ person }} and so on.
   domain: script
   source_url: https://github.com/1cekid/ha-notification-subscription/blob/main/custom_components/notification_subscription/blueprints/notification_action.yaml
   input:

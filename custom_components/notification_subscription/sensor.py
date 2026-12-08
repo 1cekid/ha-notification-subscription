@@ -11,6 +11,8 @@ from .const import SIGNAL_NOTIFICATION
 from .entity import NSEntity, hub_device
 
 
+PARALLEL_UPDATES = 0  # nothing is polled; actions run in parallel
+
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     manager = entry.runtime_data
     async_add_entities([LastNotificationSensor(manager), ActiveNotificationsSensor(manager)])
@@ -31,10 +33,9 @@ class _HubSensor(NSEntity, SensorEntity):
 
 
 class LastNotificationSensor(_HubSensor):
-    _attr_name = "Last notification"
+    _attr_translation_key = "last_notification"
     _attr_unique_id = "last_notification"
     _attr_device_class = SensorDeviceClass.TIMESTAMP
-    _attr_icon = "mdi:bell-badge"
 
     @property
     def _last(self) -> dict | None:
@@ -60,10 +61,9 @@ class LastNotificationSensor(_HubSensor):
 
 
 class ActiveNotificationsSensor(_HubSensor):
-    _attr_name = "Active notifications"
+    _attr_translation_key = "active_notifications"
     _attr_unique_id = "active_notifications"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_icon = "mdi:bell-alert"
 
     @property
     def native_value(self) -> int:

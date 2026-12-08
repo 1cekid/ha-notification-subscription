@@ -138,7 +138,9 @@ class NotificationManager:
         for cat in self.store.categories.values():
             if cat["name"].casefold() == ref.casefold():
                 return cat
-        raise ServiceValidationError(f"Unknown notification category: {ref}")
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="unknown_category", translation_placeholders={"ref": ref}
+        )
 
     def resolve_notification_profiles(self, refs: str | list[str] | None) -> list[dict[str, Any]]:
         """Accept notification profile ids or names (empty ones are skipped).
@@ -155,7 +157,10 @@ class NotificationManager:
                 continue
             match = next((np for np in self.store.notification_profiles.values() if np["name"].casefold() == ref.casefold()), None)
             if match is None:
-                raise ServiceValidationError(f"Unknown notification profile: {ref}")
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="unknown_notification_profile",
+                    translation_placeholders={"ref": ref},
+                )
             wanted[match["id"]] = None
         return [self.store.notification_profiles[np_id] for np_id in wanted]
 
@@ -170,7 +175,9 @@ class NotificationManager:
                 (a for a in self.store.actions.values() if a["name"].casefold() == ref.casefold()), None
             )
             if action is None:
-                raise ServiceValidationError(f"Unknown action: {ref}")
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="unknown_action", translation_placeholders={"ref": ref}
+                )
             if action not in result:
                 result.append(action)
         return result
@@ -213,7 +220,9 @@ class NotificationManager:
         generated_tag = f"ns-{cat['id']}-{nid}"
         if only_device:
             if only_device not in self.store.devices:
-                raise ServiceValidationError(f"Unknown device: {only_device}")
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="unknown_device", translation_placeholders={"ref": only_device}
+                )
             recipients = [self.store.devices[only_device]]
         else:
             recipients = resolve_recipients(cat["id"], self.store.devices, self.store.subscriptions)

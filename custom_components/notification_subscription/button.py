@@ -8,6 +8,8 @@ from .const import CLEAR_BUTTON, SUBENTRY_CATEGORIES
 from .entity import CategoryEntity, track_new
 
 
+PARALLEL_UPDATES = 0  # nothing is polled; actions run in parallel
+
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     manager = entry.runtime_data
     track_new(
@@ -20,8 +22,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
 
 
 class CategoryClearButton(CategoryEntity, ButtonEntity):
-    _attr_name = "Clear"
-    _attr_icon = "mdi:bell-off"
+    _attr_translation_key = "clear"
 
     def __init__(self, manager, category_id: str) -> None:
         super().__init__(manager, category_id)

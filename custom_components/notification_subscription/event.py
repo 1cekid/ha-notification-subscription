@@ -10,6 +10,8 @@ from .const import EVENT_ACTION, EVENT_CLEARED, EVENT_SENT, SIGNAL_NOTIFICATION,
 from .entity import CategoryEntity, track_new
 
 
+PARALLEL_UPDATES = 0  # nothing is polled; actions run in parallel
+
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     manager = entry.runtime_data
     track_new(
@@ -22,7 +24,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
 
 
 class CategoryEvent(CategoryEntity, EventEntity):
-    _attr_name = "Notification"
+    _attr_translation_key = "notification"
     _attr_event_types = [EVENT_SENT, EVENT_CLEARED, EVENT_ACTION]
 
     def __init__(self, manager, category_id: str) -> None:

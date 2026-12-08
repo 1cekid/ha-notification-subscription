@@ -56,7 +56,7 @@ CLEAR_SCHEMA = vol.Schema(
 def _manager(hass: HomeAssistant) -> NotificationManager:
     manager = get_manager(hass)
     if manager is None:
-        raise ServiceValidationError("Notification Subscription is not set up")
+        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_set_up")
     return manager
 
 

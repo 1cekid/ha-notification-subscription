@@ -18,6 +18,55 @@
       }
     }
   },
+  "entity": {
+    "button": {
+      "clear": {
+        "name": "Clear"
+      }
+    },
+    "event": {
+      "notification": {
+        "name": "Notification",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "sent": "Sent",
+              "cleared": "Cleared",
+              "action": "Action"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "last_notification": {
+        "name": "Last notification"
+      },
+      "active_notifications": {
+        "name": "Active notifications"
+      }
+    }
+  },
+  "exceptions": {
+    "not_set_up": {
+      "message": "Notification Subscription is not set up"
+    },
+    "unknown_category": {
+      "message": "Unknown notification category: {ref}"
+    },
+    "unknown_notification_profile": {
+      "message": "Unknown notification profile: {ref}"
+    },
+    "unknown_action": {
+      "message": "Unknown action: {ref}"
+    },
+    "unknown_device": {
+      "message": "Unknown device: {ref}"
+    },
+    "proxy_action_failed": {
+      "message": "notify.{service}: {error}"
+    }
+  },
   "services": {
     "send": {
       "name": "Send notification",

@@ -343,6 +343,55 @@
       "time": "Zeit",
       "progress": "Fortschritt",
       "car": "Android Auto"
+    },
+    "entity": {
+      "button": {
+        "clear": {
+          "name": "Entfernen"
+        }
+      },
+      "event": {
+        "notification": {
+          "name": "Benachrichtigung",
+          "state_attributes": {
+            "event_type": {
+              "state": {
+                "sent": "Gesendet",
+                "cleared": "Entfernt",
+                "action": "Aktion"
+              }
+            }
+          }
+        }
+      },
+      "sensor": {
+        "last_notification": {
+          "name": "Letzte Benachrichtigung"
+        },
+        "active_notifications": {
+          "name": "Aktive Benachrichtigungen"
+        }
+      }
+    },
+    "exceptions": {
+      "not_set_up": {
+        "message": "Notification Subscription ist nicht eingerichtet"
+      },
+      "unknown_category": {
+        "message": "Unbekannte Benachrichtigungskategorie: {ref}"
+      },
+      "unknown_notification_profile": {
+        "message": "Unbekanntes Benachrichtigungsprofil: {ref}"
+      },
+      "unknown_action": {
+        "message": "Unbekannte Aktion: {ref}"
+      },
+      "unknown_device": {
+        "message": "Unbekanntes Gerät: {ref}"
+      },
+      "proxy_action_failed": {
+        "message": "notify.{service}: {error}"
+      }
     }
   }
 }

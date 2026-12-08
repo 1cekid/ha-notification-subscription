@@ -122,6 +122,8 @@ for lang in ("en", "de"):
     doc = {
         "config": texts["config"],
         "selector": texts["selector"],
+        "entity": texts["entity"],
+        "exceptions": texts["exceptions"],
         "services": {
             "send": {
                 **texts["services"]["send"],

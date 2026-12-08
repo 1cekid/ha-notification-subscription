@@ -785,3 +785,23 @@ async def test_media_picker_values_are_sent_as_urls(hass, setup):
         await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "image": picked, "color": [0, 128, 255]}, blocking=True)
     assert phone[-1].data["data"]["image"] == "/media/local/door.jpg?authSig=x"
     assert phone[-1].data["data"]["color"] == "#0080ff"
+
+
+async def test_shipped_device_profile_can_be_reset(hass, hass_ws_client, hass_admin_user, setup):
+    manager, _, _ = setup
+    store = manager.store
+    store.upsert("notification_profile", {"name": "Quiet", "implementations": {"android": {"importance": "low"}}})
+    android = store.profiles["android"]
+    android["name"] = "Fiddled"
+    android["options"]["title"]["enabled"] = False
+    android["notification_profiles"]["critical"] = {"ttl": 5}
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/reset_profile", "profile_id": "android"})
+    msg = await client.receive_json()
+    assert msg["success"], msg
+    android = store.profiles["android"]
+    assert android["name"] == "Android" and android["options"]["title"]["enabled"]
+    assert android["notification_profiles"]["critical"]["channel"] == "alarm_stream"  # shipped implementation
+    assert android["notification_profiles"]["quiet"] == {"importance": "low"}  # own ones are kept
+    with pytest.raises(ValueError, match="shipped"):
+        store.reset_profile(store.upsert("profile", {"name": "Mine", "options": {}})["id"])

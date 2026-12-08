@@ -253,6 +253,23 @@ class NotificationStore:
                 raise ValueError(f"invalid action: {err}") from err
         return ha_action
 
+    def reset_profile(self, profile_id: str) -> dict[str, Any]:
+        """Back to the shipped version; implementations of own notification profiles are kept."""
+        seed = seed_profiles().get(profile_id)
+        if seed is None or profile_id not in self.profiles:
+            raise ValueError("only shipped device profiles can be reset")
+        own = {
+            np_id: values
+            for np_id, values in self.profiles[profile_id]["notification_profiles"].items()
+            if np_id not in seed["notification_profiles"] and np_id in self.notification_profiles
+        }
+        seed["notification_profiles"] = {
+            np_id: values for np_id, values in seed["notification_profiles"].items() if np_id in self.notification_profiles
+        } | own
+        self.profiles[profile_id] = normalize_profile(seed)
+        self.schedule_save()
+        return self.profiles[profile_id]
+
     def proxy_services(self) -> set[str]:
         return {p["service"] for p in self.proxies.values()}
 

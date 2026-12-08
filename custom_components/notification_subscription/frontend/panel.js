@@ -550,7 +550,12 @@ class NotificationSubscriptionPanel extends HTMLElement {
   }
 
   pageProfile(id) {
-    const p = this.draft(() => (id === "new" ? this.blankProfile() : this.byId("profiles", id)));
+    const p = this.draft(() => {
+      if (id !== "new") return this.byId("profiles", id);
+      const copy = this._copyProfile;
+      this._copyProfile = null;
+      return copy || this.blankProfile();
+    });
     const schema = [
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "clear_message", label: "Clear command (message)", helper: "Empty = device cannot clear messages.", selector: { text: {} } },
@@ -560,8 +565,10 @@ class NotificationSubscriptionPanel extends HTMLElement {
       <ha-card><div class="card-head">${this.t("Options")}</div>
       <div class="intro" style="margin:0 16px 8px">${esc(this.t("Field: title, message:prefix (put in front of the message) or data.<name>."))}</div>
       ${this.optionGroups(p)}</ha-card>`;
+    const tools = id === "new" ? "" : this.iconButton("mdi:content-copy", "Duplicate", `data-act="dupprofile" data-id="${esc(id)}"`)
+      + (this.s.meta.shipped_profiles.includes(id) ? this.iconButton("mdi:restore", "Reset to default", `data-act="resetprofile" data-id="${esc(id)}"`) : "");
     return this.page(id === "new" ? this.t("New device profile") : p.name, body,
-      { back: "profiles", actions: this.editorActions("profile", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="profile"') });
+      { back: "profiles", actions: tools + this.editorActions("profile", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="profile"') });
   }
 
   /** Multiple choice of notification profiles; they apply in the chosen order. */
@@ -734,6 +741,18 @@ class NotificationSubscriptionPanel extends HTMLElement {
         this._draft = null;
         return this.navigate("categories/new");
       }
+      case "dupprofile": {
+        const p = clone(this.byId("profiles", d.id));
+        delete p.id;
+        this._copyProfile = { ...p, name: `${p.name} ${this.t("(copy)")}` };
+        this._draft = null;
+        return this.navigate("profiles/new");
+      }
+      case "resetprofile":
+        if (confirm(this.t("Reset this device profile to its default? Your changes to it are lost."))) {
+          this._run(async () => { await this.ws("reset_profile", { profile_id: d.id }); this._draft = null; this.notice = this.t("Reset"); });
+        }
+        return;
       case "help": this._help.has(d.help) ? this._help.delete(d.help) : this._help.add(d.help); return this._render();
       case "save": return this._save(d.kind);
       case "del":

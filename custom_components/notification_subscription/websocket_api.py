@@ -17,6 +17,7 @@ from homeassistant.util import slugify
 from . import params
 from .const import DOMAIN, SUBSCRIBER_PERSON
 from .manager import NotificationManager, get_manager
+from .profiles import seed_profiles
 from .store import KINDS
 
 T = f"{DOMAIN}/"
@@ -128,6 +129,7 @@ def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
             "field_hint": "title | message:prefix | data.<name>",
             "persons": [{"id": p["id"], "name": p["name"]} for p in _persons(hass)],
             "suggestions": _suggestions(hass, manager),
+            "shipped_profiles": sorted(seed_profiles()),
             "notify_services": sorted(set(hass.services.async_services().get("notify", {})) - store.proxy_services()),
         },
     }
@@ -186,6 +188,13 @@ async def ws_test(hass, manager, msg):
     return {"deliveries": record["deliveries"]}
 
 
+@_command({vol.Required("type"): T + "reset_profile", vol.Required("profile_id"): str})
+async def ws_reset_profile(hass, manager, msg):
+    record = manager.store.reset_profile(msg["profile_id"])
+    manager.async_changed()
+    return record
+
+
 @_command({vol.Required("type"): T + "update_settings", vol.Required("settings"): dict})
 async def ws_update_settings(hass, manager, msg):
     manager.store.update_settings(msg["settings"])
@@ -196,6 +205,6 @@ async def ws_update_settings(hass, manager, msg):
 def async_register_websocket(hass: HomeAssistant) -> None:
     for command in (
         ws_get_state, ws_upsert, ws_delete, ws_set_subscription,
-        ws_test, ws_update_settings,
+        ws_test, ws_update_settings, ws_reset_profile,
     ):
         websocket_api.async_register_command(hass, command)

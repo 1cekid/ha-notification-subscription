@@ -74,13 +74,7 @@ class NotificationStore:
                 cat["overrides"] = sanitize(cat.get("overrides"))  # options removed from the catalog
             self.devices = data.get("devices", {})
             self.actions = data.get("actions", {})
-            for action in self.actions.values():
-                action.pop("script", None)  # interim builds; use the Home Assistant action
             self.proxies = data.get("proxies", {})
-            for proxy in self.proxies.values():  # 0.5 passed messages on to a category instead
-                proxy.pop("category_id", None)
-                proxy.pop("notification_profiles", None)
-                proxy.setdefault("ha_action", None)
             self.subscriptions = data.get("subscriptions", {})
             self.active = data.get("active", {})
             self.buttons = data.get("buttons", {})

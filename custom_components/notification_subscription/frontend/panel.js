@@ -545,8 +545,8 @@ class NotificationSubscriptionPanel extends HTMLElement {
   }
 
   blankProfile() {
-    const options = Object.fromEntries(this.s.meta.params.map((p) => [p.key, { enabled: false, field: p.field, default: null }]));
-    return { name: "", options, clear_message: "", tts_message: "", notification_profiles: {} };
+    const options = Object.fromEntries(this.s.meta.params.map((p) => [p.key, { enabled: false, field: p.field, default: null, template: null }]));
+    return { name: "", options, clear_message: "", tts_message: "", title_template: "", message_template: "", notification_profiles: {} };
   }
 
   pageProfile(id) {
@@ -560,10 +560,12 @@ class NotificationSubscriptionPanel extends HTMLElement {
       { name: "name", label: "Name", required: true, selector: { text: {} } },
       { name: "clear_message", label: "Clear command (message)", helper: "Empty = device cannot clear messages.", selector: { text: {} } },
       { name: "tts_message", label: "TTS placeholder (message)", selector: { text: {} } },
+      { name: "title_template", label: "Title template", helper: "Empty = the title as sent.", selector: { template: {} } },
+      { name: "message_template", label: "Message template", helper: "Empty = the message as sent.", selector: { template: {} } },
     ];
     const body = `<ha-card><div class="form">${this.form(schema, p, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Options")}</div>
-      <div class="intro" style="margin:0 16px 8px">${esc(this.t("Field: title, message:prefix (put in front of the message) or data.<name>."))}</div>
+      <div class="intro" style="margin:0 16px 8px">${esc(this.t("Field: title or data.<name>; empty = only for templates. Templates see all option values plus message, category, notification_profiles, device and person."))}</div>
       ${this.optionGroups(p)}</ha-card>`;
     const tools = id === "new" ? "" : this.iconButton("mdi:content-copy", "Duplicate", `data-act="dupprofile" data-id="${esc(id)}"`)
       + (this.s.meta.shipped_profiles.includes(id) ? this.iconButton("mdi:restore", "Reset to default", `data-act="resetprofile" data-id="${esc(id)}"`) : "");
@@ -613,7 +615,8 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const body = !o.enabled ? "" : `<div class="opt-body">
       ${p.device_field ? this.selector({ select: { mode: "dropdown", options: [{ value: "integration", label: this.t("By the integration") }, { value: "device", label: this.t("On the device") }] } },
           o.field ? "device" : "integration", `data-opt="${k}" data-part="mode"`, this.t("Implementation")) : ""}
-      ${p.type === "actions" ? "" : p.integration && !o.field ? (p.device_field ? "" : `<div class="secondary">${this.t("Handled by the integration")}</div>`) : this.selector({ text: {} }, o.field, `data-opt="${k}" data-part="field"`, this.t("Field"))}
+      ${p.type === "actions" ? "" : p.integration && !o.field ? (p.device_field ? "" : `<div class="secondary">${this.t("Handled by the integration")}</div>`) : this.selector({ text: {} }, o.field || "", `data-opt="${k}" data-part="field"`, this.t("Field"))}
+      ${p.type === "actions" || p.integration ? "" : this.selector({ template: {} }, o.template || "", `data-opt="${k}" data-part="template"`, this.t("Template"))}
       ${p.type === "actions" ? "" : this.selector(this.optSelector(p, true), o.default === null || o.default === undefined ? "" : p.type === "bool" ? String(o.default) : o.default, `data-opt="${k}" data-part="default"`, this.t("Default"))}</div>`;
     return `<div class="opt"><div class="opt-head"><ha-switch data-opt="${k}" data-part="enabled" ${o.enabled ? "checked" : ""}></ha-switch>
       <span class="name">${esc(this.optName(k))}${p.unit ? ` (${p.unit})` : ""}</span>${this.helpButton(`opt:${k}`)}</div>
@@ -704,6 +707,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
         this._draft.options[d.opt].field = value === "device" ? p.device_field : null;
         return this._render();
       }
+      if (d.part === "field" || d.part === "template") v = String(v ?? "").trim() ? v : null;
       if (d.part === "default") v = v === "" || v === undefined ? null : p.type === "bool" ? v === "true" : v;
       this._draft.options[d.opt][d.part] = v;
       el.value = value;

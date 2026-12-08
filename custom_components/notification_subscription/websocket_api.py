@@ -126,7 +126,7 @@ def _state(hass: HomeAssistant, manager: NotificationManager) -> dict[str, Any]:
         "history": list(reversed(store.history[-100:])),
         "meta": {
             "params": params.meta(),
-            "field_hint": "title | message:prefix | data.<name>",
+            "field_hint": "title | data.<name> | empty (templates only)",
             "persons": [{"id": p["id"], "name": p["name"]} for p in _persons(hass)],
             "suggestions": _suggestions(hass, manager),
             "shipped_profiles": sorted(seed_profiles()),

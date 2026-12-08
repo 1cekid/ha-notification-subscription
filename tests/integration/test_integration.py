@@ -173,16 +173,20 @@ async def test_notification_profile_makes_messages_persistent(hass, setup):
 
 
 async def test_migrates_stored_data(hass, hass_storage):
-    hass_storage["notification_subscription"] = {"version": 4, "key": "notification_subscription", "data": {
-        "profiles": {"lg_tv": {**seed_profiles()["lg_tv"], "name": "LG TV"}},
+    lg = seed_profiles()["lg_tv"]
+    lg["options"]["title"]["field"] = "message:prefix"
+    for key in ("title_template", "message_template"):
+        lg.pop(key)
+    hass_storage["notification_subscription"] = {"version": 7, "key": "notification_subscription", "data": {
+        "profiles": {"lg_tv": lg},
     }}
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     store = get_manager(hass).store
-    assert store.profiles["lg_tv"]["name"] == "Basic"
+    assert store.profiles["lg_tv"]["message_template"] == "{% if title %}{{ title }}: {% endif %}{{ message }}"
     await store.async_flush()
-    assert hass_storage[DOMAIN]["version"] == 7  # migrated once, stored as the current version
+    assert hass_storage[DOMAIN]["version"] == 8  # migrated once, stored as the current version
 
 
 async def test_send_action_offers_notification_profiles(hass, setup):
@@ -805,3 +809,18 @@ async def test_shipped_device_profile_can_be_reset(hass, hass_ws_client, hass_ad
     assert android["notification_profiles"]["quiet"] == {"importance": "low"}  # own ones are kept
     with pytest.raises(ValueError, match="shipped"):
         store.reset_profile(store.upsert("profile", {"name": "Mine", "options": {}})["id"])
+
+
+async def test_device_profile_templates(hass, setup):
+    manager, phone, tv = setup
+    store = manager.store
+    tv_id = next(d["id"] for d in store.devices.values() if d["name"] == "TV")
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    manager.async_set_subscription(subscription_key("door", "device", tv_id), True)
+    store.profiles["android"]["title_template"] = "{{ category }} · {{ title }}"
+    store.profiles["android"]["message_template"] = "{{ broken"
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "open", "title": "Front"}, blocking=True)
+    assert phone[-1].data["title"] == "Door · Front" and phone[-1].data["message"] == "open"  # failed template: plain message
+    assert tv[-1].data["message"] == "Front: open"  # Basic puts the title in front
+    pixel = next(d for d in store.history[-1]["deliveries"] if d["device_name"] == "Pixel")
+    assert "template error" in pixel["detail"]

@@ -5,7 +5,7 @@
 |---|---|
 | Person | Home Assistant `person` entity (not duplicated); a subscriber once it owns at least one device |
 | Device | `devices`: name, `notify_service`, device profile, optional owner (`person_id`), `ha_device_id`, optional icon (standalone devices show it in the subscription matrix, else a placeholder), `enabled`. No owner = standalone (TV, Alexa) |
-| Device profile | `profiles`: generic. For every option of the catalog: supported, target field (`title`, `message:prefix`, `data.<name>`), default. Plus clear command, TTS placeholder and its implementation of each notification profile (`notification_profiles: {id: values}`) |
+| Device profile | `profiles`: generic. For every option of the catalog: supported, target field (`title`, `data.<name>`, or none: only for templates), default, template. Title and message templates Plus clear command, TTS placeholder and its implementation of each notification profile (`notification_profiles: {id: values}`) |
 | Notification profile | `notification_profiles`: name, icon. The values live in the device profiles; the panel edits them on the notification profile (`implementations` on upsert) |
 | Category | `categories`: name, icon, overrides |
 | Action | `actions`: name (button text), `type` (`event`, `uri`, `reply`), `uri`, `clear` (everywhere afterwards), `ha_action` (script sequence), `visible_to` (person entity ids / standalone device ids; empty = everyone) |

@@ -5,18 +5,20 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, TemplateError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.template import Template
 from homeassistant.helpers.script import SCRIPT_MODE_PARALLEL, Script, async_validate_actions_config
 from homeassistant.util import dt as dt_util
 
@@ -253,11 +255,20 @@ class NotificationManager:
             tag = effective.get("tag") or (generated_tag if needs_tag else None)
             if tag and clearable:
                 effective["tag"] = tag
-            payload = build_payload(profile, effective, message)
+            template_errors: list[str] = []
+            variables = {
+                **effective,
+                "message": message,
+                "category": cat["name"],
+                "notification_profiles": [np["name"] for np in nps],
+                "device": device["name"],
+                "person": device.get("person_id"),
+            }
+            payload = build_payload(profile, effective, message, self._renderer(variables, template_errors))
             buttons = [(f"{BUTTON_PREFIX}{uuid.uuid4().hex[:16]}", a) for a in shown]
             if buttons:
                 payload.setdefault("data", {})["actions"] = build_buttons(buttons)
-            notes = []
+            notes = [f"template error: {err}" for err in template_errors]
             if ignored:
                 notes.append(f"ignored unsupported: {', '.join(ignored)}")
                 self._log("info", "'%s' ignores unsupported parameters: %s", device["name"], ", ".join(ignored))
@@ -534,6 +545,19 @@ class NotificationManager:
         else:
             tap["status"] = STATUS_OK
         self.store.schedule_history_save()
+
+    def _renderer(self, variables: dict[str, Any], errors: list[str]) -> Callable[[str], Any]:
+        """Render device profile templates with the message's values; failures are noted, not raised."""
+
+        def render(source: str) -> Any:
+            try:
+                return Template(source, self.hass).async_render(variables, parse_result=False)
+            except TemplateError as err:
+                errors.append(str(err))
+                self._log("error", "Template %r failed: %s", source, err)
+                return None
+
+        return render
 
     async def _async_resolve_media(self, values: dict[str, Any], cache: dict[str, str]) -> None:
         """Turn media picker values (media-source://…) into URLs the app can load."""

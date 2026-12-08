@@ -525,24 +525,28 @@ class NotificationManager:
         self, action: dict[str, Any], variables: dict[str, Any], context: Any, tap: dict[str, Any]
     ) -> None:
         try:
-            if script_id := action.get("script"):
-                # Every value goes to the script; it uses those it has fields for (see the blueprint).
-                await self.hass.services.async_call(
-                    "script", script_id.removeprefix("script."), variables, blocking=True, context=context
-                )
-            if action.get("ha_action"):
-                sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(action["ha_action"]))
-                script = Script(
-                    self.hass, sequence, f"Notification action {action['name']}", DOMAIN,
-                    script_mode=SCRIPT_MODE_PARALLEL, logger=_LOGGER,
-                )
-                await script.async_run(variables, context)
+            await self.async_run_script(action, variables, context)
         except (vol.Invalid, HomeAssistantError) as err:
             self._log("error", "Action '%s' failed: %s", action["name"], err)
             tap.update(status=STATUS_FAILED, detail=str(err))
         else:
             tap["status"] = STATUS_OK
         self.store.schedule_history_save()
+
+    async def async_run_script(self, item: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
+        """Call the item's script with every value, then run its Home Assistant action (actions, proxies)."""
+        if script_id := item.get("script"):
+            # Every value goes to the script; it uses those it has fields for (see the blueprints).
+            await self.hass.services.async_call(
+                "script", script_id.removeprefix("script."), variables, blocking=True, context=context
+            )
+        if item.get("ha_action"):
+            sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(item["ha_action"]))
+            script = Script(
+                self.hass, sequence, f"Notification Subscription {item['name']}", DOMAIN,
+                script_mode=SCRIPT_MODE_PARALLEL, logger=_LOGGER,
+            )
+            await script.async_run(variables, context)
 
     # ---- subscriptions (used by switches and websocket API) ----------------------
 

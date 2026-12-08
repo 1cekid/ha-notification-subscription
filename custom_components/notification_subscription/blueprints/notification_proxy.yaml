@@ -1,0 +1,60 @@
+blueprint:
+  name: Notification proxy
+  description: >-
+    Script for a proxy of Notification Subscription. Call it from the proxy's
+    Home Assistant action and hand over what was sent, e.g.
+    data: {message: "{{ message }}", title: "{{ title }}", data: "{{ data }}"}.
+    In the script the values are available as {{ message }}, {{ title }},
+    {{ data }} and so on. Typically it sends on with
+    notification_subscription.send.
+  domain: script
+  source_url: https://github.com/1cekid/ha-notification-subscription/blob/main/custom_components/notification_subscription/blueprints/notification_proxy.yaml
+  input:
+    actions:
+      name: Actions
+      description: >-
+        What to do. Values: message, title, target, data (e.g. data.actions,
+        data.tag), extra, proxy, name, service.
+      selector:
+        action: {}
+mode: parallel
+fields:
+  message:
+    name: Message
+    selector:
+      text:
+        multiline: true
+  title:
+    name: Title
+    selector:
+      text: {}
+  target:
+    name: Target
+    description: As sent; usually empty.
+    selector:
+      object: {}
+  data:
+    name: Data
+    description: The data sent with the notification (actions, tag, image …).
+    selector:
+      object: {}
+  extra:
+    name: Other values
+    description: Any other values sent with the call.
+    selector:
+      object: {}
+  proxy:
+    name: Proxy
+    description: ID of the proxy.
+    selector:
+      text: {}
+  name:
+    name: Proxy name
+    selector:
+      text: {}
+  service:
+    name: Notify service
+    description: The proxy's service, e.g. notify.kid1_proxy.
+    selector:
+      text: {}
+sequence: !input actions

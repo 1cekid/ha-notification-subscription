@@ -738,27 +738,35 @@ async def test_panel_test_message_can_replace_the_action_buttons(hass, hass_ws_c
     assert "actions" not in phone[-1].data["data"]
 
 
-async def test_proxy_notify_service_fires_event_and_passes_on(hass, setup):
+async def test_proxy_notify_service_fires_event_and_runs_the_action(hass, setup):
     manager, phone, _ = setup
     store = manager.store
-    events = []
+    events, ran = [], async_mock_service(hass, "test", "ran")
     hass.bus.async_listen(f"{DOMAIN}_proxy", lambda ev: events.append(ev.data))
     store.upsert("proxy", {"name": "Kid 1", "service": "notify.kid1_proxy"})
     manager.async_changed()
     assert hass.services.has_service("notify", "kid1_proxy")
-    await hass.services.async_call("notify", "kid1_proxy", {"message": "Chore", "title": "TaskMate", "data": {"tag": "x", "actions": [{"action": "A"}]}}, blocking=True)
-    assert events == [{"proxy": "kid_1", "name": "Kid 1", "service": "notify.kid1_proxy", "message": "Chore", "title": "TaskMate", "target": None, "data": {"tag": "x", "actions": [{"action": "A"}]}}]
+    sent = {"message": "Chore", "title": "TaskMate", "data": {"tag": "x", "actions": [{"action": "A"}]}}
+    await hass.services.async_call("notify", "kid1_proxy", sent, blocking=True)
+    assert events == [{"proxy": "kid_1", "name": "Kid 1", "service": "notify.kid1_proxy", "target": None, **sent}]
     assert not phone  # only the event
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
-    store.upsert("proxy", {"id": "kid_1", "name": "Kid 1", "service": "kid1_proxy", "category_id": "door", "notification_profiles": ["critical"]})
-    await hass.services.async_call("notify", "kid1_proxy", {"message": "Chore", "title": "TaskMate"}, blocking=True)
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "script", {"script": {"map_kid": {"use_blueprint": {
+        "path": f"{DOMAIN}/notification_proxy.yaml",
+        "input": {"actions": [{"action": "notification_subscription.send", "data": {
+            "category": "door", "message": "{{ message }}", "title": "{{ title }}", "tag": "{{ data.tag }}"}}]},
+    }}}})
+    store.upsert("proxy", {"id": "kid_1", "name": "Kid 1", "service": "kid1_proxy", "ha_action": [
+        {"action": "script.map_kid", "data": {"message": "{{ message }}", "title": "{{ title }}", "data": "{{ data }}"}},
+        {"action": "test.ran", "data": {"tag": "{{ data.tag }}"}}]})
+    await hass.services.async_call("notify", "kid1_proxy", sent, blocking=True)
     assert phone[-1].data["message"] == "Chore" and phone[-1].data["title"] == "TaskMate"
-    assert store.history[-1]["notification_profiles"] == ["Critical"]
+    assert phone[-1].data["data"]["tag"] == "x" and ran[-1].data == {"tag": "x"}
     with pytest.raises(ValueError, match="proxy"):
         store.upsert("device", {"name": "Loop", "notify_service": "kid1_proxy", "profile_id": "android"})
     with pytest.raises(ValueError, match="device"):
         store.upsert("proxy", {"name": "Taken", "service": "mobile_app_pixel"})
-    await manager.async_delete("category", "door")
-    assert store.proxies["kid_1"]["category_id"] is None
     await manager.async_delete("proxy", "kid_1")
     assert not hass.services.has_service("notify", "kid1_proxy")

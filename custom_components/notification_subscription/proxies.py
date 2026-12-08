@@ -1,17 +1,18 @@
 """Proxy notify services: other integrations send to notify.<name>; we pass it on.
 
-Every call fires EVENT_PROXY with everything that came in (message, title, target, data), so
-automations can map it. A proxy can also forward message and title to a category.
+Every call fires EVENT_PROXY with everything that came in (message, title, target, data) and runs
+the proxy's Home Assistant action with the same values, so they can map it.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import voluptuous as vol
 
 from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
 from .const import EVENT_PROXY
@@ -65,24 +66,20 @@ class ProxyServices:
         if proxy is None:
             return
         data = dict(call.data)
-        message, title = data.pop("message"), data.pop("title", None)
+        variables = {
+            "proxy": proxy["id"],
+            "name": proxy["name"],
+            "service": f"{NOTIFY}.{call.service}",
+            "message": data.pop("message"),
+            "title": data.pop("title", None),
+            "target": data.pop("target", None),
+            "data": data.pop("data", None) or {},
+            **({"extra": data} if data else {}),
+        }
         _LOGGER.info("Proxy notify.%s received: %s", call.service, call.data)
-        self.hass.bus.async_fire(
-            EVENT_PROXY,
-            {
-                "proxy": proxy["id"],
-                "name": proxy["name"],
-                "service": f"{NOTIFY}.{call.service}",
-                "message": message,
-                "title": title,
-                "target": data.pop("target", None),
-                "data": data.pop("data", None) or {},
-                **({"extra": data} if data else {}),
-            },
-            context=call.context,
-        )
-        if proxy["category_id"]:
-            params: dict[str, Any] = {"title": title} if title else {}
-            await self.manager.async_send(
-                proxy["category_id"], message, params, notification_profiles=proxy["notification_profiles"]
-            )
+        self.hass.bus.async_fire(EVENT_PROXY, variables, context=call.context)
+        try:
+            await self.manager.async_run_script(proxy, variables, call.context)
+        except (vol.Invalid, HomeAssistantError) as err:
+            _LOGGER.error("Proxy notify.%s: action failed: %s", call.service, err)
+            raise HomeAssistantError(f"notify.{call.service}: {err}") from err

@@ -222,3 +222,10 @@ def test_actions_are_combined_over_all_layers():
     assert merged == {"actions": ["snooze", "done"], "title": "B"}
     assert params.coerce(params.PARAM_BY_KEY["actions"], " a, b ,a") == ["a", "b"]
     assert params.coerce(params.PARAM_BY_KEY["actions"], []) is None
+
+
+def test_device_profiles_only_say_whether_they_show_action_buttons():
+    item = {"options": {"actions": {"enabled": True, "default": ["snooze"]}}}
+    assert profiles.sanitize_profile(item)["options"]["actions"] == {"enabled": True, "field": "data.actions", "default": None}
+    stored = profiles.normalize_profile({"options": {"actions": {"enabled": True, "field": "data.actions", "default": ["snooze"]}}})
+    assert stored["options"]["actions"]["default"] is None

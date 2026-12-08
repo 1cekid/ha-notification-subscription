@@ -179,7 +179,6 @@ class NotificationStore:
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         clean = sanitize_profile(item, set(self.notification_profiles))
-        self._known_actions({"actions": clean["options"]["actions"]["default"]})
         for values in clean["notification_profiles"].values():
             self._known_actions(values)
         record.update(clean)
@@ -295,7 +294,6 @@ class NotificationStore:
             for cat in self.categories.values():
                 drop(cat["overrides"], "actions")
             for profile in self.profiles.values():
-                drop(profile["options"]["actions"], "default")
                 for values in profile["notification_profiles"].values():
                     drop(values, "actions")
         if kind == "device":

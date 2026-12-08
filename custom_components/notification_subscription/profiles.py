@@ -98,7 +98,9 @@ def sanitize_profile(item: dict[str, Any], notification_profile_ids: set[str] | 
             field = param.field if param.key in COMBINED_KEYS else str(raw.get("field") or param.field).strip()
             if not _FIELD_RE.match(field):
                 raise ValueError(f"{param.key}: invalid field {field!r} (use title, message:prefix or data.<name>)")
-        options[param.key] = {"enabled": enabled, "field": field, "default": coerce(param, raw.get("default"))}
+        # Action buttons: the profile only says whether the device can show them.
+        default = None if param.key in COMBINED_KEYS else coerce(param, raw.get("default"))
+        options[param.key] = {"enabled": enabled, "field": field, "default": default}
     allowed = implementable({"options": options})
     implementations = {}
     for np_id, values in sorted((item.get("notification_profiles") or {}).items()):
@@ -210,4 +212,6 @@ def normalize_profile(profile: dict[str, Any]) -> dict[str, Any]:
     profile["options"] = {k: v for k, v in profile["options"].items() if k in PARAM_BY_KEY}
     for param in PARAMS:
         profile["options"].setdefault(param.key, {"enabled": False, "field": param.field, "default": None})
+    for key in COMBINED_KEYS:  # interim builds allowed default action buttons
+        profile["options"][key]["default"] = None
     return profile

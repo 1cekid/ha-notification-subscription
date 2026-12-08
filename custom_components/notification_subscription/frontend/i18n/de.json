@@ -269,7 +269,7 @@
     },
     "actions": {
       "name": "Aktions-Buttons",
-      "help": "Buttons in der Benachrichtigung (Admin-Panel: Aktionen), in dieser Reihenfolge. Über alle Ebenen ohne Doppelte kombiniert: Geräteprofil, Kategorie, Benachrichtigungsprofile, Aufruf. Jedes Gerät zeigt nur die, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
+      "help": "Buttons in der Benachrichtigung (Admin-Panel: Aktionen), in dieser Reihenfolge. Ohne Doppelte kombiniert: Benachrichtigungsprofile, dann der Aufruf. Jedes Gerät zeigt nur die, die es sehen darf, höchstens 3; der Rest wird im Verlauf vermerkt. ID oder Name."
     }
   },
   "integration": {
@@ -317,7 +317,7 @@
       },
       "actions_mode": {
         "name": "Aktions-Buttons: kombinieren oder ersetzen",
-        "description": "Kombinieren: Die Buttons des Aufrufs kommen zu denen von Geräteprofil, Kategorie und Benachrichtigungsprofilen hinzu. Ersetzen: Nur die Buttons des Aufrufs werden gezeigt; ohne welche hat die Benachrichtigung keine."
+        "description": "Kombinieren: Die Buttons des Aufrufs kommen zu denen der Benachrichtigungsprofile hinzu. Ersetzen: Nur die Buttons des Aufrufs werden gezeigt; ohne welche hat die Benachrichtigung keine."
       }
     },
     "subentries": {

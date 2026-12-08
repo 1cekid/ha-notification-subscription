@@ -343,7 +343,7 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const body = `<ha-card><div class="form">${this.form(schema, c, 'data-form="main"')}</div></ha-card>
       <ha-card><div class="card-head">${this.t("Overrides")}</div>
       <div class="intro" style="margin:0 16px 8px">${this.t("Overrides apply to every device whose profile supports the option. Order: device profile < category < notification profiles < call.")}</div>
-      ${this.groupedBag("overrides", c.overrides, this.s.meta.params.map((p) => p.key))}</ha-card>`;
+      ${this.groupedBag("overrides", c.overrides, this.s.meta.params.map((p) => p.key).filter((k) => k !== "actions"))}</ha-card>`;
     return this.page(id === "new" ? this.t("New category") : c.name, body,
       { back: "subscriptions", actions: (id === "new" ? "" : this.iconButton("mdi:send", "Send test message", `data-act="nav" data-path="categories/${esc(id)}/test"`)
           + this.iconButton("mdi:content-copy", "Duplicate", `data-act="dup" data-id="${esc(id)}"`)) + this.editorActions("category", id), fab: this.fab("Save", "mdi:content-save", 'data-act="save" data-kind="category"') });

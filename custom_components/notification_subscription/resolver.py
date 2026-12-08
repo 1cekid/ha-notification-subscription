@@ -60,13 +60,14 @@ def effective_params(
     """
     implementations = profile.get("notification_profiles", {})
     layers = [implementations.get(np_id, {}) for np_id in notification_profile_ids or []]
-    merged = merge_params(defaults(profile), category_overrides, *layers, call_params)
+    category = {k: v for k, v in category_overrides.items() if k != "actions"}  # categories add no buttons
+    merged = merge_params(defaults(profile), category, *layers, call_params)
     if replace_actions:  # only the call's buttons, none if it has none
         merged.pop("actions", None)
         if call_params.get("actions"):
             merged["actions"] = list(call_params["actions"])
     effective = {k: v for k, v in merged.items() if supports(profile, k)}
-    asked = set(category_overrides) | set(call_params)
+    asked = set(category) | set(call_params)
     ignored = sorted(
         key
         for key in asked

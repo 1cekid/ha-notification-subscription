@@ -169,7 +169,9 @@ class NotificationStore:
 
     def _fill_category(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         record["icon"] = str(item.get("icon") or "mdi:bell")
-        record["overrides"] = self._known_actions(sanitize(item.get("overrides")))
+        overrides = sanitize(item.get("overrides"))
+        overrides.pop("actions", None)  # buttons come from notification profiles and the call
+        record["overrides"] = overrides
 
     def _fill_profile(self, record: dict[str, Any], item: dict[str, Any]) -> None:
         clean = sanitize_profile(item, set(self.notification_profiles))
@@ -302,8 +304,6 @@ class NotificationStore:
                     if bag[key] is None and key == "actions":
                         del bag[key]
 
-            for cat in self.categories.values():
-                drop(cat["overrides"], "actions")
             for profile in self.profiles.values():
                 for values in profile["notification_profiles"].values():
                     drop(values, "actions")

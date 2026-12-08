@@ -550,10 +550,8 @@ async def test_action_crud_and_validation(hass, setup):
     with pytest.raises(ValueError, match="type"):
         store.upsert("action", {"name": "Odd", "type": "sms"})
     store.upsert("notification_profile", {"id": "critical", "name": "Critical", "implementations": {"android": {"actions": ["open_door"]}}})
-    store.categories["door"]["overrides"]["actions"] = ["open_door"]
     store.delete("action", "open_door")
     assert "actions" not in store.profiles["android"]["notification_profiles"]["critical"]
-    assert "actions" not in store.categories["door"]["overrides"]
     with pytest.raises(ValueError, match="nope"):
         store.upsert("notification_profile", {"id": "critical", "name": "Critical", "implementations": {"android": {"actions": ["nope"]}}})
 
@@ -594,13 +592,15 @@ async def test_actions_of_call_add_to_the_other_layers(hass, setup):
     manager, phone, _ = setup
     store = manager.store
     open_, snooze, done = _actions(store, {"name": "Open"}, {"name": "Snooze"}, {"name": "Done"})
-    store.categories["door"]["overrides"]["actions"] = [snooze]
-    store.profiles["android"]["notification_profiles"]["critical"]["actions"] = [open_]
+    store.categories["door"]["overrides"]["actions"] = [done]  # old data: categories add no buttons
+    store.profiles["android"]["notification_profiles"]["critical"]["actions"] = [snooze, open_]
     manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions": ["Done", "open"]}, blocking=True)
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open", "Done"]
-    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "actions": []}, blocking=True)
-    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions": []}, blocking=True)
+    assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Open"]
+    await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x"}, blocking=True)
+    assert "actions" not in phone[-1].data["data"]
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions": ["Done"], "actions_mode": "replace"}, blocking=True)
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Done"]
     await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "notification_profile": "critical", "actions_mode": "replace"}, blocking=True)
@@ -727,10 +727,10 @@ async def test_panel_test_message_can_replace_the_action_buttons(hass, hass_ws_c
     manager, phone, _ = setup
     store = manager.store
     snooze, done = _actions(store, {"name": "Snooze"}, {"name": "Done"})
-    store.categories["door"]["overrides"]["actions"] = [snooze]
+    store.profiles["android"]["notification_profiles"]["critical"]["actions"] = [snooze]
     pixel = next(d["id"] for d in store.devices.values() if d["name"] == "Pixel")
     client = await hass_ws_client(hass)
-    base = {"type": f"{DOMAIN}/test", "category_id": "door", "message": "hi", "device_id": pixel}
+    base = {"type": f"{DOMAIN}/test", "category_id": "door", "message": "hi", "device_id": pixel, "notification_profiles": ["critical"]}
     await client.send_json({"id": 1, **base, "params": {"actions": [done]}})
     assert (await client.receive_json())["success"]
     assert [b["title"] for b in phone[-1].data["data"]["actions"]] == ["Snooze", "Done"]

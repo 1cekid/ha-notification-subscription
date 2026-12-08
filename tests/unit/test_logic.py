@@ -193,12 +193,13 @@ def test_migrate_v7_turns_the_message_prefix_into_a_template():
             "android": {"options": {"title": {"enabled": True, "field": "title", "default": None}}},
         },
         "actions": {"open": {"name": "Open", "script": "script.x"}},
+        "categories": {"door": {"overrides": {"actions": ["open"], "importance": "high"}}},
     })
     lg = data["profiles"]["lg_tv"]
     assert lg["options"]["title"]["field"] is None and lg["options"]["actions"]["default"] is None
     assert lg["message_template"] == "{% if title %}{{ title }}: {% endif %}{{ message }}" and lg["title_template"] == ""
     assert data["profiles"]["android"]["message_template"] == ""
-    assert data["actions"]["open"] == {"name": "Open"}
+    assert data["actions"]["open"] == {"name": "Open"} and data["categories"]["door"]["overrides"] == {"importance": "high"}
 
 
 def test_templates_build_title_message_and_fields():

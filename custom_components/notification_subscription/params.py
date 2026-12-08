@@ -40,7 +40,7 @@ def _p(key, type_, name, help_, field=None, **kw) -> Param:
 PARAMS: tuple[Param, ...] = (
     _p('persistent', 'bool', 'Persistent', "Send the message again after it was swiped away, until it is cleared. Needs a profile with clear command and tag. Together with 'Not dismissible' (from Android 14 only on the lock screen) and 'Sticky' (stays after tapping) the message cannot get lost."),
     _p('auto_clear', 'number', 'Auto clear', "Remove the message after this many seconds. The device profile decides how: by the integration (clear command; needs clear command and tag, noted in the history) or by the device itself (also offline, not noted).", minimum=1, maximum=604800, unit='s', device_field='data.timeout'),
-    _p('actions', 'actions', 'Action buttons', "Buttons in the notification (admin panel: Actions), in this order. Combined over all layers without duplicates: device profile, category, notification profiles, call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name.", 'data.actions'),
+    _p('actions', 'actions', 'Action buttons', "Buttons in the notification (admin panel: Actions), in this order. Combined without duplicates: notification profiles, then the call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name.", 'data.actions'),
     _p('title', 'text', 'Title', 'Title of the notification.', 'title'),
     _p('tag', 'text', 'Tag', 'Identifier. A new message with the same tag replaces the old one; also used to clear it.', 'data.tag'),
     _p('group', 'text', 'Group', 'Stacks notifications of the same group.', 'data.group'),

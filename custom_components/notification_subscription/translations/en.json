@@ -37,7 +37,7 @@
         },
         "actions_mode": {
           "name": "Action buttons: combine or replace",
-          "description": "Combine: the call's buttons are added to those of the device profile, category and notification profiles. Replace: only the call's buttons are shown; without any, the notification has none."
+          "description": "Combine: the call's buttons are added to those of the notification profiles. Replace: only the call's buttons are shown; without any, the notification has none."
         },
         "persistent": {
           "name": "Persistent",
@@ -49,7 +49,7 @@
         },
         "actions": {
           "name": "Action buttons",
-          "description": "Buttons in the notification (admin panel: Actions), in this order. Combined over all layers without duplicates: device profile, category, notification profiles, call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name."
+          "description": "Buttons in the notification (admin panel: Actions), in this order. Combined without duplicates: notification profiles, then the call. Each device shows only those it may see, at most 3; the rest is noted in the history. ID or name."
         },
         "title": {
           "name": "Title",

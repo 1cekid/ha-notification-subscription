@@ -13,7 +13,7 @@ PREFIX = "message:prefix"
 
 
 def migrate_7_to_8(data: dict[str, Any]) -> dict[str, Any]:
-    """Templates replace "message:prefix"; device profiles keep no default action buttons; actions
+    """Templates replace "message:prefix"; device profiles and categories keep no action buttons; actions
     lose their script field (call the script from the Home Assistant action)."""
     for profile in data.get("profiles", {}).values():
         options = profile.get("options", {})
@@ -25,6 +25,8 @@ def migrate_7_to_8(data: dict[str, Any]) -> dict[str, Any]:
         profile.setdefault("message_template", f"{template}{{{{ message }}}}" if prefixed else "")
         if isinstance(options.get("actions"), dict):
             options["actions"]["default"] = None
+    for category in data.get("categories", {}).values():
+        category.get("overrides", {}).pop("actions", None)
     for action in data.get("actions", {}).values():
         action.pop("script", None)
     return data

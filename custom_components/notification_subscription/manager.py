@@ -39,7 +39,7 @@ from .const import (
     STATUS_SENT,
     category_id_from_uid,
 )
-from .params import sanitize
+from .params import MEDIA_KEYS, sanitize
 from .profiles import MAX_BUTTONS, build_buttons, build_clear, build_payload, can_clear, can_resend, on_device
 from .proxies import ProxyServices
 from .resolver import effective_params, may_see, resolve_recipients, select_buttons
@@ -238,10 +238,12 @@ class NotificationManager:
 
         # Prepare every delivery, send them concurrently, then record results in recipient order.
         jobs = []
+        media: dict[str, str] = {}
         for device in recipients:
             profile = self.store.profiles[device["profile_id"]]
             # Only options the profile supports take part from here on.
             effective, ignored = effective_params(profile, cat["overrides"], call_params, np_ids, replace_actions)
+            await self._async_resolve_media(effective, media)
             chosen = [self.store.actions[a] for a in effective.get("actions", []) if a in self.store.actions]
             shown, hidden, over = select_buttons(device, chosen)
             clearable = can_clear(profile)
@@ -532,6 +534,22 @@ class NotificationManager:
         else:
             tap["status"] = STATUS_OK
         self.store.schedule_history_save()
+
+    async def _async_resolve_media(self, values: dict[str, Any], cache: dict[str, str]) -> None:
+        """Turn media picker values (media-source://…) into URLs the app can load."""
+        for key in MEDIA_KEYS & values.keys():
+            ref = values[key]
+            if not (isinstance(ref, str) and ref.startswith("media-source://")):
+                continue
+            if ref not in cache:
+                try:
+                    from homeassistant.components import media_source  # noqa: PLC0415
+
+                    cache[ref] = (await media_source.async_resolve_media(self.hass, ref, None)).url
+                except HomeAssistantError as err:
+                    self._log("warning", "Cannot resolve %s: %s", ref, err)
+                    cache[ref] = ref
+            values[key] = cache[ref]
 
     async def async_run_ha_action(self, item: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
         """Run the item's Home Assistant action with the given variables (actions, proxies)."""

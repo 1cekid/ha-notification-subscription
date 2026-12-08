@@ -229,3 +229,10 @@ def test_device_profiles_only_say_whether_they_show_action_buttons():
     assert profiles.sanitize_profile(item)["options"]["actions"] == {"enabled": True, "field": "data.actions", "default": None}
     stored = profiles.normalize_profile({"options": {"actions": {"enabled": True, "field": "data.actions", "default": ["snooze"]}}})
     assert stored["options"]["actions"]["default"] is None
+
+
+def test_picker_values_become_option_values():
+    assert params.coerce(params.PARAM_BY_KEY["color"], [255, 0, 16]) == "#ff0010"
+    media = {"media_content_id": "media-source://media_source/local/door.jpg", "media_content_type": "image/jpeg"}
+    assert params.coerce(params.PARAM_BY_KEY["image"], media) == "media-source://media_source/local/door.jpg"
+    assert params.coerce(params.PARAM_BY_KEY["image"], "/local/door.jpg") == "/local/door.jpg"

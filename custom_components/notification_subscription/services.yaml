@@ -16,164 +16,199 @@ send:
       selector:
         text:
           multiple: true
-    actions:
-      selector:
-        select:
-          multiple: true
-          custom_value: true
-          options: []
-    actions_mode:
-      default: combine
-      selector:
-        select:
-          translation_key: actions_mode
-          options:
-            - combine
-            - replace
-    alert_once:
-      selector:
-        boolean:
-    auto_clear:
-      selector:
-        number:
-          mode: box
-          min: 1
-          max: 604800
-          unit_of_measurement: s
-    car_ui:
-      selector:
-        boolean:
-    channel:
-      selector:
-        text:
-    chronometer:
-      selector:
-        boolean:
-    color:
-      selector:
-        text:
-    critical_sound:
-      selector:
-        boolean:
-    group:
-      selector:
-        text:
-    icon:
-      selector:
-        text:
-    icon_url:
-      selector:
-        text:
-    image:
-      selector:
-        text:
-    importance:
-      selector:
-        select:
-          options:
-            - min
-            - low
-            - default
-            - high
-            - max
-    interruption_level:
-      selector:
-        select:
-          options:
-            - passive
-            - active
-            - time-sensitive
-            - critical
-    led_color:
-      selector:
-        text:
-    ongoing:
-      selector:
-        boolean:
-    persistent:
-      selector:
-        boolean:
-    priority:
-      selector:
-        select:
-          options:
-            - normal
-            - high
-    progress:
-      selector:
-        number:
-          mode: box
-          min: 0
-    progress_indeterminate:
-      selector:
-        boolean:
-    progress_max:
-      selector:
-        number:
-          mode: box
-          min: 0
-    sound:
-      selector:
-        text:
-    sticky:
-      selector:
-        boolean:
-    subject:
-      selector:
-        text:
-    tag:
-      selector:
-        text:
-    title:
-      selector:
-        text:
-    ttl:
-      selector:
-        number:
-          mode: box
-          min: 0
-          max: 2.4192e+06
-          unit_of_measurement: s
-    tts:
-      selector:
-        boolean:
-    tts_stream:
-      selector:
-        select:
-          options:
-            - alarm_stream
-            - alarm_stream_max
-    url:
-      selector:
-        text:
-    vibration_pattern:
-      selector:
-        text:
-    video:
-      selector:
-        text:
-    visibility:
-      selector:
-        select:
-          options:
-            - public
-            - private
-            - secret
-    volume:
-      selector:
-        number:
-          mode: box
-          min: 0
-          max: 1
-          step: 0.1
-    when:
-      selector:
-        number:
-          mode: box
-          min: 0
-    when_relative:
-      selector:
-        boolean:
+    content_options:
+      collapsed: true
+      fields:
+        title:
+          selector:
+            text:
+        subject:
+          selector:
+            text:
+        tag:
+          selector:
+            text:
+        group:
+          selector:
+            text:
+        url:
+          selector:
+            text:
+    actions_options:
+      collapsed: true
+      fields:
+        actions:
+          selector:
+            select:
+              multiple: true
+              custom_value: true
+              options: []
+        actions_mode:
+          selector:
+            select:
+              translation_key: actions_mode
+              options:
+                - combine
+                - replace
+    delivery_options:
+      collapsed: true
+      fields:
+        priority:
+          selector:
+            select:
+              options:
+                - normal
+                - high
+        ttl:
+          selector:
+            number:
+              mode: box
+              min: 0
+              max: 2.4192e+06
+              unit_of_measurement: s
+        channel:
+          selector:
+            text:
+        importance:
+          selector:
+            select:
+              options:
+                - min
+                - low
+                - default
+                - high
+                - max
+        visibility:
+          selector:
+            select:
+              options:
+                - public
+                - private
+                - secret
+        interruption_level:
+          selector:
+            select:
+              options:
+                - passive
+                - active
+                - time-sensitive
+                - critical
+    behaviour_options:
+      collapsed: true
+      fields:
+        persistent:
+          selector:
+            boolean:
+        auto_clear:
+          selector:
+            number:
+              mode: box
+              min: 1
+              max: 604800
+              unit_of_measurement: s
+        sticky:
+          selector:
+            boolean:
+        ongoing:
+          selector:
+            boolean:
+        alert_once:
+          selector:
+            boolean:
+    appearance_options:
+      collapsed: true
+      fields:
+        icon:
+          selector:
+            icon:
+        icon_url:
+          selector:
+            media:
+              accept:
+                - image/*
+        image:
+          selector:
+            media:
+              accept:
+                - image/*
+        video:
+          selector:
+            media:
+              accept:
+                - video/*
+        color:
+          selector:
+            color_rgb:
+        led_color:
+          selector:
+            color_rgb:
+        vibration_pattern:
+          selector:
+            text:
+    sound_options:
+      collapsed: true
+      fields:
+        sound:
+          selector:
+            text:
+        critical_sound:
+          selector:
+            boolean:
+        volume:
+          selector:
+            number:
+              mode: box
+              min: 0
+              max: 1
+              step: 0.1
+    speech_options:
+      collapsed: true
+      fields:
+        tts:
+          selector:
+            boolean:
+        tts_stream:
+          selector:
+            select:
+              options:
+                - alarm_stream
+                - alarm_stream_max
+    time_options:
+      collapsed: true
+      fields:
+        when:
+          selector:
+            number:
+              mode: box
+              min: 0
+        when_relative:
+          selector:
+            boolean:
+        chronometer:
+          selector:
+            boolean:
+    progress_options:
+      collapsed: true
+      fields:
+        progress:
+          selector:
+            number:
+              mode: box
+              min: 0
+        progress_max:
+          selector:
+            number:
+              mode: box
+              min: 0
+        progress_indeterminate:
+          selector:
+            boolean:
+    car_options:
+      collapsed: true
+      fields:
+        car_ui:
+          selector:
+            boolean:
 clear:
   fields:
     category:

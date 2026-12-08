@@ -307,6 +307,18 @@
           "replace": "Replace"
         }
       }
+    },
+    "groups": {
+      "content": "Content",
+      "actions": "Actions",
+      "delivery": "Delivery",
+      "behaviour": "Behaviour",
+      "appearance": "Appearance",
+      "sound": "Sound",
+      "speech": "Speech",
+      "time": "Time",
+      "progress": "Progress",
+      "car": "Android Auto"
     }
   }
 }

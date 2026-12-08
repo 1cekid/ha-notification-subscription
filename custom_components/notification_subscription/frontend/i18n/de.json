@@ -323,6 +323,18 @@
           "replace": "Ersetzen"
         }
       }
+    },
+    "groups": {
+      "content": "Inhalt",
+      "actions": "Aktionen",
+      "delivery": "Zustellung",
+      "behaviour": "Verhalten",
+      "appearance": "Darstellung",
+      "sound": "Ton",
+      "speech": "Sprachausgabe",
+      "time": "Zeit",
+      "progress": "Fortschritt",
+      "car": "Android Auto"
     }
   }
 }

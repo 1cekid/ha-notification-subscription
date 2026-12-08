@@ -28,7 +28,7 @@ data:
   actions_mode: replace         # optional: only the call's actions (none without any); default: combine
 ```
 
-Order of option values: device profile default < category < notification profiles (in the order of the call; later ones win) < call. Action buttons are combined over all layers in the same order, without duplicates. With `actions_mode: replace` a call shows only its own buttons, or none.
+In the action editor the options are grouped like in the panel; icons, colors, images and videos have pickers (YAML mode for templates). Order of option values: device profile default < category < notification profiles (in the order of the call; later ones win) < call. Action buttons are combined over all layers in the same order, without duplicates. With `actions_mode: replace` a call shows only its own buttons, or none.
 
 Action buttons: each device whose profile supports them (Android and iOS by default, not Basic) gets the actions it may see, in the given order, at most 3 (Android); the rest is noted in the history. A tap fires `action` on the category's notification entity (with `action`, `person`, `device`, `tag`, `reply_text` …), then runs the action's Home Assistant action with the same values. URL buttons only open the URL (the app reports nothing back).
 

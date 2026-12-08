@@ -611,7 +611,7 @@ async def test_send_action_offers_actions_in_order(hass, setup):
     manager.async_changed()
     from homeassistant.helpers.service import SERVICE_DESCRIPTION_CACHE
 
-    selector = hass.data[SERVICE_DESCRIPTION_CACHE][(DOMAIN, "send")]["fields"]["actions"]["selector"]["select"]
+    selector = hass.data[SERVICE_DESCRIPTION_CACHE][(DOMAIN, "send")]["fields"]["actions_options"]["fields"]["actions"]["selector"]["select"]
     assert selector["reorder"] and selector["multiple"] and selector["options"] == [{"value": "open", "label": "Open"}]
 
 
@@ -770,3 +770,18 @@ async def test_proxy_notify_service_fires_event_and_runs_the_action(hass, setup)
         store.upsert("proxy", {"name": "Taken", "service": "mobile_app_pixel"})
     await manager.async_delete("proxy", "kid_1")
     assert not hass.services.has_service("notify", "kid1_proxy")
+
+
+async def test_media_picker_values_are_sent_as_urls(hass, setup):
+    from unittest.mock import AsyncMock, patch
+
+    from homeassistant.components.media_source import PlayMedia
+
+    manager, phone, _ = setup
+    manager.async_set_subscription(subscription_key("door", "person", "person.anna"), True)
+    picked = {"media_content_id": "media-source://media_source/local/door.jpg", "media_content_type": "image/jpeg"}
+    with patch("homeassistant.components.media_source.async_resolve_media",
+               AsyncMock(return_value=PlayMedia("/media/local/door.jpg?authSig=x", "image/jpeg"))):
+        await hass.services.async_call(DOMAIN, "send", {"category": "door", "message": "x", "image": picked, "color": [0, 128, 255]}, blocking=True)
+    assert phone[-1].data["data"]["image"] == "/media/local/door.jpg?authSig=x"
+    assert phone[-1].data["data"]["color"] == "#0080ff"

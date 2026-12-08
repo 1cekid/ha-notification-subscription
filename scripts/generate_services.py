@@ -21,6 +21,12 @@ selector_yaml = []
 
 
 def selector(p):
+    if p.ui == "icon":
+        return ["      icon:"]
+    if p.ui == "color":
+        return ["      color_rgb:"]
+    if p.ui in ("image", "video"):
+        return ["      media:", "        accept:", f"          - {p.ui}/*"]
     if p.type == "bool":
         return ["      boolean:"]
     if p.type == "number":
@@ -37,6 +43,10 @@ def selector(p):
     if p.type == "select":
         return ["      select:", "        options:"] + [f"          - {o}" for o in p.options]
     return ["      text:"]
+
+
+def indent(block, n):
+    return [" " * n + line for line in block]
 
 
 lines = [
@@ -58,25 +68,31 @@ lines = [
     "      selector:",
     "        text:",
     "          multiple: true",
-    "    actions:",
-    "      selector:",
-    "        select:",
-    "          multiple: true",
-    "          custom_value: true",
-    "          options: []",
-    "    actions_mode:",
-    "      default: combine",
-    "      selector:",
-    "        select:",
-    "          translation_key: actions_mode",
-    "          options:",
-    "            - combine",
-    "            - replace",
 ]
-OPTIONS = sorted((p for p in params.PARAMS if p.key != "actions"), key=lambda q: q.key)  # actions: right after the profiles
-for p in OPTIONS:
-    lines += [f"    {p.key}:", "      selector:"]
-    lines += ["  " + l for l in selector(p)]
+ACTIONS = [
+    "actions:",
+    "  selector:",
+    "    select:",
+    "      multiple: true",
+    "      custom_value: true",
+    "      options: []",
+    "actions_mode:",
+    "  selector:",
+    "    select:",
+    "      translation_key: actions_mode",
+    "      options:",
+    "        - combine",
+    "        - replace",
+]
+# One collapsible section per group, as in the admin panel; the call data stays flat.
+for group, keys in params.GROUPS:
+    lines += [f"    {group}_options:", "      collapsed: true", "      fields:"]  # section keys must not be field names
+    if group == "actions":
+        lines += indent(ACTIONS, 8)
+        continue
+    for key in keys:
+        lines += [f"        {key}:", "          selector:"]
+        lines += indent(selector(params.PARAM_BY_KEY[key]), 6)
 lines += [
     "clear:",
     "  fields:",
@@ -97,6 +113,7 @@ for lang in ("en", "de"):
     i18n = json.loads((ROOT / "frontend" / "i18n" / f"{lang}.json").read_text())
     texts, options = i18n["integration"], i18n["options"]
     fields = texts["fields"]
+    group_names = texts["groups"]
 
     def option_text(p):
         tr = options.get(p.key, {})
@@ -112,10 +129,10 @@ for lang in ("en", "de"):
                     "category": fields["category"],
                     "message": fields["message"],
                     "notification_profile": fields["notification_profile"],
-                    "actions": option_text(params.PARAM_BY_KEY["actions"]),
                     "actions_mode": fields["actions_mode"],
-                    **{p.key: option_text(p) for p in OPTIONS},
+                    **{p.key: option_text(p) for p in params.PARAMS},
                 },
+                "sections": {f"{group}_options": {"name": group_names[group]} for group, _ in params.GROUPS},
             },
             "clear": {
                 **texts["services"]["clear"],

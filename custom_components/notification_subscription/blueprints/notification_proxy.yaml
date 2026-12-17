@@ -2,8 +2,8 @@ blueprint:
   name: Notification proxy
   description: >-
     Script for a proxy of Notification Subscription. Call it from the proxy's
-    Home Assistant action and hand over what was sent, e.g.
-    data: {message: "{{ message }}", title: "{{ title }}", data: "{{ data }}"}.
+    Home Assistant action and hand over what was sent: {{ message }},
+    {{ title }}, {{ data }} and so on.
     In the script the values are available as {{ message }}, {{ title }},
     {{ data }} and so on. Typically it sends on with
     notification_subscription.send.
@@ -30,19 +30,19 @@ fields:
       text: {}
   target:
     name: Target
-    description: As sent; usually empty.
+    description: As sent, usually {{ target }} (often empty).
     selector:
-      object: {}
+      template: {}
   data:
     name: Data
-    description: The data sent with the notification (actions, tag, image …).
+    description: The data sent with the notification (actions, tag, image …). Usually {{ data }}.
     selector:
-      object: {}
+      template: {}
   extra:
     name: Other values
-    description: Any other values sent with the call.
+    description: Any other values sent with the call. Usually {{ extra }}.
     selector:
-      object: {}
+      template: {}
   proxy:
     name: Proxy
     description: ID of the proxy.

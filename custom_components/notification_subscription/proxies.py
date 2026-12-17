@@ -76,7 +76,7 @@ class ProxyServices:
             "data": data.pop("data", None) or {},
             **({"extra": data} if data else {}),
         }
-        _LOGGER.info("Proxy notify.%s received: %s", call.service, call.data)
+        _LOGGER.info("Proxy notify.%s received: %s", call.service, dict(call.data))
         self.hass.bus.async_fire(EVENT_PROXY, variables, context=call.context)
         try:
             await self.manager.async_run_ha_action(proxy, variables, call.context)

@@ -89,3 +89,17 @@ async def test_panel_settings_and_errors(hass, hass_ws_client, hass_admin_user, 
     await client.send_json({"id": 2, "type": f"{DOMAIN}/upsert", "kind": "device", "item": {"name": "X"}})
     response = await client.receive_json()
     assert not response["success"] and "notify_service" in response["error"]["message"]
+
+
+async def test_debug_log_follows_a_message(hass, entry, caplog):
+    import logging
+
+    caplog.set_level(logging.DEBUG, logger="custom_components.notification_subscription")
+    manager = get_manager(hass)
+    pixel = next(iter(manager.store.devices))
+    manager.store.profiles["android"]["title_template"] = "! {{ title }}"
+    await manager.async_send("door", "hi", {"title": "T"}, only_device=pixel)
+    text = caplog.text
+    assert "Send requested: category='door' message='hi'" in text and "test to device" in text
+    assert "Test " in text and "-> notify.mobile_app_pixel" in text and "delivered to 'Pixel'" in text
+    assert "Template '! {{ title }}' -> '! T'" in text

@@ -50,7 +50,7 @@ from .store import NotificationStore
 _LOGGER = logging.getLogger(__name__)
 # The panel's log level applies to the whole integration (all its modules log below this one).
 _PACKAGE_LOGGER = logging.getLogger(__package__)
-_LEVELS = {"error": logging.ERROR, "info": logging.INFO, "debug": logging.DEBUG}
+_LEVELS = {"error": logging.ERROR, "warning": logging.WARNING, "info": logging.INFO, "debug": logging.DEBUG}
 
 
 def get_manager(hass: HomeAssistant) -> NotificationManager | None:
@@ -209,6 +209,11 @@ class NotificationManager:
         The notification profiles apply in the given order (later ones win). Action buttons of all
         layers are combined, or the call's replace them all (replace_actions); the call's may be given by name.
         """
+        self._log(
+            "debug", "Send requested: category=%r message=%r notification_profiles=%r params=%r%s%s",
+            category_ref, message, notification_profiles, params,
+            f" test to device {only_device!r}" if only_device else "", " actions replaced" if replace_actions else "",
+        )
         cat = self.resolve_category(category_ref)
         nps = self.resolve_notification_profiles(notification_profiles)
         np_ids = [np["id"] for np in nps]
@@ -245,7 +250,14 @@ class NotificationManager:
             "auto_clear": None,
             "devices": {},
         }
-        self._log("info", "Notification %s in '%s' -> %d device(s)", nid, cat["name"], len(recipients))
+        self._log(
+            "info", "%s %s in '%s' -> %d device(s): %s", "Test" if only_device else "Notification", nid, cat["name"],
+            len(recipients), ", ".join(d["name"] for d in recipients) or "none",
+        )
+        self._log(
+            "debug", "%s: notification profiles %s, call values %s",
+            nid, [np["name"] for np in nps] or "none", call_params,
+        )
 
         # Prepare every delivery, send them concurrently, then record results in recipient order.
         jobs = []
@@ -273,6 +285,10 @@ class NotificationManager:
                 "device": device["name"],
                 "person": device.get("person_id"),
             }
+            self._log(
+                "debug", "%s '%s' (profile '%s'): values %s, ignored %s, tag %s",
+                nid, device["name"], profile["name"], effective, ignored or "none", tag if clearable else None,
+            )
             payload = build_payload(profile, effective, message, self._renderer(variables, template_errors))
             buttons = [(f"{BUTTON_PREFIX}{uuid.uuid4().hex[:16]}", a) for a in shown]
             if buttons:
@@ -307,9 +323,14 @@ class NotificationManager:
                         "message": message,
                         "title": call_params.get("title"),
                     }
+            if shown or hidden or over:
+                self._log(
+                    "debug", "%s '%s': buttons %s", nid, device["name"],
+                    [a["name"] for a in shown] or "none",
+                )
             jobs.append((device, profile, effective, tag if clearable else None, payload, delivery))
 
-        await asyncio.gather(*(self._async_deliver(device, payload, delivery) for device, _, _, _, payload, delivery in jobs))
+        await asyncio.gather(*(self._async_deliver(nid, device, payload, delivery) for device, _, _, _, payload, delivery in jobs))
 
         for device, profile, effective, tag, payload, delivery in jobs:
             record["deliveries"].append(delivery)
@@ -330,6 +351,7 @@ class NotificationManager:
             # A newer message with the same tag replaces the older one on the device.
             for old_id, old in list(self.store.active.items()):
                 if old["tag"] == active["tag"] and old["category_id"] == cat["id"]:
+                    self._log("info", "%s replaces %s on the devices (same tag %s)", nid, old_id, old["tag"])
                     self._cancel_timer(old_id)
                     del self.store.active[old_id]
             self.store.active[nid] = active
@@ -341,11 +363,14 @@ class NotificationManager:
         async_dispatcher_send(self.hass, SIGNAL_NOTIFICATION, {"type": EVENT_SENT, **record})
         return record
 
-    async def _async_deliver(self, device: dict[str, Any], payload: dict[str, Any], delivery: dict[str, Any]) -> None:
+    async def _async_deliver(
+        self, nid: str, device: dict[str, Any], payload: dict[str, Any], delivery: dict[str, Any]
+    ) -> None:
         """Call the device's notify action; a failure is recorded in the delivery."""
-        self._log("debug", "-> notify.%s %s", device["notify_service"], payload)
+        self._log("debug", "%s -> notify.%s %s", nid, device["notify_service"], payload)
         try:
             await self.hass.services.async_call("notify", device["notify_service"], payload, blocking=True)
+            self._log("debug", "%s delivered to '%s'", nid, device["name"])
         except HomeAssistantError as err:
             delivery["status"] = STATUS_FAILED
             delivery["detail"] = str(err)
@@ -560,7 +585,9 @@ class NotificationManager:
 
         def render(source: str) -> Any:
             try:
-                return Template(source, self.hass).async_render(variables, parse_result=False)
+                result = Template(source, self.hass).async_render(variables, parse_result=False)
+                self._log("debug", "Template %r -> %r", source, result)
+                return result
             except TemplateError as err:
                 errors.append(str(err))
                 self._log("error", "Template %r failed: %s", source, err)
@@ -587,12 +614,14 @@ class NotificationManager:
     async def async_run_ha_action(self, item: dict[str, Any], variables: dict[str, Any], context: Any) -> None:
         """Run the item's Home Assistant action with the given variables (actions, proxies)."""
         if item.get("ha_action"):
+            self._log("debug", "Running the Home Assistant action of '%s' with %s", item["name"], variables)
             sequence = await async_validate_actions_config(self.hass, cv.SCRIPT_SCHEMA(item["ha_action"]))
             script = Script(
                 self.hass, sequence, f"Notification Subscription {item['name']}", DOMAIN,
                 script_mode=SCRIPT_MODE_PARALLEL, logger=_LOGGER,
             )
             await script.async_run(variables, context)
+            self._log("debug", "Home Assistant action of '%s' done", item["name"])
 
     # ---- subscriptions (used by switches and websocket API) ----------------------
 

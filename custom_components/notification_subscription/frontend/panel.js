@@ -42,6 +42,8 @@ ha-card{display:block;margin-bottom:16px;overflow:hidden}
 .badge{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}
 .chevron{color:var(--secondary-text-color);margin-right:12px}
 .chip{display:inline-block;border-radius:12px;padding:2px 10px;font-size:12px;margin:2px 4px 2px 0;background:var(--secondary-background-color);color:var(--primary-text-color)}
+button.chip{border:none;font:inherit;font-size:12px;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
+button.chip ha-icon{--mdc-icon-size:16px}
 .chip.np{background:var(--warning-color,#ffa600);color:#fff}
 .card-head ha-icon{--mdc-icon-size:20px;vertical-align:-3px;margin-right:4px;color:var(--secondary-text-color)}
 .chip.sent{background:var(--success-color,#43a047);color:#fff}.chip.failed{background:var(--error-color,#db4437);color:#fff}
@@ -647,8 +649,28 @@ class NotificationSubscriptionPanel extends HTMLElement {
     const rows = this.s.history.map((h) => `<div class="row"><div class="main">
       <div class="secondary">${esc(this.formatDateTime(h.time))} · ${esc(h.category_name)}${h.tag ? " · " + esc(h.tag) : ""}</div>
       <div class="primary">${h.title ? `<b>${esc(h.title)}</b> ` : ""}${esc(h.message)}</div>
-      <div>${h.deliveries.map((d) => `<span class="chip ${d.status}" title="${esc([d.actions?.length ? `${this.t("Actions")}: ${d.actions.join(", ")}` : "", d.detail].filter(Boolean).join(" · "))}">${esc(d.device_name)}${d.detail ? " ⓘ" : ""}</span>`).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div>${(h.taps || []).map((x) => this.tapRow(x)).join("")}</div></div>`).join("");
+      <div>${h.deliveries.map((d, i) => this.deliveryChip(h, d, i)).join("") || `<span class="secondary">0 ${this.t("Devices")}</span>`}</div>
+      ${h.deliveries.map((d, i) => this.deliveryNotes(h, d, i)).join("")}${(h.taps || []).map((x) => this.tapRow(x)).join("")}</div></div>`).join("");
     return this.page(this.t("History"), `<ha-card>${rows || `<div class="empty">${this.t("No entries")}</div>`}</ha-card>`, { back: "" });
+  }
+
+  /** Notes on a delivery: buttons shown, ignored options, errors. */
+  deliveryLines(d) {
+    return [d.actions?.length ? `${this.t("Actions")}: ${d.actions.join(", ")}` : "", ...(d.detail ? d.detail.split("; ") : [])].filter(Boolean);
+  }
+
+  /** A device the message went to; with notes it is a button that shows them. */
+  deliveryChip(h, d, i) {
+    if (!this.deliveryLines(d).length) return `<span class="chip ${d.status}">${esc(d.device_name)}</span>`;
+    const id = `delivery:${h.id}:${i}`;
+    const open = this._help.has(id);
+    return `<button class="chip ${d.status}" data-act="help" data-help="${esc(id)}" aria-expanded="${open}">${esc(d.device_name)}
+      <ha-icon icon="${open ? "mdi:chevron-up" : "mdi:information-outline"}"></ha-icon></button>`;
+  }
+
+  deliveryNotes(h, d, i) {
+    if (!this._help.has(`delivery:${h.id}:${i}`)) return "";
+    return `<div class="tap ${esc(d.status)}">${this.icon("mdi:information-outline")}<span><b>${esc(d.device_name)}</b><br>${this.deliveryLines(d).map(esc).join("<br>")}</span></div>`;
   }
 
   /** A button tap or swipe-away on a message: who, which button, what happened. */
